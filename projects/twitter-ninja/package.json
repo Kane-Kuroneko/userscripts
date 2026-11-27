@@ -1,0 +1,16 @@
+{
+   "name": "twitter-ninja",
+   "version": "0.1.0",
+   "description": "Advanced X/Twitter enhancement userscript with AI-powered features",
+   "private": true,
+   "scripts": {
+      "dev": "tsx ../../scripts/start.ts twitter-ninja",
+      "build": "tsx ../../scripts/build.ts twitter-ninja"
+   },
+   "dependencies": {
+      "react": "^18.2.0",
+      "react-dom": "^18.2.0",
+      "reaxes": "^1.5.0",
+      "reaxes-react": "^0.1.3"
+   }
+}

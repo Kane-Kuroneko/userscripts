@@ -1,0 +1,140 @@
+.tn-badge {
+   display: inline-flex;
+   align-self: center;
+   flex: 0 0 auto;
+   align-items: center;
+   gap: 3px;
+   height: 16px;
+   margin-left: 5px;
+   padding: 0 6px;
+   border: 1px solid transparent;
+   border-radius: 4px;
+   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+   font-size: 10.5px;
+   font-weight: 700;
+   line-height: 16px;
+   letter-spacing: 0.01em;
+   white-space: nowrap;
+   vertical-align: baseline;
+   user-select: none;
+   pointer-events: none;
+}
+
+.tn-badge-dot {
+   width: 4px;
+   height: 4px;
+   border-radius: 50%;
+   background: currentColor;
+}
+
+.tn-badge[data-kind="following"] {
+   background: rgba(29, 155, 240, 0.12);
+   border-color: rgba(29, 155, 240, 0.35);
+   color: #1d9bf0;
+}
+
+.tn-badge[data-kind="mutual"] {
+   background: rgba(0, 186, 124, 0.12);
+   border-color: rgba(0, 186, 124, 0.35);
+   color: #00a878;
+}
+
+.tn-badge[data-kind="follows-you"] {
+   background: rgba(120, 86, 255, 0.12);
+   border-color: rgba(120, 86, 255, 0.35);
+   color: #7856ff;
+}
+
+.tn-badge[data-kind="blocked"],
+.tn-badge[data-kind="blocked-by"] {
+   background: rgba(244, 33, 46, 0.12);
+   border-color: rgba(244, 33, 46, 0.35);
+   color: #f4212e;
+}
+
+.tn-signature {
+   margin-top: 1px;
+   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+   font-size: 13px;
+   line-height: 16px;
+   color: rgb(113, 118, 123);
+   display: -webkit-box;
+   -webkit-line-clamp: 2;
+   -webkit-box-orient: vertical;
+   overflow: hidden;
+   overflow-wrap: anywhere;
+   user-select: text;
+}
+
+.tn-reveal {
+   display: inline-flex;
+   align-items: center;
+   margin-top: 8px;
+   padding: 6px 14px;
+   border: 1px solid rgb(207, 217, 222);
+   border-radius: 999px;
+   background: transparent;
+   color: inherit;
+   font-size: 13px;
+   font-weight: 600;
+   cursor: pointer;
+}
+
+.tn-toast {
+   position: fixed;
+   right: 20px;
+   bottom: 20px;
+   z-index: 100002;
+   display: flex;
+   flex-direction: column;
+   gap: 4px;
+   max-width: 320px;
+   padding: 14px 18px;
+   border-radius: 12px;
+   background: rgb(15, 20, 25);
+   color: #ffffff;
+   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+   font-size: 13px;
+   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+   animation: tn-toast-in 0.2s ease-out;
+}
+
+.tn-toast-stack {
+   position: fixed;
+   right: 20px;
+   bottom: 20px;
+   z-index: 100002;
+   display: flex;
+   flex-direction: column;
+   align-items: flex-end;
+   gap: 8px;
+}
+
+.tn-toast-stack .tn-toast {
+   position: static;
+   right: auto;
+   bottom: auto;
+}
+
+.tn-toast strong {
+   font-size: 14px;
+   font-weight: 700;
+}
+
+.tn-toast span {
+   opacity: 0.75;
+   line-height: 18px;
+}
+
+@keyframes tn-toast-in {
+   from {
+      transform: translateY(8px);
+      opacity: 0;
+   }
+}
+
+@media (prefers-color-scheme: dark) {
+   .tn-signature {
+      color: rgb(139, 152, 165);
+   }
+}

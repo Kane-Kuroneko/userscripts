@@ -1,0 +1,219 @@
+/**
+ * TweetDetail 响应解析
+ * X 的会话结构有两层：TimelineTimelineItem 单条，TimelineTimelineModule 成串。
+ * 评论区全部落在 module 的 content.items[] 里，只读 itemContent 会得到空列表。
+ */
+
+export type TweetMediaKind = 'photo' | 'video' | 'gif';
+
+export interface TweetMedia {
+   kind: TweetMediaKind;
+   url: string;
+   poster: string;
+   width: number;
+   height: number;
+}
+
+export interface ParsedTweet {
+   id: string;
+   name: string;
+   handle: string;
+   avatar: string;
+   text: string;
+   createdAt: string;
+   likes: number;
+   replyCount: number;
+   retweetCount: number;
+   views: number;
+   favorited: boolean;
+   retweeted: boolean;
+   bookmarked: boolean;
+   media: TweetMedia[];
+   inReplyToId: string;
+   inReplyToHandle: string;
+}
+
+export interface ParsedReply extends ParsedTweet {
+   depth: number;
+}
+
+export interface ParsedConversation {
+   focal: ParsedTweet | null;
+   replies: ParsedReply[];
+   bottomCursor: string;
+}
+
+const unwrapTweetResult = (result: any): any | null => {
+   if (!result || typeof result !== 'object') return null;
+   if (result.__typename === 'TweetWithVisibilityResults') {
+      return result.tweet ?? null;
+   }
+   if (result.__typename === 'TweetTombstone' || result.__typename === 'TweetUnavailable') {
+      return null;
+   }
+   return result;
+};
+
+const pickText = (result: any): string => {
+   const note = result?.note_tweet?.note_tweet_results?.result?.text;
+   if (typeof note === 'string' && note.trim().length > 0) return note;
+   return result?.legacy?.full_text ?? '';
+};
+
+const pickUser = (result: any): { name: string; handle: string; avatar: string } => {
+   const user = result?.core?.user_results?.result ?? {};
+   const legacy = user?.legacy ?? {};
+   return {
+      name: user?.core?.name ?? legacy?.name ?? '',
+      handle: user?.core?.screen_name ?? legacy?.screen_name ?? '',
+      avatar: legacy?.profile_image_url_https ?? user?.avatar?.image_url ?? '',
+   };
+};
+
+const pickMedia = (result: any): TweetMedia[] => {
+   const groups =
+      result?.legacy?.extended_entities?.media ??
+      result?.legacy?.entities?.media ??
+      [];
+   if (!Array.isArray(groups)) return [];
+
+   return groups
+      .map((item: any): TweetMedia => {
+         const width = item?.original_info?.width ?? 0;
+         const height = item?.original_info?.height ?? 0;
+         if (item?.type === 'video' || item?.type === 'animated_gif') {
+            const variants: any[] = Array.isArray(item?.video_info?.variants) ? item.video_info.variants : [];
+            const best = variants
+               .filter(variant => variant?.content_type === 'video/mp4' && typeof variant?.url === 'string')
+               .sort((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))[0];
+            return {
+               kind: item.type === 'animated_gif' ? 'gif' : 'video',
+               url: best?.url ?? item?.media_url_https ?? '',
+               poster: item?.media_url_https ?? '',
+               width,
+               height,
+            };
+         }
+         return {
+            kind: 'photo',
+            url: item?.media_url_https ?? '',
+            poster: '',
+            width,
+            height,
+         };
+      })
+      .filter(media => media.url.length > 0);
+};
+
+const pickCount = (value: unknown): number => {
+   if (typeof value === 'number' && Number.isFinite(value)) return value;
+   if (typeof value === 'string') {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : 0;
+   }
+   return 0;
+};
+
+export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
+   const tweet = unwrapTweetResult(rawResult);
+   if (!tweet?.rest_id) return null;
+
+   const legacy = tweet.legacy ?? {};
+   const user = pickUser(tweet);
+
+   return {
+      id: String(tweet.rest_id),
+      name: user.name,
+      handle: user.handle,
+      avatar: user.avatar,
+      text: pickText(tweet),
+      createdAt: legacy.created_at ?? '',
+      likes: legacy.favorite_count ?? 0,
+      replyCount: legacy.reply_count ?? 0,
+      retweetCount: legacy.retweet_count ?? 0,
+      views: pickCount(legacy.ext_views?.count ?? tweet.views?.count),
+      favorited: Boolean(legacy.favorited),
+      retweeted: Boolean(legacy.retweeted),
+      bookmarked: Boolean(legacy.bookmarked),
+      media: pickMedia(tweet),
+      inReplyToId: legacy.in_reply_to_status_id_str ?? '',
+      inReplyToHandle: legacy.in_reply_to_screen_name ?? '',
+   };
+};
+
+export const parseTweetDetail = (json: any, focalId: string): ParsedConversation => {
+   const instructions: any[] =
+      json?.data?.threaded_conversation_with_injections_v2?.instructions ??
+      json?.data?.threaded_conversation_with_injections?.instructions ??
+      [];
+
+   let focal: ParsedTweet | null = null;
+   let bottomCursor = '';
+   let moreCursor = '';
+   const replies: ParsedReply[] = [];
+   const seen = new Set<string>();
+
+   const pushItemContent = (itemContent: any, depth: number): void => {
+      if (!itemContent || itemContent.__typename !== 'TimelineTweet') return;
+      if (itemContent.promotedMetadata) return;
+
+      const parsed = parseTweetResult(itemContent.tweet_results?.result);
+      if (!parsed) return;
+
+      if (parsed.id === focalId) {
+         if (!focal) focal = parsed;
+         return;
+      }
+      if (seen.has(parsed.id)) return;
+      seen.add(parsed.id);
+
+      /* SelfThread 是作者自己在原帖下的续写，按顶层展示 */
+      const finalDepth = itemContent.tweetDisplayType === 'SelfThread' ? 0 : depth;
+      replies.push({ ...parsed, depth: finalDepth });
+   };
+
+   for (const instruction of instructions) {
+      for (const entry of instruction?.entries ?? []) {
+         const content = entry?.content;
+         if (!content) continue;
+
+         if (content.cursorType) {
+            if (typeof content.value === 'string') {
+               if (content.cursorType === 'Bottom') bottomCursor = content.value;
+               /* 会话折叠时 X 只给 ShowMoreThreads，同样用 cursor 变量继续翻页 */
+               if (content.cursorType === 'ShowMoreThreads') moreCursor = content.value;
+            }
+            continue;
+         }
+
+         if (content.itemContent) {
+            pushItemContent(content.itemContent, 0);
+         }
+
+         if (Array.isArray(content.items)) {
+            content.items.forEach((item: any, index: number) => {
+               pushItemContent(item?.item?.itemContent, index === 0 ? 0 : 1);
+            });
+         }
+      }
+
+      for (const moduleItem of instruction?.moduleItems ?? []) {
+         pushItemContent(moduleItem?.item?.itemContent, 0);
+      }
+   }
+
+   /* 楼中楼场景下 X 会把祖先帖一并返回，它们不是当前帖的回复，需要剔除 */
+   const byId = new Map(replies.map(reply => [reply.id, reply]));
+   const ancestors = new Set<string>();
+   let parentId = focal?.inReplyToId ?? '';
+   while (parentId && !ancestors.has(parentId)) {
+      ancestors.add(parentId);
+      parentId = byId.get(parentId)?.inReplyToId ?? '';
+   }
+
+   const visibleReplies = ancestors.size > 0
+      ? replies.filter(reply => !ancestors.has(reply.id))
+      : replies;
+
+   return { focal, replies: visibleReplies, bottomCursor: bottomCursor || moreCursor };
+};
