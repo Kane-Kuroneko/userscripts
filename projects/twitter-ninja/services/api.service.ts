@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * X 站内接口封装
  * TweetDetail 取评论，UserByScreenName 同时给出用户资料与关注关系。
@@ -285,7 +286,7 @@ class XApiService {
    }
 
    async setFollowing(userId: string, following: boolean): Promise<{ following: boolean; requested: boolean }> {
-      if (!/^\d+$/.test(userId) || !getCsrfToken()) throw new Error('请先登录 X');
+      if (!/^\d+$/.test(userId) || !getCsrfToken()) throw new Error(t('signIn'));
       const response = await fetch(`/i/api/1.1/friendships/${following ? 'create' : 'destroy'}.json`, {
          method: 'POST',
          headers: buildHeaders(),
@@ -294,7 +295,7 @@ class XApiService {
       });
       const data = await response.json();
       if (!response.ok || String(data?.id_str) !== userId || typeof data.following !== 'boolean' || data.errors?.length) {
-         throw new Error(data?.errors?.[0]?.message || `X 未确认关注状态（${response.status}）`);
+         throw new Error(data?.errors?.[0]?.message || `${t('failed', { action: t('follow') })} · HTTP ${response.status}`);
       }
       return { following: data.following, requested: data.follow_request_sent === true };
    }
@@ -330,7 +331,7 @@ class XApiService {
 
       if (Array.isArray(result.data?.errors) && result.data.errors.length > 0) {
          const message = result.data.errors.map(item => item?.message ?? '').filter(Boolean).join('; ');
-         return { ok: false, error: message || `${operationName} 被拒绝` };
+         return { ok: false, error: message || t('failed', { action: operationName }) };
       }
 
       return { ok: true, error: '' };

@@ -3,23 +3,24 @@
  */
 
 import { reaxel_Settings } from '../../services/settings.service';
+import { t } from '../../i18n';
 
 const MARK = 'data-tn-hidden';
 let observer: MutationObserver | null = null;
 let scheduled = false;
 
-const reveal = (container: HTMLElement): void => {
-   const nativeShow = Array.from(container.querySelectorAll('[role="button"]')).find(button =>
-      /show|view/i.test(button.textContent ?? ''),
-   ) as HTMLElement | undefined;
+const reveal = (notice: HTMLElement): void => {
+   const nativeShow = Array.from(notice.querySelectorAll<HTMLElement>('button:not(.tn-reveal), [role="button"]:not(.tn-reveal)')).find(button =>
+      /^(?:(?:show|view|ver|mostrar|voir|afficher|anzeigen|ansehen|exibir)(?:\s|$)|查看|显示|表示|보기|게시물 보기)/i.test(button.textContent?.trim() ?? ''),
+   );
    if (nativeShow) {
       nativeShow.click();
       return;
    }
-   container.querySelectorAll<HTMLElement>('[style*="display: none"]').forEach(node => {
+   notice.querySelectorAll<HTMLElement>('[style*="display: none"]').forEach(node => {
       node.style.display = '';
    });
-   container.querySelectorAll<HTMLElement>('[style*="filter: blur"]').forEach(node => {
+   notice.querySelectorAll<HTMLElement>('[style*="filter: blur"]').forEach(node => {
       node.style.filter = '';
    });
 };
@@ -30,19 +31,17 @@ const scan = (): void => {
    document.querySelectorAll<HTMLElement>('[data-testid="placementTracking"]').forEach(element => {
       if (element.getAttribute(MARK)) return;
       const text = element.textContent ?? '';
-      if (!/blocked|muted|unavailable/i.test(text)) return;
-      element.setAttribute(MARK, 'done');
-
+      if (!/blocked|muted|unavailable|屏蔽|静音|不可用|ブロック|ミュート|表示できません|차단|뮤트|볼 수 없|bloquead|silenciad|no disponible|bloqué|masqué|indisponible|blockiert|stummgeschaltet|nicht verfügbar|indisponível/i.test(text)) return;
       const container = element.closest('article') ?? element.closest('[data-testid="cellInnerDiv"]');
       if (!(container instanceof HTMLElement)) return;
-      if (container.querySelector('.tn-reveal')) return;
+      element.setAttribute(MARK, 'done');
 
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'tn-reveal';
-      button.textContent = 'Show hidden content';
+      button.textContent = t('reveal');
       button.addEventListener('click', () => {
-         reveal(container);
+         reveal(element);
          button.remove();
       });
       element.appendChild(button);
@@ -66,6 +65,11 @@ export const initHiddenContent = (): void => {
 };
 
 export const stopHiddenContent = (): void => {
+   if (!observer) return;
    observer?.disconnect();
    observer = null;
+   document.querySelectorAll(`[${MARK}]`).forEach(notice => {
+      notice.querySelector('.tn-reveal')?.remove();
+      notice.removeAttribute(MARK);
+   });
 };

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * GraphQL 通道
  * queryID 与 features 会从站内真实请求中采集，采集不到时退回内置默认值。
@@ -104,7 +105,7 @@ export const graphqlRequest = async <T>(
    const queryId = meta?.queryId ?? DEFAULT_QUERY_IDS[operationName];
 
    if (!queryId) {
-      return { ok: false, status: 0, data: null, error: `未注册的 GraphQL 操作: ${operationName}` };
+      return { ok: false, status: 0, data: null, error: t('failed', { action: `GraphQL · ${operationName}` }) };
    }
 
    const params = new URLSearchParams();
@@ -127,13 +128,13 @@ export const graphqlRequest = async <T>(
             ok: false,
             status: response.status,
             data: null,
-            error: `${operationName} 返回 ${response.status}: ${body.slice(0, 200)}`,
+            error: `${operationName} · HTTP ${response.status}: ${body.slice(0, 200)}`,
          };
       }
 
       return { ok: true, status: response.status, data: (await response.json()) as T, error: '' };
    } catch (error) {
-      return { ok: false, status: 0, data: null, error: `${operationName} 请求异常: ${String(error)}` };
+      return { ok: false, status: 0, data: null, error: `${operationName}: ${String(error)}` };
    }
 };
 
@@ -146,7 +147,7 @@ export const graphqlMutation = async <T>(
    const queryId = meta?.queryId ?? DEFAULT_QUERY_IDS[operationName];
 
    if (!queryId) {
-      return { ok: false, status: 0, data: null, error: `未注册的 GraphQL 操作: ${operationName}` };
+      return { ok: false, status: 0, data: null, error: t('failed', { action: `GraphQL · ${operationName}` }) };
    }
 
    const features = options?.features ?? meta?.features;
@@ -169,12 +170,12 @@ export const graphqlMutation = async <T>(
             ok: false,
             status: response.status,
             data: null,
-            error: `${operationName} 返回 ${response.status}: ${text.slice(0, 200)}`,
+            error: `${operationName} · HTTP ${response.status}: ${text.slice(0, 200)}`,
          };
       }
 
       return { ok: true, status: response.status, data: (await response.json()) as T, error: '' };
    } catch (error) {
-      return { ok: false, status: 0, data: null, error: `${operationName} 请求异常: ${String(error)}` };
+      return { ok: false, status: 0, data: null, error: `${operationName}: ${String(error)}` };
    }
 };

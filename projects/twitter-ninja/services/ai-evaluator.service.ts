@@ -3,6 +3,7 @@
  */
 
 import { settingsManager } from './settings.service';
+import { language } from '../i18n';
 
 export interface EvaluatedProfile {
    userId: string;
@@ -38,7 +39,7 @@ class AIEvaluator {
                {
                   role: 'system',
                   content:
-                     'You are a content moderation assistant. Analyze Twitter/X user profiles and determine if they should be blocked or muted based on toxicity, spam, harassment, or low-quality content. Respond only in valid JSON format.',
+                     `You are a content moderation assistant. Analyze Twitter/X user profiles and determine if they should be blocked or muted based on toxicity, spam, harassment, or low-quality content. Respond only in valid JSON format. Write the reasoning in ${language()}.`,
                },
                { role: 'user', content: prompt },
             ],
@@ -101,7 +102,7 @@ Respond in this exact JSON format:
             shouldBlock: evaluation.shouldBlock,
             shouldMute: Boolean(evaluation.shouldMute),
             confidence: Math.min(100, Math.max(0, evaluation.confidence)),
-            reasoning: evaluation.reasoning || 'No reasoning provided',
+            reasoning: evaluation.reasoning || '—',
             flags: evaluation.flags || [],
          };
       } catch (error) {

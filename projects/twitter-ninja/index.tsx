@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { t } from './i18n';
 
 import './style.less';
 
@@ -60,18 +61,18 @@ const mountReactUI = (): void => {
 
 const registerMenuCommands = (): void => {
    try {
-      GM.registerMenuCommand('⚙️ Twitter Ninja 设置', () => {
+      GM.registerMenuCommand(`⚙️ Twitter Ninja · ${t('settings')}`, () => {
          const trigger = document.querySelector<HTMLButtonElement>('#twitter-ninja-root .tn-fab');
          trigger?.click();
       });
 
-      GM.registerMenuCommand('📊 已拉黑账号', () => {
+      GM.registerMenuCommand(`📊 ${t('blockList')}`, () => {
          const count = reaxel_Settings.store.localBlockList.length;
-         alert(`Twitter Ninja 已拉黑 ${count} 个账号。`);
+         alert(t('blockedCount', { n: count }));
       });
 
-      GM.registerMenuCommand('🔄 重置设置', async () => {
-         if (!confirm('确认重置 Twitter Ninja 的全部设置？')) return;
+      GM.registerMenuCommand(`🔄 ${t('reset')}`, async () => {
+         if (!confirm(t('resetConfirm'))) return;
          await GM.setValue('twitter-ninja-settings', null);
          location.reload();
       });

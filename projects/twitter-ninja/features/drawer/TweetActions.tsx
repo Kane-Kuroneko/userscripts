@@ -7,11 +7,10 @@ import React, { useState } from 'react';
 import { twitterAPI } from '../../services/api.service';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
+import { language, t } from '../../i18n';
 
 const formatCount = (value: number): string => {
-   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-   if (value >= 1_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
-   return String(value);
+   return new Intl.NumberFormat(language(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 };
 
 const ICONS = {
@@ -60,7 +59,7 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
       if (!result.ok) {
          setLiked(!next);
          setLikes(value => Math.max(0, value + (next ? -1 : 1)));
-         showToast(next ? '点赞失败' : '取消点赞失败', result.error);
+         showToast(t('failed', { action: t('like') }), result.error);
       }
    };
 
@@ -75,9 +74,9 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
       if (!result.ok) {
          setRetweeted(!next);
          setRetweets(value => Math.max(0, value + (next ? -1 : 1)));
-         showToast(next ? '转发失败' : '取消转发失败', result.error);
+         showToast(t('failed', { action: t('repost') }), result.error);
       } else if (next) {
-         showToast('已转发', `@${tweet.handle} 的推文`);
+         showToast(t('reposted'), `@${tweet.handle}`);
       }
    };
 
@@ -90,9 +89,9 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
       setPending('');
       if (!result.ok) {
          setBookmarked(!next);
-         showToast(next ? '收藏失败' : '取消收藏失败', result.error);
+         showToast(t('failed', { action: t('bookmark') }), result.error);
       } else {
-         showToast(next ? '已加入书签' : '已移出书签');
+         showToast(t(next ? 'saved' : 'unsaved'));
       }
    };
 
@@ -100,14 +99,14 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
       const url = `https://x.com/${tweet.handle}/status/${tweet.id}`;
       try {
          await navigator.clipboard.writeText(url);
-         showToast('链接已复制', url);
+         showToast(t('copied'), url);
       } catch {
-         showToast('复制失败', url);
+         showToast(t('failed', { action: t('share') }), url);
       }
    };
 
    const analyze = (): void => {
-      const url = `https://x.com/i/grok?text=${encodeURIComponent(`分析这条推文：${tweet.text}`)}`;
+      const url = `https://x.com/i/grok?text=${encodeURIComponent(`${t('prompt')} ${tweet.text}`)}`;
       window.open(url, '_blank', 'noopener');
    };
 
@@ -118,8 +117,8 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             target="_blank"
             rel="noopener noreferrer"
             className="tn-action"
-            aria-label="Reply"
-            title="Reply on X"
+            aria-label={t('reply')}
+            title={`${t('reply')} · X`}
          >
             <span className="tn-action-ring">
                <Icon name="reply" />
@@ -132,7 +131,8 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             className="tn-action"
             data-tone="retweet"
             data-active={retweeted ? 'true' : 'false'}
-            aria-label="Repost"
+            aria-label={t('repost')}
+            aria-pressed={retweeted}
             onClick={toggleRetweet}
          >
             <span className="tn-action-ring">
@@ -146,7 +146,8 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             className="tn-action"
             data-tone="like"
             data-active={liked ? 'true' : 'false'}
-            aria-label="Like"
+            aria-label={t('like')}
+            aria-pressed={liked}
             onClick={toggleLike}
          >
             <span className="tn-action-ring">
@@ -156,7 +157,7 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
          </button>
 
          {tweet.views > 0 && (
-            <span className="tn-action tn-action-static" aria-label="Views">
+            <span className="tn-action tn-action-static" aria-label={t('views')}>
                <span className="tn-action-ring">
                   <Icon name="views" />
                </span>
@@ -169,7 +170,8 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             className="tn-action"
             data-tone="bookmark"
             data-active={bookmarked ? 'true' : 'false'}
-            aria-label="Bookmark"
+            aria-label={t('bookmark')}
+            aria-pressed={bookmarked}
             onClick={toggleBookmark}
          >
             <span className="tn-action-ring">
@@ -177,13 +179,13 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             </span>
          </button>
 
-         <button type="button" className="tn-action" aria-label="Share" onClick={share}>
+         <button type="button" className="tn-action" aria-label={t('share')} onClick={share}>
             <span className="tn-action-ring">
                <Icon name="share" />
             </span>
          </button>
 
-         <button type="button" className="tn-action" data-tone="grok" aria-label="Analyze with Grok" onClick={analyze}>
+         <button type="button" className="tn-action" data-tone="grok" aria-label={t('analyze')} onClick={analyze}>
             <span className="tn-action-ring">
                <Icon name="grok" />
             </span>

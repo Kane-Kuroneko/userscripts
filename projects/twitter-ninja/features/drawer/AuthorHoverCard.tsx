@@ -5,6 +5,7 @@ import { showToast } from '../../services/toast.service';
 import { getCurrentScreenName } from '../../core/x-auth';
 import { TweetAuthor } from '../../core/tweet-parser';
 import type { DrawerPage } from './reaxel';
+import { language, t } from '../../i18n';
 
 const profileLink = { target: '_blank', rel: 'noopener noreferrer' };
 
@@ -29,7 +30,7 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
 
    const toggle = async () => {
       if (!profile || pending || profile.followRequested) return;
-      if (profile.following && !window.confirm(`Unfollow @${handle}?`)) return;
+      if (profile.following && !window.confirm(t('unfollow', { user: handle }))) return;
       setPending(true);
       try {
          const result = await twitterAPI.setFollowing(profile.userId, !profile.following);
@@ -37,7 +38,7 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
          relationshipStore.update(handle, profile.userId, result.following);
          setProfile({ ...profile, following: result.following, followRequested: result.requested });
       } catch (error) {
-         showToast('关注状态未更新', error instanceof Error ? error.message : String(error));
+         showToast(t('failed', { action: t('follow') }), error instanceof Error ? error.message : String(error));
       } finally {
          setPending(false);
       }
@@ -49,18 +50,18 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
          <a href={href} {...profileLink} aria-label={`@${handle}`}><img className="tn-avatar" src={avatar || undefined} alt="" /></a>
          {profile && !profile.blocking && !profile.blockedBy && getCurrentScreenName().toLowerCase() !== handle.toLowerCase() && (
             <button type="button" disabled={pending || profile.followRequested} data-following={profile.following} onClick={toggle}>
-               {profile.followRequested ? 'Requested' : profile.following ? 'Following' : 'Follow'}
+               {t(profile.followRequested ? 'requested' : profile.following ? 'following' : 'follow')}
             </button>
          )}
       </div>
-      <a className="tn-hover-name" href={href} {...profileLink}>{profile?.name || author?.name || handle}{profile?.verified && <span aria-label="Verified account"> ✓</span>}</a>
+      <a className="tn-hover-name" href={href} {...profileLink}>{profile?.name || author?.name || handle}{profile?.verified && <span aria-label={t('verified')}> ✓</span>}</a>
       <a className="tn-handle" href={href} {...profileLink}>@{handle}</a>
-      {profile?.followedBy && <small>Follows you</small>}
+      {profile?.followedBy && <small>{t('followsYou')}</small>}
       <div className="tn-hover-bio">{profile?.bio || author?.bio}</div>
       <div className="tn-hover-stats">
-         {profile?.followingCount != null && <a href={`${href}/following`} {...profileLink}><b>{profile.followingCount.toLocaleString()}</b> Following</a>}
-         {profile?.followersCount != null && <a href={`${href}/verified_followers`} {...profileLink}><b>{profile.followersCount.toLocaleString()}</b> Followers</a>}
-         {loaded && !profile && <a href={href} {...profileLink}>View profile on X</a>}
+         {profile?.followingCount != null && <a href={`${href}/following`} {...profileLink}><b>{profile.followingCount.toLocaleString(language())}</b> {t('following')}</a>}
+         {profile?.followersCount != null && <a href={`${href}/verified_followers`} {...profileLink}><b>{profile.followersCount.toLocaleString(language())}</b> {t('followers')}</a>}
+         {loaded && !profile && <a href={href} {...profileLink}>{t('viewProfile')}</a>}
       </div>
    </>;
 };
@@ -130,9 +131,9 @@ export const AuthorHoverCard = ({ page }: { page: DrawerPage }) => {
       return () => observer.disconnect();
    }, [anchor]);
    const handle = anchor?.dataset.tnAvatar;
-   const { focal, replies } = page.store;
+   const { focal, replies } = page.useStore();
    const author = handle && [focal, focal?.quote, ...replies, ...replies.map(reply => reply.quote)].find(item => item?.handle.toLowerCase() === handle.toLowerCase());
-   return <div ref={host} hidden={!handle} role="dialog" aria-label={`Profile: @${handle || ''}`} className="tn-hover-card">
+   return <div ref={host} hidden={!handle} role="dialog" aria-label={`${t('profile')}: @${handle || ''}`} className="tn-hover-card">
       {handle && <Profile key={handle} handle={handle} author={author || undefined} />}
    </div>;
 };

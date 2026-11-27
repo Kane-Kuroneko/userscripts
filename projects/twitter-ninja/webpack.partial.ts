@@ -1,3 +1,12 @@
+import type {} from 'webpack-dev-server';
+import { locales, translate } from './i18n/catalog';
+import project from './package.json';
+
+const sponsor = process.env.TWITTER_NINJA_CONTRIBUTION_URL;
+if (sponsor && (!/^https:\/\/[^\s]+$/.test(sponsor) || new URL(sponsor).username || new URL(sponsor).password)) {
+   throw new Error('TWITTER_NINJA_CONTRIBUTION_URL must be a public HTTPS page');
+}
+
 const conf: Configuration = {
    entry : './projects/twitter-ninja/index.tsx' ,
    output : {
@@ -18,8 +27,6 @@ const conf: Configuration = {
          }
       }
    } ,
-   // Bundle mobx/lodash instead of relying on extra @require globals so the
-   // already-installed proxy script keeps working without reinstall.
    externals : [
       {
          'react' : 'React' ,
@@ -31,16 +38,21 @@ const conf: Configuration = {
    ] ,
    plugins : [
       // Suppress ResizeObserver loop errors
-      new webpack.BannerPlugin({
+      ...(process.env.NODE_ENV === 'production' ? [] : [new webpack.BannerPlugin({
          banner: '/* suppress ResizeObserver loop errors - layer 1: intercept window.addEventListener */\n{const __a=window.addEventListener;window.addEventListener=function(t,l,o){if(t==="error"){const w=function(e){if(e instanceof ErrorEvent&&typeof e.message==="string"&&e.message.indexOf("ResizeObserver loop completed")!==-1){return}return l.call(this,e)};return __a.call(this,t,w,o)}return __a.call(this,t,l,o)}}\n/* suppress ResizeObserver loop errors - layer 2: hide overlay DOM */\n{var __s=document.createElement("style");__s.textContent="#webpack-dev-server-client-overlay{display:none!important}";document.documentElement.appendChild(__s)}\n',
          raw: true,
-      }),
+      })]),
       new UserscriptPlugin({
+         i18n: Object.fromEntries(locales.map(locale => [locale, {
+            name: translate(locale, 'name'), description: translate(locale, 'description'),
+         }])),
          headers : {
             name : 'Twitter Ninja' ,
-            version : process.env.SCRIPT_VERSION || '0.1.0' ,
+            version : process.env.SCRIPT_VERSION || project.version ,
             author : 'Kane' ,
-            description : 'Advanced X/Twitter enhancement: AI-powered auto-block, follow status display, drawer view, signature display, hidden content toggle, and more' ,
+            description : translate('en', 'description'),
+            supportURL: 'https://github.com/Kane-Kuroneko/userscripts/issues',
+            ...(sponsor ? { contributionURL: sponsor } : {}),
             namespace : 'http://tampermonkey.net/' ,
             icon : 'https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png',
             license : 'MIT',
@@ -53,10 +65,10 @@ const conf: Configuration = {
                'x.com',
                'twitter.com',
                'api.x.com',
+               '127.0.0.1',
             ],
             require : [
-               'https://unpkg.com/react@18.2.0/umd/react.production.min.js' ,
-               'https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js' ,
+               ...(['react', 'react-dom'] as const).map(name => `https://unpkg.com/${name}@${project.dependencies[name]}/umd/${name}.production.min.js`),
             ],
             grant: [
                'GM.getValue',

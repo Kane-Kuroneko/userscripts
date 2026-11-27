@@ -3,13 +3,13 @@
  * 采用 DOM 嫁接渲染原帖（保留媒体与引用卡），评论走 TweetDetail。
  */
 
-import { createReaxable, reaxel } from 'reaxes';
-import { useMatchDomain } from '#generic-svc/utils/useMatchDomain';
+import { createStore } from '../../core/store';
 import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
 import { articleId, closestQuote, quotedId, statusId } from './tweet-target';
 import { bindGraftAuthors } from './Author';
+import { t } from '../../i18n';
 
 interface DrawerState {
    tweetId: string;
@@ -72,7 +72,7 @@ const unlockScroll = (): void => {
 const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) => {
    const graft = article ? cloneArticle(article) : null;
    let requestToken = 0;
-   const { store, setState } = createReaxable<DrawerState>({
+   const { store, setState, useStore } = createStore<DrawerState>({
       tweetId: initialId,
       focal: null,
       replies: [],
@@ -99,7 +99,7 @@ const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) 
          setState({
             loading: false,
             loadingMore: false,
-            error: result.error || '评论加载失败',
+            error: result.error || t('failed', { action: t('replies') }),
          });
          return;
       }
@@ -128,7 +128,7 @@ const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) 
       const next = await twitterAPI.getTweetDetail(tweetId, nextCursor, ids);
       if (token !== requestToken || store.tweetId !== tweetId) return;
       if (!next.ok) {
-         setState({ error: next.error || '下一页加载失败' });
+         setState({ error: next.error || t('failed', { action: t('more') }) });
          return;
       }
       const seenIds = new Set(ids);
@@ -163,7 +163,7 @@ const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) 
          if (requestToken !== token) return;
          const id = parent.focal?.quote?.id;
          if (!id || id === quoteOf) {
-            setState({ loading: false, error: parent.error || '未找到被引用推文' });
+            setState({ loading: false, error: parent.error || t('unavailable') });
             return;
          }
          setState({ tweetId: id });
@@ -172,14 +172,14 @@ const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) 
    };
 
    void reload();
-   return { store, graft, loadMore, reload, dispose: () => { requestToken++; } };
+   return { store, useStore, graft, loadMore, reload, dispose: () => { requestToken++; } };
 };
 
 export type DrawerPage = ReturnType<typeof createPage>;
 
-export const reaxel_Drawer = reaxel(() => {
+export const reaxel_Drawer = (() => {
    const pages: DrawerPage[] = [];
-   const { store, setState } = createReaxable({ depth: 0 });
+   const { store, setState, useStore } = createStore({ depth: 0 });
 
    const close = (): void => {
       pages.splice(0).forEach(page => page.dispose());
@@ -268,15 +268,16 @@ export const reaxel_Drawer = reaxel(() => {
    };
 
    const init = (): void => {
-      void useMatchDomain({ hosts: ['x.com', 'twitter.com'] }, install);
+      if (['x.com', 'twitter.com'].includes(location.hostname)) install();
    };
 
    return {
       store,
       pages,
+      useStore,
       init,
       open,
       close,
       back,
    };
-});
+})();

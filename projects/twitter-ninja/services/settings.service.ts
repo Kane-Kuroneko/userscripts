@@ -3,7 +3,7 @@
  * reaxel 供 React 订阅，settingsManager 供非 React 模块调用。
  */
 
-import { createReaxable, reaxel } from 'reaxes';
+import { createStore } from '../core/store';
 
 export interface TwitterNinjaSettings {
    autoBlockEnabled: boolean;
@@ -49,8 +49,8 @@ export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
 
 type SettingsListener = (settings: TwitterNinjaSettings) => void;
 
-export const reaxel_Settings = reaxel(() => {
-   const { store, setState } = createReaxable<TwitterNinjaSettings>({ ...DEFAULT_SETTINGS });
+export const reaxel_Settings = (() => {
+   const { store, setState, useStore } = createStore(DEFAULT_SETTINGS);
    const listeners = new Set<SettingsListener>();
 
    const snapshot = (): TwitterNinjaSettings => ({ ...store });
@@ -70,7 +70,7 @@ export const reaxel_Settings = reaxel(() => {
 
    const load = async (): Promise<void> => {
       try {
-         const stored = await GM.getValue(STORAGE_KEY, null);
+         const stored = await GM.getValue<string | null>(STORAGE_KEY, null);
          if (typeof stored === 'string' && stored.length > 0) {
             const parsed = JSON.parse(stored);
             setState({ ...DEFAULT_SETTINGS, ...parsed });
@@ -107,6 +107,7 @@ export const reaxel_Settings = reaxel(() => {
 
    return {
       store,
+      useStore,
       setState,
       load,
       update,
@@ -115,7 +116,7 @@ export const reaxel_Settings = reaxel(() => {
       removeFromBlockList,
       isInBlockList,
    };
-});
+})();
 
 export const settingsManager = {
    getSettings: (): TwitterNinjaSettings => ({ ...reaxel_Settings.store }),

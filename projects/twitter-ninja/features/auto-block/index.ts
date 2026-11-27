@@ -6,12 +6,14 @@
 import { twitterAPI } from '../../services/api.service';
 import { reaxel_Settings, settingsManager } from '../../services/settings.service';
 import { aiEvaluator } from '../../services/ai-evaluator.service';
+import { t } from '../../i18n';
 
 const MARK = 'data-tn-autoblock';
 
 let observer: MutationObserver | null = null;
 let scheduled = false;
 let processing = false;
+let generation = 0;
 const pending: HTMLElement[] = [];
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
@@ -38,20 +40,18 @@ const pickHandle = (cell: HTMLElement): string => {
 };
 
 const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
+   const started = generation;
+   const active = () => started === generation && reaxel_Settings.store.autoBlockEnabled && cell.isConnected && pickHandle(cell) === handle;
+   if (!active()) return;
    const profile = await twitterAPI.getUserProfile(handle);
-   if (!profile) return;
+   if (!active() || !profile) return;
    if (settingsManager.isInBlockList(profile.userId)) return;
 
-   let shouldBlock = false;
-   let reason = '';
-
-   if (reaxel_Settings.store.autoBlockMutualBlockers && profile.blockedBy) {
-      shouldBlock = true;
-      reason = '对方已屏蔽你';
-   }
+   let aiReason = '';
 
    if (reaxel_Settings.store.aiEnabled && reaxel_Settings.store.aiAutoEvaluate) {
       const tweets = await twitterAPI.getUserTweets(profile.userId, 20);
+      if (!active() || !reaxel_Settings.store.aiEnabled || !reaxel_Settings.store.aiAutoEvaluate) return;
       const evaluation = await aiEvaluator.evaluateUser({
          userId: profile.userId,
          username: profile.handle,
@@ -63,13 +63,14 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
          })),
          replies: [],
       });
-      if (aiEvaluator.shouldAutoBlock(evaluation)) {
-         shouldBlock = true;
-         reason = `AI ${evaluation.confidence}%: ${evaluation.reasoning}`;
+      if (reaxel_Settings.store.aiEnabled && aiEvaluator.shouldAutoBlock(evaluation)) {
+         aiReason = `AI ${evaluation.confidence}%: ${evaluation.reasoning}`;
       }
    }
 
-   if (!shouldBlock) {
+   if (!active()) return;
+   const reason = aiReason || (reaxel_Settings.store.autoBlockMutualBlockers && profile.blockedBy ? t('blocksYou') : '');
+   if (!reason) {
       cell.setAttribute(MARK, 'skipped');
       return;
    }
@@ -78,7 +79,7 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
    if (success) {
       settingsManager.addToBlockList(profile.userId);
       cell.setAttribute(MARK, 'blocked');
-      notify(`已拉黑 @${profile.handle}`, reason);
+      notify(`${t('blocked')} · @${profile.handle}`, reason);
    }
 };
 
@@ -128,7 +129,10 @@ export const initAutoBlock = (): void => {
 };
 
 export const stopAutoBlock = (): void => {
+   if (!observer) return;
+   generation++;
    observer?.disconnect();
    observer = null;
    pending.length = 0;
+   document.querySelectorAll(`[${MARK}]`).forEach(cell => cell.removeAttribute(MARK));
 };

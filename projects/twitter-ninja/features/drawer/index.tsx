@@ -6,7 +6,6 @@
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { reaxper } from 'reaxes-react';
 import { DrawerPage, reaxel_Drawer } from './reaxel';
 import { closestQuote, quotedId } from './tweet-target';
 import { reaxel_Settings } from '../../services/settings.service';
@@ -15,6 +14,7 @@ import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
 import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
+import { language, t } from '../../i18n';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -25,11 +25,12 @@ const formatRelativeTime = (createdAt: string): string => {
    const hour = 60 * minute;
    const day = 24 * hour;
 
-   if (diff < minute) return 'now';
-   if (diff < hour) return `${Math.floor(diff / minute)}m`;
-   if (diff < day) return `${Math.floor(diff / hour)}h`;
-   if (diff < 7 * day) return `${Math.floor(diff / day)}d`;
-   return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+   const relative = new Intl.RelativeTimeFormat(language(), { style: 'short', numeric: 'auto' });
+   if (diff < minute) return relative.format(0, 'second');
+   if (diff < hour) return relative.format(-Math.floor(diff / minute), 'minute');
+   if (diff < day) return relative.format(-Math.floor(diff / hour), 'hour');
+   if (diff < 7 * day) return relative.format(-Math.floor(diff / day), 'day');
+   return new Date(ts).toLocaleDateString(language(), { month: 'short', day: 'numeric' });
 };
 
 const TOKEN_PATTERN = /(https?:\/\/[^\s]+|@[A-Za-z0-9_]{1,20}|#[^\s#]+)/g;
@@ -95,17 +96,16 @@ const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
 const QuoteCard = ({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
    <div className="tn-quote">
       {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorName author={quote} handle /></div>}
-      <a className="tn-quote-detail" href={`/i/web/status/${quote.id}`} aria-label="Open quoted post" onClick={event => {
+      <a className="tn-quote-detail" href={`/i/web/status/${quote.id}`} aria-label={t('quote')} onClick={event => {
          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
          event.preventDefault();
          reaxel_Drawer.open(quote.id);
-      }}><span>{quote.text || 'Quoted post'}</span></a>
+      }}><span>{quote.text || t('quote')}</span></a>
    </div>
 );
 
-const Signature = reaxper(({ bio }: { bio: string }) =>
-   reaxel_Settings.store.showUserSignature && bio ? <div className="tn-signature" title={bio}>{bio}</div> : null,
-);
+const Signature = ({ bio }: { bio: string }) =>
+   reaxel_Settings.useStore().showUserSignature && bio ? <div className="tn-signature" title={bio}>{bio}</div> : null;
 
 const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
    <article className="tn-focal">
@@ -135,7 +135,7 @@ const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
          <header className="tn-reply-head">
             <AuthorName author={reply} />
             <AuthorName author={reply} handle />
-            <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`Open reply by @${reply.handle}`} onClick={event => {
+            <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                event.preventDefault();
                reaxel_Drawer.open(reply.id);
@@ -150,11 +150,11 @@ const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
    </article>
 );
 
-const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
+const GraftedPost = ({ page }: { page: DrawerPage }) => {
    const graftRef = useRef<HTMLDivElement>(null);
    const [expanded, setExpanded] = useState(false);
    const [slot, setSlot] = useState<HTMLElement | null>(null);
-   const focal = page.store.focal;
+   const { focal } = page.useStore();
 
    useLayoutEffect(() => {
       if (page.graft) graftRef.current?.replaceChildren(page.graft);
@@ -220,14 +220,18 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
          {slot && focal && createPortal(<RichText text={focal.text} />, slot)}
       </div>
    );
-});
+};
 
-export const Drawer = reaxper(() => {
+const OpenOnX = ({ page }: { page: DrawerPage }) => {
+   const { tweetId } = page.useStore();
+   return tweetId ? <a className="tn-drawer-open" href={`https://x.com/i/web/status/${tweetId}`} target="_blank" rel="noopener noreferrer">{t('onX')}</a> : null;
+};
+
+export const Drawer = () => {
    const drawer = reaxel_Drawer;
-   const { depth } = drawer.store;
+   const { depth } = drawer.useStore();
+   const { drawerPosition } = reaxel_Settings.useStore();
    if (!depth) return null;
-   const tweetId = drawer.pages[depth - 1].store.tweetId;
-   const { drawerPosition } = reaxel_Settings.store;
 
    return (
       <div
@@ -237,9 +241,9 @@ export const Drawer = reaxper(() => {
          data-theme={isDarkTheme() ? 'dark' : 'light'}
       >
          <div className="tn-drawer-mask" onClick={() => drawer.close()} />
-         <aside id="twitter-ninja-drawer" role="dialog" aria-modal="true" aria-label="Post detail">
+         <aside id="twitter-ninja-drawer" role="dialog" aria-modal="true" aria-label={t('post')}>
             <header className="tn-drawer-header">
-               <button className="tn-drawer-close" type="button" aria-label={depth > 1 ? 'Back' : 'Close'} onClick={drawer.back}>
+               <button className="tn-drawer-close" type="button" aria-label={t(depth > 1 ? 'back' : 'close')} onClick={drawer.back}>
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                      <path
                         d={depth > 1 ? 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z' : 'M10.59 12L4.54 5.96l1.42-1.42L12 10.59l6.04-6.05 1.42 1.42L13.41 12l6.05 6.04-1.42 1.42L12 13.41l-6.04 6.05-1.42-1.42L10.59 12z'}
@@ -247,15 +251,8 @@ export const Drawer = reaxper(() => {
                      />
                   </svg>
                </button>
-               <div className="tn-drawer-title">Post</div>
-               {tweetId && <a
-                  className="tn-drawer-open"
-                  href={`https://x.com/i/web/status/${tweetId}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-               >
-                  Open on X
-               </a>}
+               <div className="tn-drawer-title">{t('post')}</div>
+               <OpenOnX page={drawer.pages[depth - 1]} />
             </header>
 
             {drawer.pages.map((page, index) => <PageContent key={index} page={page} active={index === depth - 1} />)}
@@ -263,35 +260,35 @@ export const Drawer = reaxper(() => {
          </aside>
       </div>
    );
-});
+};
 
-const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boolean }) => {
-   const { replies, loading, loadingMore, error, hasMore, focal } = page.store;
+const PageContent = ({ page, active }: { page: DrawerPage; active: boolean }) => {
+   const { replies, loading, loadingMore, error, hasMore, focal } = page.useStore();
    return (
       <div className="tn-drawer-content" hidden={!active}>
          {page.graft ? <GraftedPost page={page} /> : focal && <FocalCard tweet={focal} />}
          {focal && <div className="tn-focal-footer"><TweetActions tweet={focal} /></div>}
          <section className="tn-replies">
             <header className="tn-replies-title">
-               <span>Replies</span>
+               <span>{t('replies')}</span>
                {replies.length > 0 && <span className="tn-replies-count">{replies.length}</span>}
             </header>
-            {loading && <div className="tn-replies-state"><span className="tn-spinner" />Loading replies…</div>}
+            {loading && <div className="tn-replies-state"><span className="tn-spinner" />{t('loading')}</div>}
             {!loading && error && (
                <div className="tn-replies-state tn-replies-error">
                   <span>{error}</span>
-                  <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>Retry</button>
+                  <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>{t('retry')}</button>
                </div>
             )}
             {!loading && !error && !replies.length && (
-               <div className="tn-replies-state">{page.graft || focal ? 'No replies yet.' : 'Post unavailable.'}</div>
+               <div className="tn-replies-state">{t(page.graft || focal ? 'empty' : 'unavailable')}</div>
             )}
             {replies.map(reply => <ReplyRow key={reply.id} reply={reply} />)}
             {!loading && !loadingMore && hasMore && replies.length > 0 && (
-               <button className="tn-load-more" type="button" onClick={page.loadMore}>Load more replies</button>
+               <button className="tn-load-more" type="button" onClick={page.loadMore}>{t('more')}</button>
             )}
-            {loadingMore && <div className="tn-replies-state"><span className="tn-spinner" />Loading more…</div>}
+            {loadingMore && <div className="tn-replies-state"><span className="tn-spinner" />{t('loading')}</div>}
          </section>
       </div>
    );
-});
+};

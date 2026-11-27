@@ -5,6 +5,7 @@
  */
 
 import { twitterAPI } from '../../services/api.service';
+import { t } from '../../i18n';
 import { reaxel_Settings } from '../../services/settings.service';
 import { relationshipStore, RelationshipState } from '../../services/relationship.service';
 
@@ -63,11 +64,11 @@ const mountBadge = (cell: HTMLElement, badge: HTMLElement): boolean => {
 };
 
 const describe = (state: Partial<RelationshipState>): { text: string; kind: string } | null => {
-   if (state.blocking) return { text: 'Blocked', kind: 'blocked' };
-   if (state.blockedBy) return { text: 'Blocks you', kind: 'blocked-by' };
-   if (state.following && state.followedBy) return { text: 'Mutual', kind: 'mutual' };
-   if (state.following) return { text: 'Following', kind: 'following' };
-   if (state.followedBy) return { text: 'Follows you', kind: 'follows-you' };
+   if (state.blocking) return { text: t('blocked'), kind: 'blocked' };
+   if (state.blockedBy) return { text: t('blocksYou'), kind: 'blocked-by' };
+   if (state.following && state.followedBy) return { text: t('mutual'), kind: 'mutual' };
+   if (state.following) return { text: t('following'), kind: 'following' };
+   if (state.followedBy) return { text: t('followsYou'), kind: 'follows-you' };
    return null;
 };
 
