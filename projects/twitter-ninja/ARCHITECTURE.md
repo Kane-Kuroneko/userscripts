@@ -31,9 +31,9 @@ React 组件用 `reaxper` 包裹即可订阅 `store` 字段。
 
 ## 抽屉
 
-1. `document` 捕获阶段拦截 `article[data-testid="tweet"]` 内的点击，`preventDefault + stopPropagation` 阻止 X 的路由跳转。
-2. 原帖用 `cloneNode(true)` 嫁接到抽屉，保留媒体、引用卡与 X 自身样式；点击抽屉内链接时先关闭抽屉再跳转。
-3. 评论通过 `TweetDetail` GraphQL 拉取。
+1. 时间线按点击位置区分原帖、引用卡和原生控件。原帖 ID 取时间戳链接；引用卡若没有自己的永久链接或媒体链接，则从外层帖的 `TweetDetail` 读取引用 ID。
+2. 原帖保留克隆的展示 DOM。抽屉里的 `Show more` 使用当前详情的完整正文，引用卡进入下一层详情；无原始 DOM 的详情由 React 渲染。回复作者简介直接取同一份 `TweetDetail`，使用时间线签名样式与设置。
+3. 每层详情独立持有评论、分页缓存与滚动容器。进入引用时隐藏上一层；返回时恢复该层，无需重取。Esc 和遮罩关闭整个抽屉。
 
 ## TweetDetail 解析
 

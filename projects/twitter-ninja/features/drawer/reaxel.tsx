@@ -8,11 +8,10 @@ import { useMatchDomain } from '#generic-svc/utils/useMatchDomain';
 import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
+import { articleId, closestQuote, quotedId, statusId } from './tweet-target';
 
 interface DrawerState {
-   opened: boolean;
    tweetId: string;
-   graftVersion: number;
    focal: ParsedTweet | null;
    replies: ParsedReply[];
    cursor: string;
@@ -22,10 +21,8 @@ interface DrawerState {
    error: string;
 }
 
-let graftedNode: HTMLElement | null = null;
 let previousOverflow = '';
 let scrollLocked = false;
-let requestToken = 0;
 let installed = false;
 
 const cloneArticle = (article: HTMLElement): HTMLElement => {
@@ -70,11 +67,11 @@ const unlockScroll = (): void => {
    scrollLocked = false;
 };
 
-export const reaxel_Drawer = reaxel(() => {
+const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) => {
+   const graft = article ? cloneArticle(article) : null;
+   let requestToken = 0;
    const { store, setState } = createReaxable<DrawerState>({
-      opened: false,
-      tweetId: '',
-      graftVersion: 0,
+      tweetId: initialId,
       focal: null,
       replies: [],
       cursor: '',
@@ -85,30 +82,6 @@ export const reaxel_Drawer = reaxel(() => {
    });
    const seenCursors = new Set<string>();
    let buffered: TweetDetailResult | null = null;
-
-   const reset = (): void => {
-      requestToken += 1;
-      graftedNode = null;
-      seenCursors.clear();
-      buffered = null;
-      setState({
-         opened: false,
-         tweetId: '',
-         graftVersion: 0,
-         focal: null,
-         replies: [],
-         cursor: '',
-         hasMore: false,
-         loading: false,
-         loadingMore: false,
-         error: '',
-      });
-   };
-
-   const close = (): void => {
-      reset();
-      unlockScroll();
-   };
 
    const loadPage = async (tweetId: string, cursor: string): Promise<void> => {
       const token = (requestToken += 1);
@@ -165,40 +138,14 @@ export const reaxel_Drawer = reaxel(() => {
       setState({ hasMore: true });
    };
 
-   const open = (tweetId: string, article: HTMLElement): void => {
-      if (!reaxel_Settings.store.enableDrawerView) return;
-
-      graftedNode = cloneArticle(article);
-      requestToken += 1;
-      seenCursors.clear();
-      buffered = null;
-
-      setState({
-         opened: true,
-         tweetId,
-         graftVersion: store.graftVersion + 1,
-         focal: null,
-         replies: [],
-         cursor: '',
-         hasMore: false,
-         loading: true,
-         loadingMore: false,
-         error: '',
-      });
-
-      lockScroll();
-      void loadPage(tweetId, '');
-   };
-
    const loadMore = (): void => {
-      if (!store.opened || store.loading || store.loadingMore) return;
+      if (store.loading || store.loadingMore) return;
       if (!store.cursor) return;
       void loadPage(store.tweetId, store.cursor);
    };
 
-   const reload = (): void => {
-      if (!store.opened || !store.tweetId) return;
-      requestToken += 1;
+   const reload = async (): Promise<void> => {
+      const token = ++requestToken;
       seenCursors.clear();
       buffered = null;
       setState({
@@ -209,7 +156,47 @@ export const reaxel_Drawer = reaxel(() => {
          loadingMore: false,
          error: '',
       });
-      void loadPage(store.tweetId, '');
+      if (!store.tweetId && quoteOf) {
+         const parent = await twitterAPI.getTweetDetail(quoteOf);
+         if (requestToken !== token) return;
+         const id = parent.focal?.quote?.id;
+         if (!id || id === quoteOf) {
+            setState({ loading: false, error: parent.error || '未找到被引用推文' });
+            return;
+         }
+         setState({ tweetId: id });
+      }
+      await loadPage(store.tweetId, '');
+   };
+
+   void reload();
+   return { store, graft, loadMore, reload, dispose: () => { requestToken++; } };
+};
+
+export type DrawerPage = ReturnType<typeof createPage>;
+
+export const reaxel_Drawer = reaxel(() => {
+   const pages: DrawerPage[] = [];
+   const { store, setState } = createReaxable({ depth: 0 });
+
+   const close = (): void => {
+      pages.splice(0).forEach(page => page.dispose());
+      setState({ depth: 0 });
+      unlockScroll();
+   };
+
+   const open = (id: string, article?: HTMLElement, quoteOf?: string): void => {
+      if (!reaxel_Settings.store.enableDrawerView || (!id && !quoteOf)) return;
+      if (id && pages[pages.length - 1]?.store.tweetId === id) return;
+      pages.push(createPage(id, article, quoteOf));
+      setState({ depth: pages.length });
+      lockScroll();
+   };
+
+   const back = (): void => {
+      if (pages.length <= 1) return close();
+      pages.pop()?.dispose();
+      setState({ depth: pages.length });
    };
 
    const shouldSkipTarget = (target: HTMLElement): boolean => {
@@ -217,7 +204,7 @@ export const reaxel_Drawer = reaxel(() => {
       if (target.closest('#twitter-ninja-drawer, #twitter-ninja-root')) return true;
       if (
          target.closest(
-            'button, [role="button"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"], [data-testid="card.wrapper"], [data-testid="quoteTweet"]',
+            'button, [role="button"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"], [data-testid="card.wrapper"]',
          )
       ) {
          return true;
@@ -244,29 +231,24 @@ export const reaxel_Drawer = reaxel(() => {
       const selection = window.getSelection();
       if (selection && selection.toString().length > 0) return;
 
-      const anchor = target.closest('a[href]') as HTMLAnchorElement | null;
-      if (anchor) {
-         const href = anchor.getAttribute('href') ?? '';
-         if (!href.includes('/status/')) return;
-      }
-
       const article = target.closest('article[data-testid="tweet"], article') as HTMLElement | null;
       if (!article) return;
-
-      const statusAnchor =
-         (anchor && anchor.getAttribute('href')?.includes('/status/') ? anchor : null) ??
-         (article.querySelector('a[href*="/status/"]') as HTMLAnchorElement | null);
-      const matched = (statusAnchor?.getAttribute('href') ?? '').match(/\/status\/(\d+)/);
-      if (!matched) return;
+      const quote = closestQuote(target);
+      const anchor = target.closest('a[href]');
+      const linkedId = statusId(anchor);
+      if (anchor && !linkedId) return;
+      const parentId = articleId(article);
+      const id = linkedId || (quote ? quotedId(quote) : parentId);
+      if (!id && !(quote && parentId)) return;
 
       event.preventDefault();
       event.stopPropagation();
-      open(matched[1], article);
+      open(id, !quote && id === parentId ? article : undefined, quote ? parentId : undefined);
    };
 
    const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
-      if (!store.opened) return;
+      if (!store.depth) return;
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -279,7 +261,7 @@ export const reaxel_Drawer = reaxel(() => {
       document.addEventListener('click', handleDocumentClick, true);
       document.addEventListener('keydown', handleKeyDown, true);
       window.addEventListener('popstate', () => {
-         if (store.opened) close();
+         if (store.depth) close();
       });
    };
 
@@ -289,12 +271,10 @@ export const reaxel_Drawer = reaxel(() => {
 
    return {
       store,
-      setState,
+      pages,
       init,
       open,
       close,
-      loadMore,
-      reload,
-      getGraftedNode: (): HTMLElement | null => graftedNode,
+      back,
    };
 });

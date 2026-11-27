@@ -203,6 +203,34 @@
    text-decoration: underline;
 }
 
+.tn-quote {
+   display: grid;
+   width: 100%;
+   gap: 4px;
+   margin-top: 12px;
+   padding: 12px;
+   border: 1px solid var(--tn-border);
+   border-radius: 14px;
+   background: transparent;
+   color: inherit;
+   font: inherit;
+   text-align: start;
+   cursor: pointer;
+}
+
+.tn-quote:hover {
+   background: var(--tn-hover);
+}
+
+.tn-quote span {
+   display: -webkit-box;
+   -webkit-line-clamp: 4;
+   -webkit-box-orient: vertical;
+   overflow: hidden;
+   overflow-wrap: anywhere;
+   white-space: pre-wrap;
+}
+
 .tn-media {
    display: grid;
    gap: 4px;
@@ -248,6 +276,7 @@
    color: inherit;
    font: inherit;
    font-size: 13px;
+   text-decoration: none;
    cursor: pointer;
 }
 

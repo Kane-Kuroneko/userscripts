@@ -18,6 +18,7 @@ export interface ParsedTweet {
    id: string;
    name: string;
    handle: string;
+   bio: string;
    avatar: string;
    text: string;
    createdAt: string;
@@ -31,6 +32,7 @@ export interface ParsedTweet {
    media: TweetMedia[];
    inReplyToId: string;
    inReplyToHandle: string;
+   quote: { id: string; handle: string; text: string } | null;
 }
 
 export interface ParsedReply extends ParsedTweet {
@@ -60,13 +62,14 @@ const pickText = (result: any): string => {
    return result?.legacy?.full_text ?? '';
 };
 
-const pickUser = (result: any): { name: string; handle: string; avatar: string } => {
+const pickUser = (result: any) => {
    const user = result?.core?.user_results?.result ?? {};
    const legacy = user?.legacy ?? {};
    return {
       name: user?.core?.name ?? legacy?.name ?? '',
       handle: user?.core?.screen_name ?? legacy?.screen_name ?? '',
       avatar: legacy?.profile_image_url_https ?? user?.avatar?.image_url ?? '',
+      bio: user?.profile_bio?.description ?? legacy?.description ?? '',
    };
 };
 
@@ -120,12 +123,15 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
 
    const legacy = tweet.legacy ?? {};
    const user = pickUser(tweet);
+   const quoted = unwrapTweetResult(tweet.quoted_status_result?.result);
+   const quoteId = quoted?.rest_id ?? legacy.quoted_status_id_str;
 
    return {
       id: String(tweet.rest_id),
-      name: user.name,
-      handle: user.handle,
-      avatar: user.avatar,
+      ...user,
+      quote: /^\d+$/.test(String(quoteId))
+         ? { id: String(quoteId), handle: pickUser(quoted).handle, text: pickText(quoted) }
+         : null,
       text: pickText(tweet),
       createdAt: legacy.created_at ?? '',
       likes: legacy.favorite_count ?? 0,

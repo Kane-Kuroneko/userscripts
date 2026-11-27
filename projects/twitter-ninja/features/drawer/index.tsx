@@ -4,9 +4,11 @@
  * 回复区用解析后的数据渲染等价富文本，避免克隆不存在的节点。
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { reaxper } from 'reaxes-react';
-import { reaxel_Drawer } from './reaxel';
+import { DrawerPage, reaxel_Drawer } from './reaxel';
+import { closestQuote, quotedId } from './tweet-target';
 import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
@@ -47,14 +49,14 @@ const RichText = ({ text }: { text: string }) => {
             }
             if (/^@[A-Za-z0-9_]{1,20}$/.test(part)) {
                return (
-                  <a key={index} href={`/${part.slice(1)}`}>
+                  <a key={index} href={`/${part.slice(1)}`} target="_blank" rel="noopener noreferrer">
                      {part}
                   </a>
                );
             }
             if (/^#/.test(part)) {
                return (
-                  <a key={index} href={`/hashtag/${encodeURIComponent(part.slice(1))}`}>
+                  <a key={index} href={`/hashtag/${encodeURIComponent(part.slice(1))}`} target="_blank" rel="noopener noreferrer">
                      {part}
                   </a>
                );
@@ -88,6 +90,17 @@ const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
    );
 };
 
+const QuoteCard = ({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
+   <button className="tn-quote" type="button" onClick={() => reaxel_Drawer.open(quote.id)}>
+      <strong>{quote.handle ? `@${quote.handle}` : 'Quoted post'}</strong>
+      <span>{quote.text}</span>
+   </button>
+);
+
+const Signature = reaxper(({ bio }: { bio: string }) =>
+   reaxel_Settings.store.showUserSignature && bio ? <div className="tn-signature" title={bio}>{bio}</div> : null,
+);
+
 const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
    <article className="tn-focal">
       <header className="tn-focal-head">
@@ -97,8 +110,10 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
             <span className="tn-handle">@{tweet.handle}</span>
          </div>
       </header>
+      <Signature bio={tweet.bio} />
       <RichText text={tweet.text} />
       <MediaStrip media={tweet.media} />
+      <QuoteCard quote={tweet.quote} />
    </article>
 );
 
@@ -111,39 +126,60 @@ const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
             <span className="tn-handle">@{reply.handle}</span>
             <span className="tn-time">{formatRelativeTime(reply.createdAt)}</span>
          </header>
+         <Signature bio={reply.bio} />
          <RichText text={reply.text} />
          <MediaStrip media={reply.media} />
+         <QuoteCard quote={reply.quote} />
          <TweetActions tweet={reply} compact />
       </div>
    </article>
 );
 
-export const Drawer = reaxper(() => {
-   const drawer = reaxel_Drawer;
-   const { opened, tweetId, replies, loading, loadingMore, error, hasMore, focal, graftVersion } = drawer.store;
-   const { drawerPosition } = reaxel_Settings.store;
+const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const graftRef = useRef<HTMLDivElement>(null);
-   const contentRef = useRef<HTMLDivElement>(null);
+   const [expanded, setExpanded] = useState(false);
+   const [slot, setSlot] = useState<HTMLElement | null>(null);
+   const focal = page.store.focal;
 
-   useEffect(() => {
-      if (!graftRef.current) return;
-      const node = drawer.getGraftedNode();
-      graftRef.current.replaceChildren(node ?? '');
-      if (contentRef.current) contentRef.current.scrollTop = 0;
-   }, [graftVersion]);
+   useLayoutEffect(() => {
+      if (page.graft) graftRef.current?.replaceChildren(page.graft);
+   }, [page]);
+
+   useLayoutEffect(() => {
+      if (!expanded || !focal?.text || !page.graft) return;
+      const button = Array.from(page.graft.querySelectorAll('[data-testid="tweet-text-show-more-link"]')).find(node => !closestQuote(node));
+      const preview = button?.parentElement?.querySelector('[data-testid="tweetText"]');
+      if (!preview || !button) return;
+      const host = document.createElement('div');
+      preview.replaceWith(host);
+      button.remove();
+      setSlot(host);
+   }, [page, expanded, focal?.text]);
 
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('.tn-actions')) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
       if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
+
+      const box = closestQuote(target);
+      if (box) {
+         event.preventDefault();
+         reaxel_Drawer.open(focal?.quote?.id || quotedId(box), undefined, page.store.tweetId);
+         return;
+      }
+      if (target.closest('[data-testid="tweet-text-show-more-link"]')) {
+         event.preventDefault();
+         setExpanded(true);
+         return;
+      }
 
       const anchor = target.closest('a[href]') as HTMLAnchorElement | null;
       if (anchor) {
          event.preventDefault();
          event.stopPropagation();
          const href = anchor.href;
-         drawer.close();
+         reaxel_Drawer.close();
          if (href.includes('/status/') || href.includes('/i/web/status/')) {
             window.location.assign(href);
          } else {
@@ -158,7 +194,24 @@ export const Drawer = reaxper(() => {
       }
    };
 
-   if (!opened) return null;
+   return (
+      <div className="tn-drawer-graft" ref={graftRef} onClick={handleContentClick} onKeyDown={event => {
+         if (event.key === 'Enter' && event.target instanceof HTMLElement && closestQuote(event.target) === event.target && !event.target.matches('a')) {
+            event.preventDefault();
+            event.target.click();
+         }
+      }}>
+         {slot && focal && createPortal(<RichText text={focal.text} />, slot)}
+      </div>
+   );
+});
+
+export const Drawer = reaxper(() => {
+   const drawer = reaxel_Drawer;
+   const { depth } = drawer.store;
+   if (!depth) return null;
+   const tweetId = drawer.pages[depth - 1].store.tweetId;
+   const { drawerPosition } = reaxel_Settings.store;
 
    return (
       <div
@@ -170,82 +223,58 @@ export const Drawer = reaxper(() => {
          <div className="tn-drawer-mask" onClick={() => drawer.close()} />
          <aside id="twitter-ninja-drawer" role="dialog" aria-modal="true" aria-label="Post detail">
             <header className="tn-drawer-header">
-               <button className="tn-drawer-close" type="button" aria-label="Close" onClick={() => drawer.close()}>
+               <button className="tn-drawer-close" type="button" aria-label={depth > 1 ? 'Back' : 'Close'} onClick={drawer.back}>
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                      <path
-                        d="M10.59 12L4.54 5.96l1.42-1.42L12 10.59l6.04-6.05 1.42 1.42L13.41 12l6.05 6.04-1.42 1.42L12 13.41l-6.04 6.05-1.42-1.42L10.59 12z"
+                        d={depth > 1 ? 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z' : 'M10.59 12L4.54 5.96l1.42-1.42L12 10.59l6.04-6.05 1.42 1.42L13.41 12l6.05 6.04-1.42 1.42L12 13.41l-6.04 6.05-1.42-1.42L10.59 12z'}
                         fill="currentColor"
                      />
                   </svg>
                </button>
                <div className="tn-drawer-title">Post</div>
-               <a
+               {tweetId && <a
                   className="tn-drawer-open"
                   href={`https://x.com/i/web/status/${tweetId}`}
                   target="_blank"
                   rel="noopener noreferrer"
                >
                   Open on X
-               </a>
+               </a>}
             </header>
 
-            <div className="tn-drawer-content" ref={contentRef} onClick={handleContentClick}>
-               <div className="tn-drawer-graft" ref={graftRef} />
-               {graftVersion === 0 && focal && <FocalCard tweet={focal} />}
-
-               {focal && (
-                  <div className="tn-focal-footer">
-                     <TweetActions tweet={focal} />
-                  </div>
-               )}
-
-               <section className="tn-replies">
-                  <header className="tn-replies-title">
-                     <span>Replies</span>
-                     {replies.length > 0 && <span className="tn-replies-count">{replies.length}</span>}
-                  </header>
-
-                  {loading && (
-                     <div className="tn-replies-state">
-                        <span className="tn-spinner" />
-                        <span>Loading replies…</span>
-                     </div>
-                  )}
-
-                  {!loading && error && (
-                     <div className="tn-replies-state tn-replies-error">
-                        <span>{error}</span>
-                        <button type="button" onClick={() => drawer.store.cursor ? drawer.loadMore() : drawer.reload()}>
-                           Retry
-                        </button>
-                     </div>
-                  )}
-
-                  {!loading && !error && replies.length === 0 && (
-                     <div className="tn-replies-state">
-                        <span>No replies yet.</span>
-                     </div>
-                  )}
-
-                  {replies.map(reply => (
-                     <ReplyRow key={reply.id} reply={reply} />
-                  ))}
-
-                  {!loading && !loadingMore && hasMore && replies.length > 0 && (
-                     <button className="tn-load-more" type="button" onClick={() => drawer.loadMore()}>
-                        Load more replies
-                     </button>
-                  )}
-
-                  {loadingMore && (
-                     <div className="tn-replies-state">
-                        <span className="tn-spinner" />
-                        <span>Loading more…</span>
-                     </div>
-                  )}
-               </section>
-            </div>
+            {drawer.pages.map((page, index) => <PageContent key={index} page={page} active={index === depth - 1} />)}
          </aside>
+      </div>
+   );
+});
+
+const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boolean }) => {
+   const { replies, loading, loadingMore, error, hasMore, focal } = page.store;
+   return (
+      <div className="tn-drawer-content" hidden={!active}>
+         {page.graft ? <GraftedPost page={page} /> : focal && <FocalCard tweet={focal} />}
+         {focal && <div className="tn-focal-footer"><TweetActions tweet={focal} /></div>}
+         <section className="tn-replies">
+            <header className="tn-replies-title">
+               <span>Replies</span>
+               {replies.length > 0 && <span className="tn-replies-count">{replies.length}</span>}
+            </header>
+            {loading && <div className="tn-replies-state"><span className="tn-spinner" />Loading replies…</div>}
+            {!loading && error && (
+               <div className="tn-replies-state tn-replies-error">
+                  <span>{error}</span>
+                  <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>Retry</button>
+               </div>
+            )}
+            {!loading && !error && !replies.length && (
+               <div className="tn-replies-state">{page.graft || focal ? 'No replies yet.' : 'Post unavailable.'}</div>
+            )}
+            {replies.map(reply => <ReplyRow key={reply.id} reply={reply} />)}
+            {!loading && !loadingMore && hasMore && replies.length > 0 && (
+               <button className="tn-load-more" type="button" onClick={page.loadMore}>Load more replies</button>
+            )}
+            {loadingMore && <div className="tn-replies-state"><span className="tn-spinner" />Loading more…</div>}
+         </section>
       </div>
    );
 });
