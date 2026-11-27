@@ -3,7 +3,7 @@
  * 抽屉里的原帖与每条回复共用同一套按钮，状态与 X 的 GraphQL mutation 对齐。
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { twitterAPI } from '../../services/api.service';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
@@ -38,11 +38,10 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
 
 interface TweetActionsProps {
    tweet: ParsedTweet;
-   onReply?: () => void;
    compact?: boolean;
 }
 
-export const TweetActions = ({ tweet, onReply, compact = false }: TweetActionsProps) => {
+export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
    const [liked, setLiked] = useState(tweet.favorited);
    const [likes, setLikes] = useState(tweet.likes);
    const [retweeted, setRetweeted] = useState(tweet.retweeted);
@@ -114,18 +113,19 @@ export const TweetActions = ({ tweet, onReply, compact = false }: TweetActionsPr
 
    return (
       <div className="tn-actions" data-compact={compact ? 'true' : 'false'}>
-         <button
-            type="button"
+         <a
+            href={`https://x.com/intent/tweet?in_reply_to=${encodeURIComponent(tweet.id)}`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="tn-action"
             aria-label="Reply"
-            onClick={() => onReply?.()}
-            disabled={!onReply}
+            title="Reply on X"
          >
             <span className="tn-action-ring">
                <Icon name="reply" />
             </span>
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
-         </button>
+         </a>
 
          <button
             type="button"
@@ -188,81 +188,6 @@ export const TweetActions = ({ tweet, onReply, compact = false }: TweetActionsPr
                <Icon name="grok" />
             </span>
          </button>
-      </div>
-   );
-};
-
-interface ReplyComposerProps {
-   tweet: ParsedTweet;
-   onClose: () => void;
-   onPosted?: () => void;
-}
-
-export const ReplyComposer = ({ tweet, onClose, onPosted }: ReplyComposerProps) => {
-   const [text, setText] = useState('');
-   const [busy, setBusy] = useState(false);
-   const inputRef = useRef<HTMLTextAreaElement>(null);
-
-   useEffect(() => {
-      inputRef.current?.focus();
-   }, []);
-
-   const submit = async (): Promise<void> => {
-      const content = text.trim();
-      if (!content || busy) return;
-
-      setBusy(true);
-      const result = await twitterAPI.replyToTweet(tweet.id, content);
-      setBusy(false);
-
-      if (!result.ok) {
-         showToast('回复失败', result.error);
-         return;
-      }
-
-      setText('');
-      showToast('回复已发送', `回复 @${tweet.handle}`);
-      onPosted?.();
-   };
-
-   const remaining = 280 - text.length;
-
-   return (
-      <div className="tn-composer">
-         <img className="tn-avatar tn-avatar-sm" src={tweet.avatar || undefined} alt="" />
-         <div className="tn-composer-main">
-            <textarea
-               ref={inputRef}
-               className="tn-composer-input"
-               value={text}
-               maxLength={280}
-               rows={2}
-               placeholder={`Reply to @${tweet.handle}`}
-               onChange={event => setText(event.target.value)}
-               onKeyDown={event => {
-                  if (event.key === 'Escape') {
-                     event.stopPropagation();
-                     onClose();
-                  }
-                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                     void submit();
-                  }
-               }}
-            />
-            <div className="tn-composer-bar">
-               <span className="tn-composer-count" data-low={remaining < 20 ? 'true' : 'false'}>
-                  {remaining}
-               </span>
-               <div className="tn-composer-buttons">
-                  <button type="button" className="tn-btn-ghost" onClick={onClose}>
-                     Cancel
-                  </button>
-                  <button type="button" className="tn-btn-primary" disabled={!text.trim() || busy} onClick={submit}>
-                     {busy ? 'Posting…' : 'Reply'}
-                  </button>
-               </div>
-            </div>
-         </div>
       </div>
    );
 };

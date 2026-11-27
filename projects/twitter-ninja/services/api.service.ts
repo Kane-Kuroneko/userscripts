@@ -73,49 +73,6 @@ const USER_BY_SCREEN_NAME_FEATURES = {
    subscriptions_verification_info_is_identity_verified_enabled: true,
 };
 
-/* CreateTweet mutation 必须带完整 feature 列表，缺失会被服务端拒绝 */
-const CREATE_TWEET_FEATURES: Record<string, boolean> = {
-   premium_content_api_read_enabled: true,
-   communities_web_enable_tweet_community_results_fetch: true,
-   c9s_tweet_anatomy_moderator_badge_enabled: true,
-   responsive_web_grok_analyze_button_fetch_trends_enabled: true,
-   responsive_web_grok_analyze_post_followups_enabled: true,
-   rweb_cashtags_composer_attachment_enabled: true,
-   responsive_web_jetfuel_frame: true,
-   rweb_sports_post_context_enabled: true,
-   x_elections_post_context_enabled: true,
-   responsive_web_grok_share_attachment_enabled: true,
-   responsive_web_grok_annotations_enabled: true,
-   responsive_web_edit_tweet_api_enabled: true,
-   rweb_conversational_replies_downvote_enabled: true,
-   graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
-   view_counts_everywhere_api_enabled: true,
-   longform_notetweets_consumption_enabled: true,
-   responsive_web_twitter_article_tweet_consumption_enabled: true,
-   content_disclosure_indicator_enabled: true,
-   content_disclosure_ai_generated_indicator_enabled: true,
-   responsive_web_grok_show_grok_translated_post: true,
-   responsive_web_grok_analysis_button_from_backend: true,
-   post_ctas_fetch_enabled: true,
-   longform_notetweets_rich_text_read_enabled: true,
-   longform_notetweets_inline_media_enabled: true,
-   profile_label_improvements_pcf_label_in_post_enabled: true,
-   responsive_web_profile_redirect_enabled: true,
-   rweb_tipjar_consumption_enabled: true,
-   verified_phone_label_enabled: true,
-   responsive_web_nested_quote_preview_enabled: true,
-   articles_preview_enabled: true,
-   rweb_cashtags_enabled: true,
-   responsive_web_grok_community_note_auto_translation_is_enabled: true,
-   freedom_of_speech_not_reach_fetch_enabled: true,
-   standardized_nudges_misinfo: true,
-   tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
-   responsive_web_grok_image_annotation_enabled: true,
-   responsive_web_grok_imagine_annotation_enabled: true,
-   responsive_web_made_on_x_label_enabled: true,
-   responsive_web_graphql_timeline_navigation_enabled: true,
-};
-
 export interface UserProfile {
    userId: string;
    name: string;
@@ -328,20 +285,6 @@ class XApiService {
 
    async setBookmark(tweetId: string, active: boolean): Promise<TweetActionResult> {
       return this.runMutation(active ? 'CreateBookmark' : 'DeleteBookmark', { tweet_id: tweetId });
-   }
-
-   async replyToTweet(tweetId: string, text: string): Promise<TweetActionResult> {
-      return this.runMutation(
-         'CreateTweet',
-         {
-            tweet_text: text,
-            reply: { in_reply_to_tweet_id: tweetId, exclude_reply_user_ids: [] },
-            dark_request: false,
-            media: { media_entities: [], possibly_sensitive: false },
-            semantic_annotation_ids: [],
-         },
-         { features: CREATE_TWEET_FEATURES },
-      );
    }
 
    private async runMutation(

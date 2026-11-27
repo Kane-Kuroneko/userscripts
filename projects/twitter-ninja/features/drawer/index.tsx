@@ -4,13 +4,13 @@
  * 回复区用解析后的数据渲染等价富文本，避免克隆不存在的节点。
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from './reaxel';
 import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
-import { ReplyComposer, TweetActions } from './TweetActions';
+import { TweetActions } from './TweetActions';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -102,14 +102,7 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
    </article>
 );
 
-interface ReplyRowProps {
-   reply: ParsedReply;
-   composing: boolean;
-   onToggleCompose: () => void;
-   onPosted: () => void;
-}
-
-const ReplyRow = ({ reply, composing, onToggleCompose, onPosted }: ReplyRowProps) => (
+const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
    <article className="tn-reply" data-depth={reply.depth}>
       <img className="tn-avatar" src={reply.avatar || undefined} alt="" loading="lazy" />
       <div className="tn-reply-body">
@@ -120,8 +113,7 @@ const ReplyRow = ({ reply, composing, onToggleCompose, onPosted }: ReplyRowProps
          </header>
          <RichText text={reply.text} />
          <MediaStrip media={reply.media} />
-         <TweetActions tweet={reply} compact onReply={onToggleCompose} />
-         {composing && <ReplyComposer tweet={reply} onClose={onToggleCompose} onPosted={onPosted} />}
+         <TweetActions tweet={reply} compact />
       </div>
    </article>
 );
@@ -132,7 +124,6 @@ export const Drawer = reaxper(() => {
    const { drawerPosition } = reaxel_Settings.store;
    const graftRef = useRef<HTMLDivElement>(null);
    const contentRef = useRef<HTMLDivElement>(null);
-   const [composerFor, setComposerFor] = useState('');
 
    useEffect(() => {
       if (!graftRef.current) return;
@@ -141,23 +132,10 @@ export const Drawer = reaxper(() => {
       if (contentRef.current) contentRef.current.scrollTop = 0;
    }, [graftVersion]);
 
-   useEffect(() => {
-      setComposerFor('');
-   }, [tweetId]);
-
-   useEffect(() => {
-      if (!opened) return;
-      const onKeyDown = (event: KeyboardEvent) => {
-         if (event.key === 'Escape' && !composerFor) drawer.close();
-      };
-      document.addEventListener('keydown', onKeyDown);
-      return () => document.removeEventListener('keydown', onKeyDown);
-   }, [opened, composerFor]);
-
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('.tn-composer')) return;
+      if (target.closest('.tn-actions')) return;
       if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
 
       const anchor = target.closest('a[href]') as HTMLAnchorElement | null;
@@ -217,17 +195,7 @@ export const Drawer = reaxper(() => {
 
                {focal && (
                   <div className="tn-focal-footer">
-                     <TweetActions tweet={focal} onReply={() => setComposerFor(tweetId)} />
-                     {composerFor === tweetId && (
-                        <ReplyComposer
-                           tweet={focal}
-                           onClose={() => setComposerFor('')}
-                           onPosted={() => {
-                              setComposerFor('');
-                              drawer.reload();
-                           }}
-                        />
-                     )}
+                     <TweetActions tweet={focal} />
                   </div>
                )}
 
@@ -260,16 +228,7 @@ export const Drawer = reaxper(() => {
                   )}
 
                   {replies.map(reply => (
-                     <ReplyRow
-                        key={reply.id}
-                        reply={reply}
-                        composing={composerFor === reply.id}
-                        onToggleCompose={() => setComposerFor(value => (value === reply.id ? '' : reply.id))}
-                        onPosted={() => {
-                           setComposerFor('');
-                           drawer.reload();
-                        }}
-                     />
+                     <ReplyRow key={reply.id} reply={reply} />
                   ))}
 
                   {!loading && !loadingMore && hasMore && replies.length > 0 && (
