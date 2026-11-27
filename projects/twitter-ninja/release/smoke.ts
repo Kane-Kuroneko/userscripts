@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import { locales, translate } from '../i18n/catalog';
+
+async function verify() {
+   const browser = await chromium.launch({ channel: 'chrome', headless: true });
+   try {
+      for (const locale of locales) {
+         const context = await browser.newContext({ locale });
+         const page = await context.newPage();
+         const errors: string[] = [];
+         page.on('pageerror', error => errors.push(error.message));
+         const created = new Date(Date.now() - 7_200_000).toUTCString();
+         const entries = ['100', '101'].map(id => ({ content: { itemContent: {
+            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, legacy: { full_text: id, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
+         } } }));
+         await context.route('**/*', route => {
+            if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><p>fixture</p></article></body></html>` });
+            if (route.request().url().includes('/TweetDetail?')) return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries }] } } } });
+            return route.abort();
+         });
+         const menus: string[] = [];
+         await page.exposeFunction('recordMenu', (label: string) => menus.push(label));
+         await page.addInitScript('window.GM = {getValue: async () => null, setValue: async () => {}, registerMenuCommand: label => window.recordMenu(label)}');
+         await page.goto('https://x.com/home');
+         for (const name of ['react', 'react-dom']) {
+            await page.addScriptTag({ path: resolve(`projects/twitter-ninja/node_modules/${name}/umd/${name}.production.min.js`) });
+         }
+         await page.addScriptTag({ path: resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js') });
+         await page.locator('.tn-fab').click({ timeout: 5000 });
+         assert.ok(menus.some(label => label.includes(translate(locale, 'reset'))));
+         const badge = page.getByRole('switch', { name: new RegExp(translate(locale, 'badges')) });
+         await badge.click();
+         assert.equal(await badge.getAttribute('aria-checked'), 'false');
+         if (locale === 'zh-CN') {
+            const hidden = page.getByRole('switch', { name: new RegExp(translate(locale, 'hidden')) });
+            await page.locator('article').evaluate(article => {
+               article.insertAdjacentHTML('beforeend', '<button role="button" id="unrelated">View analytics</button><div data-testid="placementTracking">已屏蔽<button id="native">查看帖子</button></div>');
+               article.addEventListener('click', event => {
+                  const target = event.target as HTMLElement;
+                  if (target.id) article.dataset.clicked = target.id;
+               });
+            });
+            await hidden.click();
+            await page.locator('.tn-reveal').waitFor();
+            await hidden.click();
+            await page.locator('.tn-reveal').waitFor({ state: 'detached' });
+            await hidden.click();
+            await page.locator('.tn-reveal').evaluate(button => (button as HTMLElement).click());
+            assert.equal(await page.locator('article').getAttribute('data-clicked'), 'native');
+         }
+         if (locale === 'en') {
+            await context.addCookies([{ name: 'ct0', value: 'fixture', url: 'https://x.com' }]);
+            await page.getByRole('switch', { name: new RegExp(translate(locale, 'bios')) }).click();
+            let releaseProfile!: () => void;
+            const gate = new Promise<void>(resolve => { releaseProfile = resolve; });
+            const blocks: string[] = [];
+            await page.route('**/UserByScreenName?*', async route => {
+               await gate;
+               await route.fulfill({ json: { data: { user: { result: { rest_id: '123', legacy: { blocked_by: true } } } } } });
+            });
+            await page.route('**/blocks/create.json', route => {
+               blocks.push(route.request().url());
+               return route.fulfill({ json: {} });
+            });
+            await page.locator('article').evaluate(article => article.insertAdjacentHTML('beforeend', '<div data-testid="User-Name"><a href="/local_fixture">@local_fixture</a></div>'));
+            const auto = page.getByRole('switch', { name: new RegExp(translate(locale, 'autoBlock')) });
+            const request = page.waitForRequest('**/UserByScreenName?*');
+            await auto.click();
+            await request;
+            await auto.click();
+            const received = page.waitForEvent('requestfinished', request => request.url().includes('/UserByScreenName?'));
+            releaseProfile();
+            await received;
+            await page.waitForFunction(() => !document.querySelector('[data-tn-autoblock]'));
+            assert.equal(blocks.length, 0);
+            await auto.click();
+            await page.locator('[data-tn-autoblock="blocked"]').waitFor({ timeout: 5000 });
+            assert.equal(blocks.length, 1);
+            await auto.click();
+         }
+         await page.getByRole('button', { name: translate(locale, 'left'), exact: true }).click();
+         await page.getByRole('button', { name: translate(locale, 'close'), exact: true }).click();
+         await page.locator('article p').click();
+         await page.locator('.tn-reply').waitFor({ timeout: 5000 });
+         assert.equal(await page.locator('.tn-drawer-layer').getAttribute('data-position'), 'left');
+         assert.equal(await page.locator('.tn-drawer-title').innerText(), translate(locale, 'post'));
+         assert.equal(await page.locator('.tn-time').innerText(), new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }).format(-2, 'hour'));
+         assert.deepEqual(errors, []);
+         await context.close();
+         console.log(`Browser smoke passed: ${locale}`);
+      }
+   } finally {
+      await browser.close();
+   }
+}
+
+void verify().catch(error => { console.error(error); process.exitCode = 1; });

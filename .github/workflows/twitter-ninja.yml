@@ -1,0 +1,108 @@
+name: Twitter Ninja · verify and release
+on:
+   pull_request:
+      paths: &inputs
+         - 'projects/twitter-ninja/**'
+         - '.github/workflows/twitter-ninja.yml'
+         - 'generic-services/**'
+         - 'scripts/build.ts'
+         - 'webpack.*.ts'
+         - 'babel.config.mjs'
+         - 'package*.json'
+   push:
+      branches: [master]
+      tags: ['twitter-ninja/v*']
+      paths: *inputs
+
+permissions:
+   contents: read
+
+jobs:
+   verify:
+      runs-on: ubuntu-latest
+      steps:
+         - uses: actions/checkout@v4
+           with:
+              persist-credentials: false
+         - uses: actions/setup-node@v4
+           with:
+              node-version: '22'
+              cache: npm
+         - run: npm install --no-audit --no-fund && npm ci --prefix projects/twitter-ninja
+         - name: Resolve version
+           if: github.ref_type == 'tag'
+           run: |
+              [[ "$GITHUB_REF_NAME" =~ ^twitter-ninja/v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
+              echo "SCRIPT_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+         - run: npx --no-install tsc -p projects/twitter-ninja
+         - name: Build and verify installable bundle
+           env:
+              NODE_ENV: production
+              TWITTER_NINJA_CONTRIBUTION_URL: ${{ vars.TWITTER_NINJA_CONTRIBUTION_URL }}
+           run: |
+              npm run build:twitter-ninja
+              npx --no-install tsx projects/twitter-ninja/release/prepare.ts
+         - name: Smoke-test eight locales in headless Chrome
+           run: npx --no-install tsx projects/twitter-ninja/release/smoke.ts
+         - uses: actions/upload-artifact@v4
+           with:
+              name: twitter-ninja
+              path: projects/twitter-ninja/dist/publication/
+              if-no-files-found: error
+
+   publish:
+      needs: verify
+      if: github.event_name == 'push' && github.ref_type == 'tag'
+      runs-on: ubuntu-latest
+      concurrency: twitter-ninja-publication
+      permissions:
+         contents: write
+      steps:
+         - uses: actions/checkout@v4
+           with:
+              fetch-depth: 0
+         - uses: actions/download-artifact@v4
+           with:
+              name: twitter-ninja
+              path: publication
+         - name: Publish versioned release and stable sync branch
+           env:
+              GH_TOKEN: ${{ github.token }}
+           run: |
+              branch=twitter-ninja-dist
+              version=${GITHUB_REF_NAME#twitter-ninja/v}
+              if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+                 git worktree add -b "$branch" "$RUNNER_TEMP/feed" "origin/$branch"
+                 previous=$(awk '$2 == "@version" {print $3; exit}' "$RUNNER_TEMP/feed/twitter-ninja.user.js")
+                 [[ -n "$previous" && "$(printf '%s\n' "$previous" "$version" | sort -V | tail -1)" == "$version" ]]
+                 if [[ "$previous" == "$version" ]]; then diff -qr --exclude=.git publication "$RUNNER_TEMP/feed"; fi
+              else
+                 git worktree add --orphan -b "$branch" "$RUNNER_TEMP/feed"
+              fi
+              if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+                 mkdir -p "$RUNNER_TEMP/published"
+                 assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+                 for file in publication/*; do
+                    name=${file##*/}
+                    if grep -Fxq "$name" <<< "$assets"; then
+                       gh release download "$GITHUB_REF_NAME" --pattern "$name" --dir "$RUNNER_TEMP/published"
+                       cmp "$file" "$RUNNER_TEMP/published/$name"
+                    else
+                       gh release upload "$GITHUB_REF_NAME" "$file"
+                    fi
+                 done
+              else
+                 gh release create "$GITHUB_REF_NAME" publication/* --verify-tag --latest=false --title "Twitter Ninja $version" --notes-file publication/info.en.md
+              fi
+              cp publication/* "$RUNNER_TEMP/feed/"
+              cd "$RUNNER_TEMP/feed"
+              git add twitter-ninja.user.js info.*.md
+              if ! git diff --cached --quiet; then
+                 git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Twitter Ninja $version"
+                 git push origin "HEAD:refs/heads/$branch"
+              fi
+         - name: Notify Greasy Fork after stable files exist
+           env:
+              HOOK_URL: ${{ secrets.TWITTER_NINJA_GF_WEBHOOK_URL }}
+              HOOK_SECRET: ${{ secrets.TWITTER_NINJA_GF_WEBHOOK_SECRET }}
+           run: node projects/twitter-ninja/release/notify.mjs "$RUNNER_TEMP/feed"

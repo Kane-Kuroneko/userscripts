@@ -29,6 +29,7 @@ then( async ( { default : partialConf } ) => {
 } ).catch( e => {
 	console.error((chalk.red)('打包失败'));
 	console.error( e );
+   process.exitCode = 1;
 } );
 
 

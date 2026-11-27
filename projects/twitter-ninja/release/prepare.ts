@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { locales, messages, resolveLocale, translate } from '../i18n/catalog';
+import project from '../package.json';
+
+const version = process.env.SCRIPT_VERSION || project.version;
+assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+const dist = 'projects/twitter-ninja/dist';
+const script = readFileSync(join(dist, 'main.user.js'), 'utf8');
+const header = script.match(/^\/\/ ==UserScript==\r?\n([\s\S]*?)^\/\/ ==\/UserScript==/m)?.[1];
+assert.ok(header && script.startsWith('// ==UserScript=='), 'Userscript header missing');
+assert.ok(Buffer.byteLength(script) < 2_000_000, 'Greasy Fork size limit');
+const fields = [...header.matchAll(/^\/\/\s+@(\S+)\s+([^\r\n]+)\r?$/gm)].map(([, key, value]) => [key, value.trim()]);
+const check = (field: string, expected: string[]) => assert.deepEqual(fields.filter(([key]) => key === field).map(([, value]) => value), expected, field);
+check('version', [version]);
+check('name', ['Twitter Ninja']);
+check('namespace', ['http://tampermonkey.net/']);
+check('require', (['react', 'react-dom'] as const).map(name => {
+   const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
+   assert.equal(installed, project.dependencies[name]);
+   return `https://unpkg.com/${name}@${installed}/umd/${name}.production.min.js`;
+}));
+check('contributionURL', process.env.TWITTER_NINJA_CONTRIBUTION_URL ? [process.env.TWITTER_NINJA_CONTRIBUTION_URL] : []);
+assert.ok(!header.includes('127.0.0.1:12301') && !script.includes('webpack-dev-server-client-overlay'), 'Development artifact');
+for (const row of Object.values(messages)) {
+   assert.equal(row.length, locales.length);
+   for (const text of row) {
+      assert.ok(text.trim());
+      assert.deepEqual(text.match(/\{\w+\}/g)?.sort(), row[0].match(/\{\w+\}/g)?.sort());
+   }
+}
+assert.equal(resolveLocale(['it', 'pt-PT']), 'pt-BR');
+assert.equal(resolveLocale(['ja-JP', 'en-US']), 'ja');
+assert.equal(resolveLocale(['it']), 'en');
+assert.equal(translate('de', 'blockedCount', { n: 12 }), 'Blockierte Konten: 12');
+const out = join(dist, 'publication');
+mkdirSync(out, { recursive: true });
+for (const locale of locales) {
+   check(`name:${locale}`, [translate(locale, 'name')]);
+   check(`description:${locale}`, [translate(locale, 'description')]);
+   const paragraphs = ['name', 'description', 'setup', 'privacy'] as const;
+   writeFileSync(join(out, `info.${locale}.md`), paragraphs.map((key, index) => `${index ? '' : '## '}${translate(locale, key)}`).join('\n\n') + '\n');
+}
+writeFileSync(join(out, 'twitter-ninja.user.js'), script);
+console.log(`Verified ${project.name} ${version}: ${locales.length} locales, ${Buffer.byteLength(script)} bytes`);

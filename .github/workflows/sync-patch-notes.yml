@@ -9,6 +9,7 @@ on:
 
 jobs:
    sync-patch-notes:
+      if: ${{ !startsWith(github.event.release.tag_name, 'twitter-ninja/') }}
       runs-on: ubuntu-latest
 
       steps:
