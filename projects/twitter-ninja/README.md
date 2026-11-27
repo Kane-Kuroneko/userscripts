@@ -2,6 +2,8 @@
 
 Advanced X/Twitter enhancement userscript with AI-powered features for a better browsing experience.
 
+**Greasy Fork:** [Release, eight-language listings and optional sponsorship setup](docs/publication.md). The interface follows the X page or browser language: English, 简体中文, 日本語, 한국어, español, français, Deutsch and português brasileiro.
+
 ## ✨ Features
 
 ### Core Features
@@ -42,7 +44,7 @@ npm run start:twitter-ninja
 #### Production Build
 
 ```bash
-npm run build:twitter-ninja
+NODE_ENV=production npm run build:twitter-ninja
 
 # Install from: projects/twitter-ninja/dist/main.user.js
 ```
@@ -139,7 +141,7 @@ features/
 │   ├── hidden-content/         # 隐藏内容展开
 │   └── auto-block/             # 自动回拉黑
 Components/
-│   └── SettingsPanel/          # 设置面板（reaxper）
+│   └── SettingsPanel/          # 设置面板
 ```
 
 ## 🚀 Development
@@ -157,7 +159,7 @@ This is part of a monorepo containing multiple userscripts.
 ### Adding Features
 
 1. 在 `features/<name>/` 新建模块，导出 `initXxx()` 与 `stopXxx()`
-2. 需要响应式状态时用 `reaxel` + `createReaxable`，组件用 `reaxper` 包裹
+2. 设置和抽屉使用 `core/store.ts`，React 组件通过 `useStore()` 订阅快照。
 3. 在 `index.tsx` 的 `syncFeatures()` 中挂载与停用
 4. 在 `services/settings.service.ts` 增加字段，并在设置面板补一行开关
 
@@ -220,7 +222,7 @@ This is an unofficial userscript. Use at your own risk. Twitter/X may update the
 ## 🐛 Known Issues
 
 - User ID extraction needs improvement (currently using usernames)
-- Drawer iframe approach is simple but not ideal (better: render via GraphQL data)
+- X can change its markup or GraphQL responses and break drawer rendering.
 - Signature display needs GraphQL interception for bio data
 - Rate limiting needs more sophisticated tracking
 
