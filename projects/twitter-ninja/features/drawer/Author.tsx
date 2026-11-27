@@ -8,7 +8,7 @@ export const AuthorAvatar = ({ author }: { author: TweetAuthor }) => {
    const href = profilePath(author.handle);
    if (!href) return image;
    return (
-      <a className="tn-avatar-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`@${author.handle}`}>
+      <a className="tn-avatar-link" data-tn-avatar={author.handle} href={href} target="_blank" rel="noopener noreferrer" aria-label={`@${author.handle}`}>
          {image}
       </a>
    );
@@ -48,6 +48,7 @@ export const bindGraftAuthors = (graft: HTMLElement): void => {
       };
       const avatarLink = avatar.querySelector<HTMLAnchorElement>('a[href]') ?? wrap(avatar);
       configure(avatarLink);
+      avatarLink.dataset.tnAvatar = href.slice(1);
       avatarLink.setAttribute('aria-label', `@${href.slice(1)}`);
       if (!name) continue;
       const links = Array.from(name.querySelectorAll<HTMLAnchorElement>('a[href]')).filter(link => link.pathname.toLowerCase() === href.toLowerCase());

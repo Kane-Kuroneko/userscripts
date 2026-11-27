@@ -83,6 +83,10 @@ export interface UserProfile {
    followedBy: boolean;
    blocking: boolean;
    blockedBy: boolean;
+   followersCount?: number;
+   followingCount?: number;
+   verified?: boolean;
+   followRequested?: boolean;
 }
 
 export interface TweetDetailResult extends ParsedConversation {
@@ -186,6 +190,10 @@ class XApiService {
             followedBy: pick('followed_by'),
             blocking: pick('blocking'),
             blockedBy: pick('blocked_by'),
+            followersCount: user.relationship_counts?.followers ?? legacy.followers_count,
+            followingCount: user.relationship_counts?.following ?? legacy.friends_count,
+            verified: Boolean(user.is_blue_verified || legacy.verified),
+            followRequested: pick('follow_request_sent'),
          };
       })();
 
@@ -274,6 +282,21 @@ class XApiService {
 
    async setFavorite(tweetId: string, active: boolean): Promise<TweetActionResult> {
       return this.runMutation(active ? 'FavoriteTweet' : 'UnfavoriteTweet', { tweet_id: tweetId, dark_request: false });
+   }
+
+   async setFollowing(userId: string, following: boolean): Promise<{ following: boolean; requested: boolean }> {
+      if (!/^\d+$/.test(userId) || !getCsrfToken()) throw new Error('请先登录 X');
+      const response = await fetch(`/i/api/1.1/friendships/${following ? 'create' : 'destroy'}.json`, {
+         method: 'POST',
+         headers: buildHeaders(),
+         credentials: 'same-origin',
+         body: new URLSearchParams({ user_id: userId }),
+      });
+      const data = await response.json();
+      if (!response.ok || String(data?.id_str) !== userId || typeof data.following !== 'boolean' || data.errors?.length) {
+         throw new Error(data?.errors?.[0]?.message || `X 未确认关注状态（${response.status}）`);
+      }
+      return { following: data.following, requested: data.follow_request_sent === true };
    }
 
    async setRetweet(tweetId: string, active: boolean): Promise<TweetActionResult> {

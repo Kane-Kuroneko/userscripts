@@ -14,6 +14,7 @@ import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
 import { AuthorAvatar, AuthorName } from './Author';
+import { AuthorHoverCard } from './AuthorHoverCard';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -123,13 +124,22 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
 );
 
 const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
-   <article className="tn-reply" data-depth={reply.depth}>
+   <article className="tn-reply" data-depth={reply.depth} onClick={event => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (window.getSelection()?.toString() || !(event.target instanceof Element)) return;
+      if (event.target.closest('a, button, video, audio, input, [role="button"], .tn-actions, .tn-quote')) return;
+      reaxel_Drawer.open(reply.id);
+   }}>
       <AuthorAvatar author={reply} />
       <div className="tn-reply-body">
          <header className="tn-reply-head">
             <AuthorName author={reply} />
             <AuthorName author={reply} handle />
-            <span className="tn-time">{formatRelativeTime(reply.createdAt)}</span>
+            <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`Open reply by @${reply.handle}`} onClick={event => {
+               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+               event.preventDefault();
+               reaxel_Drawer.open(reply.id);
+            }}>{formatRelativeTime(reply.createdAt)}</a>
          </header>
          <Signature bio={reply.bio} />
          <RichText text={reply.text} />
@@ -249,6 +259,7 @@ export const Drawer = reaxper(() => {
             </header>
 
             {drawer.pages.map((page, index) => <PageContent key={index} page={page} active={index === depth - 1} />)}
+            <AuthorHoverCard key={depth} page={drawer.pages[depth - 1]} />
          </aside>
       </div>
    );

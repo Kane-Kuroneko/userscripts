@@ -18,6 +18,13 @@ export const relationshipStore = {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
    },
+   update(handle: string, userId: string, following: boolean): void {
+      const key = handle.toLowerCase();
+      const previous = nativeStates.get(key);
+      nativeStates.set(key, { userId, following, observedAt: Date.now() });
+      twitterAPI.patchProfile(key, { following });
+      if (previous?.following !== following || previous.userId !== userId) listeners.forEach(listener => listener(key));
+   },
 };
 
 const mirror = (button: Element): void => {
@@ -26,13 +33,7 @@ const mirror = (button: Element): void => {
    const handle = (button.getAttribute('aria-label')?.match(/@(\w{1,20})\b/)?.[1] ??
       scope?.querySelector('[data-testid^="UserAvatar-Container-"]')?.getAttribute('data-testid')?.slice('UserAvatar-Container-'.length))?.toLowerCase();
    if (!match || !handle || !button.isConnected) return;
-   const following = match[2] === 'unfollow';
-   const previous = nativeStates.get(handle);
-   nativeStates.set(handle, { userId: match[1], following, observedAt: Date.now() });
-   twitterAPI.patchProfile(handle, { following });
-   if (previous?.following !== following || previous.userId !== match[1]) {
-      listeners.forEach(listener => listener(handle));
-   }
+   relationshipStore.update(handle, match[1], match[2] === 'unfollow');
 };
 
 const scan = (node: Node): void => {
