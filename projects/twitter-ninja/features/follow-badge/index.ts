@@ -4,7 +4,7 @@
  * 徽章必须与 @handle 处在同一横向 flex 行内，不能塞进 handle 的纵向包装层。
  */
 
-import { twitterAPI, UserProfile } from '../../services/api.service';
+import { twitterAPI } from '../../services/api.service';
 import { reaxel_Settings } from '../../services/settings.service';
 import { relationshipStore, RelationshipState } from '../../services/relationship.service';
 
@@ -107,17 +107,6 @@ const updateCell = (
    cell.setAttribute(MARK, described.kind);
 };
 
-const mergeProfile = (profile: UserProfile, handle: string): Partial<RelationshipState> => {
-   const override = relationshipStore.get(handle);
-   return {
-      userId: override?.userId || profile.userId,
-      following: override ? override.following : profile.following,
-      followedBy: override?.followedBy || profile.followedBy,
-      blocking: override?.blocking || profile.blocking,
-      blockedBy: override?.blockedBy || profile.blockedBy,
-   };
-};
-
 const pump = (): void => {
    while (running < MAX_CONCURRENT && queue.length > 0) {
       const task = queue.shift();
@@ -134,15 +123,14 @@ const applyBadge = async (cell: HTMLElement, handle: string): Promise<void> => {
    if (!cell.isConnected) return;
 
    const profile = await twitterAPI.getUserProfile(handle);
-   if (!cell.isConnected) return;
+   if (!cell.isConnected || pickHandle(cell).toLowerCase() !== handle.toLowerCase() || !reaxel_Settings.store.showFollowStatus) return;
 
    if (!profile) {
       cell.setAttribute(MARK, 'failed');
       return;
    }
 
-   relationshipStore.hydrate(handle, profile);
-   updateCell(cell, handle, describe(mergeProfile(profile, handle)));
+   updateCell(cell, handle, describe(relationshipStore.resolve(handle, profile)));
 };
 
 const renderBadge = (cell: HTMLElement, handle: string): void => {
@@ -161,10 +149,10 @@ const scan = (): void => {
       if (!(node instanceof HTMLElement)) return;
       if (node.closest('#twitter-ninja-drawer')) return;
 
-      const mark = node.getAttribute(MARK);
-      if (mark && (cellHasBadge(node) || mark === 'none' || mark === 'no-user')) return;
-
       const handle = pickHandle(node);
+      const mark = node.getAttribute(MARK);
+      if (handle.toLowerCase() === node.dataset.tnHandle && (cellHasBadge(node) || ['none', 'failed', 'pending'].includes(mark ?? ''))) return;
+      if (handle.toLowerCase() !== node.dataset.tnHandle) ownBadge(node)?.remove();
       if (!handle) {
          node.setAttribute(MARK, 'no-user');
          return;
@@ -182,12 +170,12 @@ const scheduleScan = (): void => {
    });
 };
 
-const handleRelationshipChange = (handle: string, state: RelationshipState): void => {
+const handleRelationshipChange = (handle: string): void => {
    if (!reaxel_Settings.store.showFollowStatus) return;
    document.querySelectorAll('[data-testid="User-Name"]').forEach(node => {
       if (!(node instanceof HTMLElement)) return;
       if (node.dataset.tnHandle !== handle) return;
-      updateCell(node, handle, describe(state));
+      void applyBadge(node, handle);
    });
 };
 
