@@ -215,7 +215,7 @@ export const Drawer = reaxper(() => {
                   {!loading && error && (
                      <div className="tn-replies-state tn-replies-error">
                         <span>{error}</span>
-                        <button type="button" onClick={() => drawer.loadMore()}>
+                        <button type="button" onClick={() => drawer.store.cursor ? drawer.loadMore() : drawer.reload()}>
                            Retry
                         </button>
                      </div>

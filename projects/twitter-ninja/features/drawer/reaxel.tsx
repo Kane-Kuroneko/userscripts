@@ -5,7 +5,7 @@
 
 import { createReaxable, reaxel } from 'reaxes';
 import { useMatchDomain } from '#generic-svc/utils/useMatchDomain';
-import { twitterAPI } from '../../services/api.service';
+import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
 
@@ -83,10 +83,14 @@ export const reaxel_Drawer = reaxel(() => {
       loadingMore: false,
       error: '',
    });
+   const seenCursors = new Set<string>();
+   let buffered: TweetDetailResult | null = null;
 
    const reset = (): void => {
       requestToken += 1;
       graftedNode = null;
+      seenCursors.clear();
+      buffered = null;
       setState({
          opened: false,
          tweetId: '',
@@ -112,8 +116,9 @@ export const reaxel_Drawer = reaxel(() => {
 
       setState(isFirstPage ? { loading: true, error: '' } : { loadingMore: true, error: '' });
 
-      const result = await twitterAPI.getTweetDetail(tweetId, cursor);
+      const result = (!isFirstPage && buffered) || await twitterAPI.getTweetDetail(tweetId, cursor, store.replies.map(reply => reply.id));
       if (token !== requestToken || store.tweetId !== tweetId) return;
+      buffered = null;
 
       if (!result.ok) {
          setState({
@@ -127,16 +132,37 @@ export const reaxel_Drawer = reaxel(() => {
       const nextReplies = isFirstPage
          ? result.replies
          : [...store.replies, ...result.replies.filter(reply => !store.replies.some(item => item.id === reply.id))];
+      const addedCount = isFirstPage ? result.replies.length : nextReplies.length - store.replies.length;
+      const nextCursor = result.bottomCursor;
+      const cursorAdvanced =
+         Boolean(nextCursor) && nextCursor !== cursor && !seenCursors.has(nextCursor) && addedCount > 0;
+
+      if (cursor) seenCursors.add(cursor);
 
       setState({
          focal: result.focal ?? store.focal,
          replies: nextReplies,
-         cursor: result.bottomCursor,
-         hasMore: Boolean(result.bottomCursor) && nextReplies.length < 800,
+         cursor: cursorAdvanced ? nextCursor : '',
+         hasMore: false,
          loading: false,
          loadingMore: false,
          error: '',
       });
+      if (!cursorAdvanced || nextReplies.length >= 800) return;
+      const ids = nextReplies.map(reply => reply.id);
+      const next = await twitterAPI.getTweetDetail(tweetId, nextCursor, ids);
+      if (token !== requestToken || store.tweetId !== tweetId) return;
+      if (!next.ok) {
+         setState({ error: next.error || '下一页加载失败' });
+         return;
+      }
+      const seenIds = new Set(ids);
+      if (!next.replies.some(reply => !seenIds.has(reply.id))) {
+         setState({ cursor: '' });
+         return;
+      }
+      buffered = next;
+      setState({ hasMore: true });
    };
 
    const open = (tweetId: string, article: HTMLElement): void => {
@@ -144,6 +170,8 @@ export const reaxel_Drawer = reaxel(() => {
 
       graftedNode = cloneArticle(article);
       requestToken += 1;
+      seenCursors.clear();
+      buffered = null;
 
       setState({
          opened: true,
@@ -171,6 +199,8 @@ export const reaxel_Drawer = reaxel(() => {
    const reload = (): void => {
       if (!store.opened || !store.tweetId) return;
       requestToken += 1;
+      seenCursors.clear();
+      buffered = null;
       setState({
          replies: [],
          cursor: '',

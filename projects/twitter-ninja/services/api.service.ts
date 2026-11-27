@@ -112,7 +112,7 @@ class XApiService {
       this.lastRequestAt = Date.now();
    }
 
-   async getTweetDetail(tweetId: string, cursor = ''): Promise<TweetDetailResult> {
+   async getTweetDetail(tweetId: string, cursor = '', knownReplyIds: readonly string[] = []): Promise<TweetDetailResult> {
       await this.throttle();
 
       const variables: Record<string, unknown> = {
@@ -138,7 +138,7 @@ class XApiService {
          return { ok: false, status: result.status, error: result.error, focal: null, replies: [], bottomCursor: '' };
       }
 
-      const parsed = parseTweetDetail(result.data, tweetId);
+      const parsed = parseTweetDetail(result.data, tweetId, knownReplyIds);
       return { ok: true, status: result.status, error: '', ...parsed };
    }
 

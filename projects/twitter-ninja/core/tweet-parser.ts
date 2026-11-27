@@ -141,7 +141,7 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
    };
 };
 
-export const parseTweetDetail = (json: any, focalId: string): ParsedConversation => {
+export const parseTweetDetail = (json: any, focalId: string, knownReplyIds: readonly string[] = []): ParsedConversation => {
    const instructions: any[] =
       json?.data?.threaded_conversation_with_injections_v2?.instructions ??
       json?.data?.threaded_conversation_with_injections?.instructions ??
@@ -202,18 +202,21 @@ export const parseTweetDetail = (json: any, focalId: string): ParsedConversation
       }
    }
 
-   /* 楼中楼场景下 X 会把祖先帖一并返回，它们不是当前帖的回复，需要剔除 */
    const byId = new Map(replies.map(reply => [reply.id, reply]));
-   const ancestors = new Set<string>();
-   let parentId = focal?.inReplyToId ?? '';
-   while (parentId && !ancestors.has(parentId)) {
-      ancestors.add(parentId);
-      parentId = byId.get(parentId)?.inReplyToId ?? '';
-   }
-
-   const visibleReplies = ancestors.size > 0
-      ? replies.filter(reply => !ancestors.has(reply.id))
-      : replies;
+   const connected = new Set([focalId, ...knownReplyIds]);
+   const visibleReplies = replies.filter(reply => {
+      const chain = new Set<string>();
+      let parentId = reply.inReplyToId;
+      while (parentId && !chain.has(parentId)) {
+         if (connected.has(parentId)) {
+            connected.add(reply.id);
+            return true;
+         }
+         chain.add(parentId);
+         parentId = byId.get(parentId)?.inReplyToId ?? '';
+      }
+      return false;
+   });
 
    return { focal, replies: visibleReplies, bottomCursor: bottomCursor || moreCursor };
 };
