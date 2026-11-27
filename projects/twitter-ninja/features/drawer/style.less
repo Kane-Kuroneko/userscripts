@@ -163,6 +163,22 @@
    background: var(--tn-border);
 }
 
+.tn-avatar-link {
+   flex: none;
+   align-self: flex-start;
+   line-height: 0;
+   border-radius: 50%;
+}
+
+.tn-profile, .tn-quote-detail {
+   color: inherit;
+   text-decoration: none;
+}
+
+.tn-profile:hover, .tn-profile:focus-visible {
+   text-decoration: underline;
+}
+
 .tn-name {
    font-size: 15px;
    font-weight: 700;
@@ -204,6 +220,8 @@
 }
 
 .tn-quote {
+   position: relative;
+   box-sizing: border-box;
    display: grid;
    width: 100%;
    gap: 4px;
@@ -222,7 +240,24 @@
    background: var(--tn-hover);
 }
 
-.tn-quote span {
+.tn-quote-author {
+   display: flex;
+   align-items: center;
+   gap: 6px;
+}
+
+.tn-quote-author > a {
+   position: relative;
+   z-index: 1;
+}
+
+.tn-quote-detail::after {
+   content: '';
+   position: absolute;
+   inset: 0;
+}
+
+.tn-quote-detail span {
    display: -webkit-box;
    -webkit-line-clamp: 4;
    -webkit-box-orient: vertical;
@@ -261,7 +296,7 @@
    display: flex;
    align-items: center;
    justify-content: space-between;
-   max-width: 440px;
+   width: 100%;
    margin-top: 8px;
    color: var(--tn-muted);
 }
@@ -287,7 +322,6 @@
 .tn-action-ring {
    width: 34px;
    height: 34px;
-   margin-left: -8px;
    display: inline-flex;
    align-items: center;
    justify-content: center;

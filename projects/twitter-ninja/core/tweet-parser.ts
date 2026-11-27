@@ -14,12 +14,15 @@ export interface TweetMedia {
    height: number;
 }
 
-export interface ParsedTweet {
-   id: string;
+export interface TweetAuthor {
    name: string;
    handle: string;
    bio: string;
    avatar: string;
+}
+
+export interface ParsedTweet extends TweetAuthor {
+   id: string;
    text: string;
    createdAt: string;
    likes: number;
@@ -32,7 +35,7 @@ export interface ParsedTweet {
    media: TweetMedia[];
    inReplyToId: string;
    inReplyToHandle: string;
-   quote: { id: string; handle: string; text: string } | null;
+   quote: (TweetAuthor & { id: string; text: string }) | null;
 }
 
 export interface ParsedReply extends ParsedTweet {
@@ -130,7 +133,7 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
       id: String(tweet.rest_id),
       ...user,
       quote: /^\d+$/.test(String(quoteId))
-         ? { id: String(quoteId), handle: pickUser(quoted).handle, text: pickText(quoted) }
+         ? { id: String(quoteId), ...pickUser(quoted), text: pickText(quoted) }
          : null,
       text: pickText(tweet),
       createdAt: legacy.created_at ?? '',

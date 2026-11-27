@@ -13,6 +13,7 @@ import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
+import { AuthorAvatar, AuthorName } from './Author';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -91,10 +92,14 @@ const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
 };
 
 const QuoteCard = ({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
-   <button className="tn-quote" type="button" onClick={() => reaxel_Drawer.open(quote.id)}>
-      <strong>{quote.handle ? `@${quote.handle}` : 'Quoted post'}</strong>
-      <span>{quote.text}</span>
-   </button>
+   <div className="tn-quote">
+      {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorName author={quote} handle /></div>}
+      <a className="tn-quote-detail" href={`/i/web/status/${quote.id}`} aria-label="Open quoted post" onClick={event => {
+         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+         event.preventDefault();
+         reaxel_Drawer.open(quote.id);
+      }}><span>{quote.text || 'Quoted post'}</span></a>
+   </div>
 );
 
 const Signature = reaxper(({ bio }: { bio: string }) =>
@@ -104,10 +109,10 @@ const Signature = reaxper(({ bio }: { bio: string }) =>
 const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
    <article className="tn-focal">
       <header className="tn-focal-head">
-         <img className="tn-avatar" src={tweet.avatar || undefined} alt="" loading="lazy" />
+         <AuthorAvatar author={tweet} />
          <div className="tn-focal-id">
-            <span className="tn-name">{tweet.name}</span>
-            <span className="tn-handle">@{tweet.handle}</span>
+            <AuthorName author={tweet} />
+            <AuthorName author={tweet} handle />
          </div>
       </header>
       <Signature bio={tweet.bio} />
@@ -119,11 +124,11 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
 
 const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
    <article className="tn-reply" data-depth={reply.depth}>
-      <img className="tn-avatar" src={reply.avatar || undefined} alt="" loading="lazy" />
+      <AuthorAvatar author={reply} />
       <div className="tn-reply-body">
          <header className="tn-reply-head">
-            <span className="tn-name">{reply.name}</span>
-            <span className="tn-handle">@{reply.handle}</span>
+            <AuthorName author={reply} />
+            <AuthorName author={reply} handle />
             <span className="tn-time">{formatRelativeTime(reply.createdAt)}</span>
          </header>
          <Signature bio={reply.bio} />
@@ -159,6 +164,7 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('a[data-tn-profile]')) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
       if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
 

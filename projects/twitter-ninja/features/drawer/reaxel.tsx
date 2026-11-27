@@ -9,6 +9,7 @@ import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
 import { articleId, closestQuote, quotedId, statusId } from './tweet-target';
+import { bindGraftAuthors } from './Author';
 
 interface DrawerState {
    tweetId: string;
@@ -49,6 +50,7 @@ const cloneArticle = (article: HTMLElement): HTMLElement => {
       node.setAttribute('muted', 'true');
    });
 
+   bindGraftAuthors(clone);
    wrapper.appendChild(clone);
    return wrapper;
 };
