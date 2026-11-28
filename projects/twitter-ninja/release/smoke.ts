@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
+import { verifySettingsScroll } from './settings-scroll';
 
 async function verify() {
-   const browser = await chromium.launch({ channel: 'chrome', headless: true });
+   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
    try {
       for (const locale of locales) {
          const context = await browser.newContext({ locale });
@@ -30,6 +31,7 @@ async function verify() {
          }
          await page.addScriptTag({ path: resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js') });
          await page.locator('.tn-fab').click({ timeout: 5000 });
+         await verifySettingsScroll(page);
          assert.ok(menus.some(label => label.includes(translate(locale, 'reset'))));
          const badge = page.getByRole('switch', { name: new RegExp(translate(locale, 'badges')) });
          await badge.click();
