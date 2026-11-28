@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { reaxel_Settings, TwitterNinjaSettings } from '../../services/settings.service';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
+import { locales } from '../../i18n/catalog';
 import './style.less';
 
 interface ToggleRowProps {
@@ -61,6 +62,13 @@ export const SettingsPanel = () => {
             </header>
 
             <div className="tn-panel-body">
+               <label className="tn-setting-row">
+                  <span className="tn-setting-copy tn-setting-label">{t('language')}</span>
+                  <select value={settings.language} onChange={event => set('language', event.target.value as TwitterNinjaSettings['language'])}>
+                     <option value="auto">{t('automatic')}</option>
+                     {locales.map(locale => <option key={locale} value={locale}>{new Intl.DisplayNames([locale], { type: 'language' }).of(locale)}</option>)}
+                  </select>
+               </label>
                <h3 className="tn-panel-group">{t('ui')}</h3>
                <ToggleRow
                   label={t('badges')}

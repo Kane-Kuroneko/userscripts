@@ -4,8 +4,10 @@
  */
 
 import { createStore } from '../core/store';
+import { locales, type Locale } from '../i18n/catalog';
 
 export interface TwitterNinjaSettings {
+   language: 'auto' | Locale;
    autoBlockEnabled: boolean;
    autoBlockMutualBlockers: boolean;
 
@@ -28,6 +30,7 @@ export interface TwitterNinjaSettings {
 const STORAGE_KEY = 'twitter-ninja-settings';
 
 export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
+   language: 'auto',
    autoBlockEnabled: false,
    autoBlockMutualBlockers: true,
 
@@ -73,7 +76,7 @@ export const reaxel_Settings = (() => {
          const stored = await GM.getValue<string | null>(STORAGE_KEY, null);
          if (typeof stored === 'string' && stored.length > 0) {
             const parsed = JSON.parse(stored);
-            setState({ ...DEFAULT_SETTINGS, ...parsed });
+            setState({ ...DEFAULT_SETTINGS, ...parsed, language: locales.includes(parsed?.language) ? parsed.language : 'auto' });
          }
       } catch (error) {
          console.error('[Twitter Ninja] 设置读取失败:', error);

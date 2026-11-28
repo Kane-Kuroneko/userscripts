@@ -41,6 +41,14 @@
    color: var(--tn-panel-fg);
 }
 
+html:has(.tn-panel-layer), body:has(.tn-panel-layer) {
+   overflow: hidden !important;
+   overscroll-behavior: none;
+}
+
+.tn-panel-mask { touch-action: none; }
+.tn-panel select { cursor: pointer; max-width: 70%; }
+
 .tn-panel-layer[data-theme="dark"] {
    --tn-panel-bg: #000000;
    --tn-panel-fg: #e7e9ea;
@@ -98,6 +106,8 @@
 }
 
 .tn-panel-body {
+   overscroll-behavior: contain;
+   min-height: 0;
    padding: 8px 12px 20px;
    overflow-y: auto;
 }

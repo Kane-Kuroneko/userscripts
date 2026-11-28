@@ -22,12 +22,13 @@ export const relationshipStore = {
       const key = handle.toLowerCase();
       const previous = nativeStates.get(key);
       nativeStates.set(key, { userId, following, observedAt: Date.now() });
-      twitterAPI.patchProfile(key, { following });
+      twitterAPI.patchProfile(key, { following, followingKnown: true });
       if (previous?.following !== following || previous.userId !== userId) listeners.forEach(listener => listener(key));
    },
 };
 
 const mirror = (button: Element): void => {
+   if (button.closest('#twitter-ninja-root')) return;
    const match = button.getAttribute('data-testid')?.match(/^(\d+)-(follow|unfollow)$/);
    const scope = button.closest('[data-testid="HoverCard"], [data-testid="UserCell"]');
    const handle = (button.getAttribute('aria-label')?.match(/@(\w{1,20})\b/)?.[1] ??

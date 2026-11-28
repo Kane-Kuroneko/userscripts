@@ -81,6 +81,7 @@ export interface UserProfile {
    bio: string;
    avatar: string;
    following: boolean;
+   followingKnown: boolean;
    followedBy: boolean;
    blocking: boolean;
    blockedBy: boolean;
@@ -188,6 +189,7 @@ class XApiService {
             bio: user?.profile_bio?.description ?? legacy?.description ?? '',
             avatar: user?.avatar?.image_url ?? legacy?.profile_image_url_https ?? '',
             following: pick('following'),
+            followingKnown: typeof (perspectives.following ?? legacy.following) === 'boolean',
             followedBy: pick('followed_by'),
             blocking: pick('blocking'),
             blockedBy: pick('blocked_by'),
@@ -244,6 +246,7 @@ class XApiService {
             bio: '',
             avatar: '',
             following: Boolean(source.following),
+            followingKnown: typeof source.following === 'boolean',
             followedBy: Boolean(source.followed_by),
             blocking: Boolean(source.blocking),
             blockedBy: Boolean(source.blocked_by),
@@ -285,19 +288,26 @@ class XApiService {
       return this.runMutation(active ? 'FavoriteTweet' : 'UnfavoriteTweet', { tweet_id: tweetId, dark_request: false });
    }
 
-   async setFollowing(userId: string, following: boolean): Promise<{ following: boolean; requested: boolean }> {
+   async setFollowing(userId: string, following: boolean, handle: string): Promise<{ following: boolean; requested: boolean }> {
       if (!/^\d+$/.test(userId) || !getCsrfToken()) throw new Error(t('signIn'));
       const response = await fetch(`/i/api/1.1/friendships/${following ? 'create' : 'destroy'}.json`, {
          method: 'POST',
          headers: buildHeaders(),
          credentials: 'same-origin',
-         body: new URLSearchParams({ user_id: userId }),
+         body: new URLSearchParams({ user_id: userId, include_following: '1', include_follow_request_sent: '1' }),
       });
-      const data = await response.json();
-      if (!response.ok || String(data?.id_str) !== userId || typeof data.following !== 'boolean' || data.errors?.length) {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.errors?.length) {
          throw new Error(data?.errors?.[0]?.message || `${t('failed', { action: t('follow') })} · HTTP ${response.status}`);
       }
-      return { following: data.following, requested: data.follow_request_sent === true };
+      if (String(data?.id_str) === userId && (data.following === following || (following && data.follow_request_sent === true))) {
+         return { following: data.following === true, requested: data.follow_request_sent === true };
+      }
+      const fresh = await this.refreshProfile(handle);
+      if (fresh?.userId === userId && ((fresh.followingKnown && fresh.following === following) || (following && fresh.followRequested))) {
+         return { following: fresh.following, requested: fresh.followRequested === true };
+      }
+      throw new Error(t('failed', { action: t('follow') }));
    }
 
    async setRetweet(tweetId: string, active: boolean): Promise<TweetActionResult> {

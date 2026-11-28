@@ -9,9 +9,15 @@ import { language, t } from '../../i18n';
 
 const profileLink = { target: '_blank', rel: 'noopener noreferrer' };
 
+const Bio = ({ text }: { text: string }) => <>{text.split(/(https?:\/\/[^\s<>]+|@[A-Za-z0-9_]{1,20}|#[\p{L}\p{N}_]+)/gu).map((part, index) => {
+   const href = /^https?:\/\//.test(part) ? part : part.startsWith('@') ? `/${part.slice(1)}` : part.startsWith('#') ? `/hashtag/${encodeURIComponent(part.slice(1))}` : null;
+   return href ? <a key={index} href={href} {...profileLink}>{part}</a> : part;
+})}</>;
+
 const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) => {
    const [profile, setProfile] = useState<UserProfile | null>(null);
    const [pending, setPending] = useState(false);
+   const busy = useRef(false);
    const [loaded, setLoaded] = useState(false);
    useEffect(() => {
       let alive = true;
@@ -29,17 +35,19 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
    }, [handle]);
 
    const toggle = async () => {
-      if (!profile || pending || profile.followRequested) return;
+      if (!profile || busy.current || profile.followRequested) return;
       if (profile.following && !window.confirm(t('unfollow', { user: handle }))) return;
+      busy.current = true;
       setPending(true);
       try {
-         const result = await twitterAPI.setFollowing(profile.userId, !profile.following);
+         const result = await twitterAPI.setFollowing(profile.userId, !profile.following, handle);
          twitterAPI.patchProfile(handle, { followRequested: result.requested });
          relationshipStore.update(handle, profile.userId, result.following);
-         setProfile({ ...profile, following: result.following, followRequested: result.requested });
+         setProfile({ ...profile, following: result.following, followingKnown: true, followRequested: result.requested });
       } catch (error) {
          showToast(t('failed', { action: t('follow') }), error instanceof Error ? error.message : String(error));
       } finally {
+         busy.current = false;
          setPending(false);
       }
    };
@@ -49,7 +57,7 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
       <div className="tn-hover-top">
          <a href={href} {...profileLink} aria-label={`@${handle}`}><img className="tn-avatar" src={avatar || undefined} alt="" /></a>
          {profile && !profile.blocking && !profile.blockedBy && getCurrentScreenName().toLowerCase() !== handle.toLowerCase() && (
-            <button type="button" disabled={pending || profile.followRequested} data-following={profile.following} onClick={toggle}>
+            <button type="button" aria-disabled={pending || profile.followRequested} aria-busy={pending} data-following={profile.following} onClick={toggle}>
                {t(profile.followRequested ? 'requested' : profile.following ? 'following' : 'follow')}
             </button>
          )}
@@ -57,12 +65,14 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
       <a className="tn-hover-name" href={href} {...profileLink}>{profile?.name || author?.name || handle}{profile?.verified && <span aria-label={t('verified')}> ✓</span>}</a>
       <a className="tn-handle" href={href} {...profileLink}>@{handle}</a>
       {profile?.followedBy && <small>{t('followsYou')}</small>}
-      <div className="tn-hover-bio">{profile?.bio || author?.bio}</div>
+      <div className="tn-hover-bio"><Bio text={profile?.bio || author?.bio || ''} /></div>
       <div className="tn-hover-stats">
          {profile?.followingCount != null && <a href={`${href}/following`} {...profileLink}><b>{profile.followingCount.toLocaleString(language())}</b> {t('following')}</a>}
          {profile?.followersCount != null && <a href={`${href}/verified_followers`} {...profileLink}><b>{profile.followersCount.toLocaleString(language())}</b> {t('followers')}</a>}
          {loaded && !profile && <a href={href} {...profileLink}>{t('viewProfile')}</a>}
       </div>
+      <a className="tn-summary-link" href={`${href}/followers_you_follow`} {...profileLink}>{t('knownFollowers')}</a>
+      <a className="tn-summary-link" href={`/i/grok?text=${encodeURIComponent(`${t('profileSummary')}: @${handle}`)}`} {...profileLink}>{t('profileSummary')} · Grok</a>
    </>;
 };
 
@@ -81,7 +91,10 @@ export const AuthorHoverCard = ({ page }: { page: DrawerPage }) => {
          if (target instanceof Node && host.current?.contains(target)) return;
          const next = target instanceof Element ? target.closest<HTMLAnchorElement>('a[data-tn-avatar]') : null;
          if (!next || !drawer.contains(next)) {
-            timer = window.setTimeout(close, 180);
+            timer = window.setTimeout(() => {
+               if (host.current?.matches(':hover, :focus-within')) return;
+               close();
+            }, 220);
          } else if (next !== current) {
             timer = window.setTimeout(() => { current = next; setAnchor(next); }, 350);
          }
@@ -97,7 +110,10 @@ export const AuthorHoverCard = ({ page }: { page: DrawerPage }) => {
          event.stopPropagation();
          close();
       };
-      const scroll = (event: Event) => { if (!(event.target instanceof Node && host.current?.contains(event.target))) close(); };
+      const scroll = (event: Event) => {
+         if (host.current?.matches(':focus-within') || (event.target instanceof Node && host.current?.contains(event.target))) return;
+         close();
+      };
       drawer.addEventListener('pointerover', enter);
       drawer.addEventListener('pointerout', leave);
       drawer.addEventListener('focusin', enter);

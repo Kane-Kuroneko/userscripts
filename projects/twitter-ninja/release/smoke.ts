@@ -13,7 +13,7 @@ async function verify() {
          page.on('pageerror', error => errors.push(error.message));
          const created = new Date(Date.now() - 7_200_000).toUTCString();
          const entries = ['100', '101'].map(id => ({ content: { itemContent: {
-            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, legacy: { full_text: id, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
+            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
          } } }));
          await context.route('**/*', route => {
             if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><p>fixture</p></article></body></html>` });
@@ -51,6 +51,15 @@ async function verify() {
             assert.equal(await page.locator('article').getAttribute('data-clicked'), 'native');
          }
          if (locale === 'en') {
+            const chooser = page.getByRole('combobox');
+            await chooser.selectOption('zh-CN');
+            assert.equal(await chooser.getAttribute('aria-label') ?? await page.locator('label .tn-setting-label').innerText(), translate('zh-CN', 'language'));
+            await chooser.selectOption('auto');
+            await page.addStyleTag({ content: 'body { min-height: 300vh; }' });
+            await page.mouse.move(5, 5);
+            await page.mouse.wheel(0, 800);
+            await page.waitForTimeout(120);
+            assert.equal(await page.evaluate(() => window.scrollY), 0);
             await context.addCookies([{ name: 'ct0', value: 'fixture', url: 'https://x.com' }]);
             await page.getByRole('switch', { name: new RegExp(translate(locale, 'bios')) }).click();
             let releaseProfile!: () => void;
@@ -87,6 +96,32 @@ async function verify() {
          assert.equal(await page.locator('.tn-drawer-layer').getAttribute('data-position'), 'left');
          assert.equal(await page.locator('.tn-drawer-title').innerText(), translate(locale, 'post'));
          assert.equal(await page.locator('.tn-time').innerText(), new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }).format(-2, 'hour'));
+         if (locale === 'en') {
+            let following = false;
+            const writes: string[] = [];
+            await page.route('**/UserByScreenName?*', route => route.fulfill({ json: { data: { user: { result: {
+               rest_id: '456', relationship_perspectives: { following }, legacy: { description: 'See @fixture #news' },
+            } } } } }));
+            await page.route('**/friendships/*.json', async route => {
+               following = route.request().url().endsWith('/create.json');
+               writes.push(following ? 'follow' : 'unfollow');
+               await new Promise(resolve => setTimeout(resolve, 300));
+               await route.fulfill({ json: { id_str: '456' } });
+            });
+            await page.locator('.tn-reply [data-tn-avatar]').hover();
+            const card = page.locator('.tn-hover-card');
+            const button = card.getByRole('button');
+            await button.click();
+            await page.waitForFunction(() => document.querySelector('.tn-hover-top button')?.textContent === 'Following');
+            assert.ok(await card.isVisible());
+            assert.equal(await card.getByRole('link', { name: '@fixture', exact: true }).getAttribute('href'), '/fixture');
+            assert.ok(await card.getByRole('link', { name: /Profile Summary/ }).isVisible());
+            page.once('dialog', dialog => dialog.accept());
+            await button.click();
+            await page.waitForFunction(() => document.querySelector('.tn-hover-top button')?.textContent === 'Follow');
+            assert.ok(await card.isVisible());
+            assert.deepEqual(writes, ['follow', 'unfollow']);
+         }
          assert.deepEqual(errors, []);
          await context.close();
          console.log(`Browser smoke passed: ${locale}`);
