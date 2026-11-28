@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { runtimeDependencies } from './runtime-dependencies';
 import { chromium } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
 import { verifySettingsScroll } from './settings-scroll';
@@ -33,10 +35,9 @@ async function verify() {
          await page.addInitScript('window.GM = {getValue: async () => null, setValue: async () => {}, registerMenuCommand: label => window.recordMenu(label)}');
          await page.goto('https://x.com/home');
          if (locale === 'en') await page.evaluate(installBlockFixture);
-         for (const name of ['react', 'react-dom']) {
-            await page.addScriptTag({ path: resolve(`projects/twitter-ninja/node_modules/${name}/umd/${name}.production.min.js`) });
-         }
-         await page.addScriptTag({ path: resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js') });
+         const sources = runtimeDependencies.map(({ name, file }) => resolve('projects/twitter-ninja/node_modules', name, file));
+         sources.push(resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js'));
+         await page.addScriptTag({ content: `(function(define, module, exports) {\n${sources.map(path => readFileSync(path, 'utf8')).join('\n;\n')}\n}).call(window);` });
          await page.locator('.tn-fab').click({ timeout: 5000 });
          await verifySettingsScroll(page);
          assert.ok(menus.some(label => label.includes(translate(locale, 'reset'))));

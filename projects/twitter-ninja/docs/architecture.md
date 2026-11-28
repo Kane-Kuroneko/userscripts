@@ -18,7 +18,9 @@
 
 ## 构建与验证
 
-从仓库根目录执行。日常开发用 `npm run start:twitter-ninja`，代理端口 `12301`。Tampermonkey 可能缓存 `@require`；验证前检查已安装脚本的 DOM 标记，必要时新开 X 标签，无需重装。
+从仓库根目录执行。日常开发用 `npm run start:twitter-ninja`，代理端口 `12301`。若已安装的代理头仍引用 `amd/index.js` 或只列出 React 和 ReactDOM，请更新一次代理脚本的 `@require` 元数据。之后业务代码继续走代理热更新。
+
+开发代理与正式包按[固定版本的 jsDelivr 清单](../release/runtime-dependencies.ts)加载 UMD：先加载 React、ReactDOM、MobX，再加载 ReaxesUtils、Reaxes、ReaxesReact。webpack 直接引用清单声明的全局变量。三个 Reaxes 包仅作为本地开发依赖供类型检查和离线冒烟测试使用，正式包不内嵌它们的实现。升级依赖后核对发布包头和浏览器冒烟测试。
 
 ```bash
 npx --no-install tsc -p projects/twitter-ninja

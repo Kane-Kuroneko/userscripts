@@ -1,6 +1,7 @@
 import type {} from 'webpack-dev-server';
 import { locales, translate } from './i18n/catalog';
 import project from './package.json';
+import { runtimeDependencies } from './release/runtime-dependencies';
 
 const sponsor = process.env.TWITTER_NINJA_CONTRIBUTION_URL;
 if (sponsor && (!/^https:\/\/[^\s]+$/.test(sponsor) || new URL(sponsor).username || new URL(sponsor).password)) {
@@ -8,7 +9,7 @@ if (sponsor && (!/^https:\/\/[^\s]+$/.test(sponsor) || new URL(sponsor).username
 }
 
 const conf: Configuration = {
-   entry : './projects/twitter-ninja/index.tsx' ,
+   entry: './projects/twitter-ninja/index.tsx',
    output : {
       path : path.join( process.cwd() , './projects/twitter-ninja/dist' ) ,
    } ,
@@ -27,15 +28,7 @@ const conf: Configuration = {
          }
       }
    } ,
-   externals : [
-      {
-         'react' : 'React' ,
-         'react-dom' : 'ReactDOM' ,
-         'antd' : 'antd' ,
-         'dayjs' : 'dayjs' ,
-         'jsqr' : 'jsQR' ,
-      }
-   ] ,
+   externals: Object.fromEntries(runtimeDependencies.map(({ name, global }) => [name, global])),
    plugins : [
       // Suppress ResizeObserver loop errors
       ...(process.env.NODE_ENV === 'production' ? [] : [new webpack.BannerPlugin({
@@ -67,9 +60,7 @@ const conf: Configuration = {
                'api.x.com',
                '127.0.0.1',
             ],
-            require : [
-               ...(['react', 'react-dom'] as const).map(name => `https://unpkg.com/${name}@${project.dependencies[name]}/umd/${name}.production.min.js`),
-            ],
+            require: runtimeDependencies.map(asset => asset.url),
             grant: [
                'GM.getValue',
                'GM.setValue',

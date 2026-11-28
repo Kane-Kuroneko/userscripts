@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { locales, messages, resolveLocale, translate } from '../i18n/catalog';
 import project from '../package.json';
+import { runtimeDependencies } from './runtime-dependencies';
 
 const version = process.env.SCRIPT_VERSION || project.version;
 assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
@@ -16,11 +17,12 @@ const check = (field: string, expected: string[]) => assert.deepEqual(fields.fil
 check('version', [version]);
 check('name', ['Twitter Ninja']);
 check('namespace', ['http://tampermonkey.net/']);
-check('require', (['react', 'react-dom'] as const).map(name => {
+check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
-   assert.equal(installed, project.dependencies[name]);
-   return `https://unpkg.com/${name}@${installed}/umd/${name}.production.min.js`;
+   assert.equal(installed, version, name);
+   return url;
 }));
+assert.doesNotMatch(script, /node_modules[/\\](?:reaxes(?:-react|-utils)?|mobx)[/\\]/, 'Bundled external dependency');
 check('contributionURL', process.env.TWITTER_NINJA_CONTRIBUTION_URL ? [process.env.TWITTER_NINJA_CONTRIBUTION_URL] : []);
 assert.ok(!header.includes('127.0.0.1:12301') && !script.includes('webpack-dev-server-client-overlay'), 'Development artifact');
 for (const row of Object.values(messages)) {
