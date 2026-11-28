@@ -36,7 +36,6 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
 
    const toggle = async () => {
       if (!profile || busy.current || profile.followRequested) return;
-      if (profile.following && !window.confirm(t('unfollow', { user: handle }))) return;
       busy.current = true;
       setPending(true);
       try {

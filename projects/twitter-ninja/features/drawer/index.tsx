@@ -12,6 +12,7 @@ import { reaxel_Settings } from '../../services/settings.service';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
+import { openPostInGrok } from './grok';
 import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
 import { language, t } from '../../i18n';
@@ -179,6 +180,12 @@ const GraftedPost = ({ page }: { page: DrawerPage }) => {
       if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
 
       const box = closestQuote(target);
+      if (target.closest('button[aria-label*="grok" i], [role="button"][aria-label*="grok" i]')) {
+         event.preventDefault();
+         const id = box ? focal?.quote?.id || quotedId(box) : page.store.tweetId;
+         if (id) openPostInGrok(id);
+         return;
+      }
       if (box) {
          event.preventDefault();
          reaxel_Drawer.open(focal?.quote?.id || quotedId(box), undefined, page.store.tweetId);

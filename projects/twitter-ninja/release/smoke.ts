@@ -16,7 +16,8 @@ async function verify() {
             __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
          } } }));
          await context.route('**/*', route => {
-            if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><p>fixture</p></article></body></html>` });
+            if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><p>fixture</p></article></body></html>` });
+            if (new URL(route.request().url()).pathname === '/i/grok') return route.fulfill({ contentType: 'text/html', body: 'Grok fixture' });
             if (route.request().url().includes('/TweetDetail?')) return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries }] } } } });
             return route.abort();
          });
@@ -89,14 +90,48 @@ async function verify() {
             assert.equal(blocks.length, 1);
             await auto.click();
          }
-         await page.getByRole('button', { name: translate(locale, 'left'), exact: true }).click();
+         const side = locale === 'ja' ? 'right' : 'left';
+         await page.emulateMedia({ reducedMotion: locale === 'ko' ? 'reduce' : 'no-preference' });
+         await page.getByRole('button', { name: translate(locale, side), exact: true }).click();
          await page.getByRole('button', { name: translate(locale, 'close'), exact: true }).click();
          await page.locator('article p').click();
          await page.locator('.tn-reply').waitFor({ timeout: 5000 });
-         assert.equal(await page.locator('.tn-drawer-layer').getAttribute('data-position'), 'left');
+         assert.equal(await page.locator('.tn-drawer-layer').getAttribute('data-position'), side);
+         const motion = await page.locator('#twitter-ninja-drawer').evaluate(drawer => {
+            const style = getComputedStyle(drawer);
+            return [style.getPropertyValue('--tn-slide-start').trim(), style.animationName, style.animationDuration];
+         });
+         assert.deepEqual(motion, [side === 'left' ? '-100%' : '100%', locale === 'ko' ? 'none' : 'tn-slide-in', locale === 'ko' ? '0s' : '0.3s']);
          assert.equal(await page.locator('.tn-drawer-title').innerText(), translate(locale, 'post'));
          assert.equal(await page.locator('.tn-time').innerText(), new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }).format(-2, 'hour'));
          if (locale === 'en') {
+            for (const [selector, id] of [['.tn-graft [aria-label="Grok actions"]', '100'], ['.tn-reply [data-tone="grok"]', '101']]) {
+               const [popup] = await Promise.all([context.waitForEvent('page'), page.locator(selector).click()]);
+               await popup.waitForURL('**/i/grok?*');
+               assert.equal(new URL(popup.url()).searchParams.get('text'), `Analyze this post: https://x.com/i/web/status/${id}`);
+               await popup.close();
+            }
+            const like = page.locator('.tn-reply [data-tone="like"]');
+            const icon = like.locator('path');
+            const outline = await icon.getAttribute('d');
+            await page.route('**/FavoriteTweet', route => route.fulfill({ json: { data: {} } }));
+            await page.route('**/UnfavoriteTweet', route => route.fulfill({ json: { errors: [{ message: 'fixture failure' }] } }));
+            const finishAction = async (name: string) => {
+               await Promise.all([page.waitForResponse(`**/${name}`), like.click()]);
+            };
+            await finishAction('FavoriteTweet');
+            assert.equal(await like.getAttribute('aria-pressed'), 'true');
+            assert.equal(await like.innerText(), '1');
+            assert.notEqual(await icon.getAttribute('d'), outline);
+            assert.equal(await like.evaluate(button => getComputedStyle(button).color), 'rgb(249, 24, 128)');
+            await finishAction('UnfavoriteTweet');
+            await page.locator('.tn-toast').filter({ hasText: 'fixture failure' }).waitFor();
+            assert.equal(await like.innerText(), '1');
+            assert.equal(await like.getAttribute('aria-pressed'), 'true');
+            await page.route('**/UnfavoriteTweet', route => route.fulfill({ json: { data: {} } }));
+            await finishAction('UnfavoriteTweet');
+            assert.equal(await icon.getAttribute('d'), outline);
+            assert.equal(await like.getAttribute('aria-pressed'), 'false');
             let following = false;
             const writes: string[] = [];
             await page.route('**/UserByScreenName?*', route => route.fulfill({ json: { data: { user: { result: {
@@ -116,7 +151,6 @@ async function verify() {
             assert.ok(await card.isVisible());
             assert.equal(await card.getByRole('link', { name: '@fixture', exact: true }).getAttribute('href'), '/fixture');
             assert.ok(await card.getByRole('link', { name: /Profile Summary/ }).isVisible());
-            page.once('dialog', dialog => dialog.accept());
             await button.click();
             await page.waitForFunction(() => document.querySelector('.tn-hover-top button')?.textContent === 'Follow');
             assert.ok(await card.isVisible());

@@ -1,4 +1,5 @@
 .tn-drawer-layer {
+   --tn-slide-start: 100%;
    --tn-bg: #ffffff;
    --tn-fg: #0f1419;
    --tn-muted: #536471;
@@ -42,7 +43,7 @@
    background: var(--tn-bg);
    color: var(--tn-fg);
    box-shadow: 0 0 24px rgba(0, 0, 0, 0.2);
-   animation: tn-slide-in 0.2s cubic-bezier(0.2, 0, 0, 1);
+   animation: tn-slide-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tn-drawer-layer[data-position="right"] #twitter-ninja-drawer {
@@ -50,6 +51,7 @@
 }
 
 .tn-drawer-layer[data-position="left"] #twitter-ninja-drawer {
+   --tn-slide-start: -100%;
    left: 0;
 }
 
@@ -217,6 +219,14 @@
 
 .tn-text a:hover {
    text-decoration: underline;
+}
+
+.tn-signature + .tn-text {
+   margin-block-start: 8px;
+}
+
+.tn-drawer-graft .tn-signature {
+   margin-block-end: 8px;
 }
 
 .tn-quote {
@@ -644,7 +654,15 @@
 
 @keyframes tn-slide-in {
    from {
-      transform: translateX(16px);
-      opacity: 0.6;
+      transform: translateX(var(--tn-slide-start));
+   }
+   to {
+      transform: translateX(0);
+   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+   #twitter-ninja-drawer, .tn-drawer-mask {
+      animation: none;
    }
 }

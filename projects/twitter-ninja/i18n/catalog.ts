@@ -45,7 +45,6 @@ export const messages = {
    follow: ['Follow', '关注', 'フォロー', '팔로우', 'Seguir', 'Suivre', 'Folgen', 'Seguir'],
    followers: ['Followers', '关注者', 'フォロワー', '팔로워', 'Seguidores', 'Abonnés', 'Follower', 'Seguidores'],
    requested: ['Requested', '已请求关注', '申請済み', '요청됨', 'Solicitado', 'Demande envoyée', 'Angefragt', 'Solicitado'],
-   unfollow: ['Unfollow @{user}?', '取消关注 @{user}？', '@{user} のフォローを解除しますか？', '@{user} 님을 언팔로우할까요?', '¿Dejar de seguir a @{user}?', 'Se désabonner de @{user} ?', '@{user} entfolgen?', 'Deixar de seguir @{user}?'],
    verified: ['Verified account', '认证账号', '認証済みアカウント', '인증된 계정', 'Cuenta verificada', 'Compte certifié', 'Verifiziertes Konto', 'Conta verificada'],
    viewProfile: ['View profile on X', '在 X 查看资料', 'X でプロフィールを見る', 'X에서 프로필 보기', 'Ver perfil en X', 'Voir le profil sur X', 'Profil auf X ansehen', 'Ver perfil no X'],
    profile: ['Profile', '资料', 'プロフィール', '프로필', 'Perfil', 'Profil', 'Profil', 'Perfil'],
