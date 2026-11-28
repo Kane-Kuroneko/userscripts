@@ -56,6 +56,8 @@ React 组件用 `reaxper` 订阅渲染中读取的字段。页面 DOM 功能由 
 
 ## 构建
 
+抽屉操作协议维护见 [X 网页写操作](docs/post-actions.md)。
+
 Webpack + Babel。React / ReactDOM 走外置全局（由 `@require` 提供），mobx 与 lodash 打包进产物。
 开发模式由 `webpack-dev-server` 在 12301 端口提供 `main.user.js`，并返回
 `Cache-Control: no-store`，保证 Tampermonkey 每次加载都取到最新构建。

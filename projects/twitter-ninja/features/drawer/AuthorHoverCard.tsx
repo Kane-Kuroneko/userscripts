@@ -2,13 +2,30 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { twitterAPI, UserProfile } from '../../services/api.service';
 import { relationshipStore } from '../../services/relationship.service';
 import { showToast } from '../../services/toast.service';
-import { getCurrentScreenName } from '../../platform/x/auth';
+import { getKnownFollowers, type KnownFollowers } from '../../services/known-followers';
+import { getCurrentScreenName, getCurrentUserId } from '../../platform/x/auth';
 import { TweetAuthor } from '../../core/tweet-parser';
 import { reaxper } from 'reaxes-react';
 import type { DrawerPage } from './page';
 import { language, t } from '../../i18n';
 
 const profileLink = { target: '_blank', rel: 'noopener noreferrer' };
+
+const KnownFollowerRow = reaxper(({ userId, href }: { userId: string; href: string }) => {
+   const [group, setGroup] = useState<KnownFollowers | null>(null);
+   useEffect(() => {
+      let active = true;
+      void getKnownFollowers(userId).then(result => { if (active) setGroup(result); });
+      return () => { active = false; };
+   }, [userId]);
+   if (!group?.total || !group.users.length) return null;
+   const labels = group.users.slice(0, group.total > 3 ? 2 : group.total).map(user => user.name);
+   if (group.total > 3) labels.push(t('otherFollowers', { n: (group.total - 2).toLocaleString(language()) }));
+   return <a className="tn-known-followers" href={`${href}/followers_you_follow`} {...profileLink} aria-label={t('knownFollowers')}>
+      <span className="tn-known-avatars" aria-hidden="true">{group.users.map((user, index) => <img key={index} style={{ zIndex: group.users.length - index }} src={user.avatar} alt="" />)}</span>
+      <span>{t('followedByNames', { names: new Intl.ListFormat(language(), { type: 'conjunction' }).format(labels) })}</span>
+   </a>;
+});
 
 const Bio = ({ text }: { text: string }) => <>{text.split(/(https?:\/\/[^\s<>]+|@[A-Za-z0-9_]{1,20}|#[\p{L}\p{N}_]+)/gu).map((part, index) => {
    const href = /^https?:\/\//.test(part) ? part : part.startsWith('@') ? `/${part.slice(1)}` : part.startsWith('#') ? `/hashtag/${encodeURIComponent(part.slice(1))}` : null;
@@ -17,7 +34,7 @@ const Bio = ({ text }: { text: string }) => <>{text.split(/(https?:\/\/[^\s<>]+|
 
 const Profile = reaxper(({ handle, author }: { handle: string; author?: TweetAuthor }) => {
    const [profile, setProfile] = useState<UserProfile | null>(null);
-   const [pending, setPending] = useState(false);
+   const [intent, setIntent] = useState<'following' | 'requested' | 'follow' | null>(null);
    const busy = useRef(false);
    const [loaded, setLoaded] = useState(false);
    useEffect(() => {
@@ -38,27 +55,30 @@ const Profile = reaxper(({ handle, author }: { handle: string; author?: TweetAut
    const toggle = async () => {
       if (!profile || busy.current || profile.followRequested) return;
       busy.current = true;
-      setPending(true);
+      const next = !profile.following;
+      setIntent(next ? (profile.protected ? 'requested' : 'following') : 'follow');
       try {
-         const result = await twitterAPI.setFollowing(profile.userId, !profile.following, handle);
+         const result = await twitterAPI.setFollowing(profile.userId, next, handle);
          twitterAPI.patchProfile(handle, { followRequested: result.requested });
          relationshipStore.update(handle, profile.userId, result.following);
-         setProfile({ ...profile, following: result.following, followingKnown: true, followRequested: result.requested });
+         setProfile(current => current && { ...current, following: result.following, followingKnown: true, followRequested: result.requested });
       } catch (error) {
          showToast(t('failed', { action: t('follow') }), error instanceof Error ? error.message : String(error));
       } finally {
          busy.current = false;
-         setPending(false);
+         setIntent(null);
       }
    };
    const href = `/${handle}`;
    const avatar = profile?.avatar || author?.avatar;
+   const viewer = getCurrentUserId();
+   const followLabel = intent ?? (profile?.followRequested ? 'requested' : profile?.following ? 'following' : 'follow');
    return <>
       <div className="tn-hover-top">
          <a href={href} {...profileLink} aria-label={`@${handle}`}><img className="tn-avatar" src={avatar || undefined} alt="" /></a>
          {profile && !profile.blocking && !profile.blockedBy && getCurrentScreenName().toLowerCase() !== handle.toLowerCase() && (
-            <button type="button" aria-disabled={pending || profile.followRequested} aria-busy={pending} data-following={profile.following} onClick={toggle}>
-               {t(profile.followRequested ? 'requested' : profile.following ? 'following' : 'follow')}
+            <button type="button" aria-disabled={intent !== null || profile.followRequested} aria-busy={intent !== null} data-following={followLabel === 'following'} onClick={toggle}>
+               {t(followLabel)}
             </button>
          )}
       </div>
@@ -71,7 +91,8 @@ const Profile = reaxper(({ handle, author }: { handle: string; author?: TweetAut
          {profile?.followersCount != null && <a href={`${href}/verified_followers`} {...profileLink}><b>{profile.followersCount.toLocaleString(language())}</b> {t('followers')}</a>}
          {loaded && !profile && <a href={href} {...profileLink}>{t('viewProfile')}</a>}
       </div>
-      <a className="tn-summary-link" href={`${href}/followers_you_follow`} {...profileLink}>{t('knownFollowers')}</a>
+      {viewer && profile && viewer !== profile.userId && !profile.blockedBy && !profile.blocking && !profile.withheld &&
+         (profile.following || profile.protected === false) && <KnownFollowerRow key={profile.userId} userId={profile.userId} href={href} />}
       <a className="tn-summary-link" href={`/i/grok?text=${encodeURIComponent(`${t('profileSummary')}: @${handle}`)}`} {...profileLink}>{t('profileSummary')} · Grok</a>
    </>;
 });

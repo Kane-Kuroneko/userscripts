@@ -8,6 +8,7 @@
       "build": "npm --prefix ../.. run build:twitter-ninja"
    },
    "dependencies": {
+      "lucide-react": "^0.468.0",
       "react": "18.3.1",
       "react-dom": "18.3.1",
       "reaxes": "1.3.1",

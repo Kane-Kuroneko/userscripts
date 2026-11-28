@@ -6,6 +6,7 @@ import { initSignature, stopSignature } from '../features/signature';
 import { initHiddenContent, stopHiddenContent, translateRevealButtons } from '../features/hidden-content';
 import { initAutoBlock, stopAutoBlock } from '../features/auto-block';
 import { installDrawerNavigation } from '../features/drawer/navigation';
+import { installTimelineBlock } from '../features/quick-block/timeline';
 
 function bind(enabled: () => boolean, start: () => void, stop: () => void, options: () => unknown[] = () => []) {
    return obsReaction(first => {
@@ -17,6 +18,8 @@ function bind(enabled: () => boolean, start: () => void, stop: () => void, optio
 export function installFeatures() {
    const settings = reaxel_Settings.store;
    let stopNavigation: (() => void) | undefined;
+   let stopTimelineBlock: (() => void) | undefined;
+   bind(() => settings.showQuickBlock, () => { stopTimelineBlock = installTimelineBlock(); }, () => stopTimelineBlock?.());
    bind(() => settings.enableDrawerView, () => { stopNavigation = installDrawerNavigation(); }, () => stopNavigation?.());
    bind(() => settings.showUserSignature, initSignature, stopSignature);
    bind(() => settings.showFollowStatus, initFollowBadge, stopFollowBadge);

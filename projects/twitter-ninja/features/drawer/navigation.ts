@@ -22,6 +22,7 @@ export function installDrawerNavigation() {
    };
    const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !reaxel_Drawer.store.depth || document.querySelector('.tn-panel-layer')) return;
+      if (Array.from(document.querySelectorAll('#layers [role="menu"], #layers [aria-modal="true"], #layers [data-testid="sheetDialog"]')).some(node => !node.closest('#twitter-ninja-root'))) return;
       event.preventDefault();
       event.stopPropagation();
       reaxel_Drawer.close();

@@ -8,10 +8,9 @@ import { reaxper } from 'reaxes-react';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
-import { openPostInGrok } from './grok';
 import { activateNative, useNativeActions } from './native-actions';
 import { twitterAPI } from '../../services/api.service';
-import { useReplyLike } from './reply-like';
+import { useOptimisticAction } from './optimistic-action';
 import { RepostMenu } from './RepostMenu';
 
 const formatCount = (value: number): string => {
@@ -30,9 +29,9 @@ const ICONS = {
       'M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z',
    bookmark:
       'M4 4.5C4 3.12 5.119 2 6.5 2h11C18.881 2 20 3.12 20 4.5v18.44l-8-5.71-8 5.71V4.5zM6.5 4c-.276 0-.5.22-.5.5v14.56l6-4.29 6 4.29V4.5c0-.28-.224-.5-.5-.5h-11z',
+   bookmarked: 'M4 4.5C4 3.12 5.119 2 6.5 2h11C18.881 2 20 3.12 20 4.5v18.44l-8-5.71-8 5.71V4.5z',
    share:
       'M12 2.59l5.7 5.7-1.41 1.42L13 6.41V16h-2V6.41l-3.3 3.3-1.41-1.42L12 2.59zM21 15l-.02 3.51c0 1.38-1.12 2.49-2.5 2.49H5.5C4.11 21 3 19.88 3 18.5V15h2v3.5c0 .28.22.5.5.5h12.98c.28 0 .5-.22.5-.5L19 15h2z',
-   grok: 'M12 2.4l2.1 7.5 7.5 2.1-7.5 2.1-2.1 7.5-2.1-7.5L2.4 12l7.5-2.1L12 2.4z',
 };
 
 const Icon = ({ name }: { name: keyof typeof ICONS }) => (
@@ -48,14 +47,13 @@ interface TweetActionsProps {
 
 export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsProps) => {
    const native = useNativeActions(tweet.id);
-   const replyLike = useReplyLike(tweet.id, tweet.favorited);
-   const liked = native?.like ? native.liked : replyLike.liked;
+   const replyLike = useOptimisticAction('like', tweet.id, tweet.favorited);
+   const liked = native?.like ? native.liked : replyLike.active;
    const likes = Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited));
    const [retweeted, setRetweeted] = useState(tweet.retweeted);
    const [retweets, setRetweets] = useState(tweet.retweetCount);
-   const [replyBookmarked, setReplyBookmarked] = useState(tweet.bookmarked);
-   const bookmarkBusy = useRef(false);
-   const bookmarked = native?.bookmark ? native.bookmarked : replyBookmarked;
+   const replyBookmark = useOptimisticAction('bookmark', tweet.id, tweet.bookmarked);
+   const bookmarked = native?.bookmark ? native.bookmarked : replyBookmark.active;
    const retweetBusy = useRef(false);
 
    const toggleRetweet = async (): Promise<void> => {
@@ -74,21 +72,6 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
          showToast(t('failed', { action: t('repost') }), String(error));
       } finally {
          retweetBusy.current = false;
-      }
-   };
-
-   const toggleBookmark = async (): Promise<void> => {
-      if (native?.bookmark) return activateNative(native.bookmark, tweet.id);
-      if (bookmarkBusy.current) return;
-      bookmarkBusy.current = true;
-      try {
-         const result = await twitterAPI.setBookmark(tweet.id, !bookmarked);
-         if (!result.ok) throw new Error(result.error);
-         setReplyBookmarked(!bookmarked);
-      } catch (error) {
-         showToast(t('failed', { action: t('bookmark') }), String(error));
-      } finally {
-         bookmarkBusy.current = false;
       }
    };
 
@@ -156,29 +139,24 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             type="button"
             className="tn-action"
             data-tone="bookmark"
-            data-action-source={native?.bookmark ? 'native-button' : 'api'}
+            data-action-source={native?.bookmark ? 'native-button' : 'x-web-client'}
             data-active={bookmarked ? 'true' : 'false'}
             aria-label={t('bookmark')}
             title={t('bookmark')}
             aria-pressed={bookmarked}
-            onClick={toggleBookmark}
+            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : replyBookmark.toggle()}
          >
             <span className="tn-action-ring">
-               <Icon name="bookmark" />
+               <Icon name={bookmarked ? 'bookmarked' : 'bookmark'} />
             </span>
          </button>
 
-         <button type="button" className="tn-action" aria-label={t('share')} onClick={share}>
+         <button type="button" className="tn-action" aria-label={t('copyLink')} title={t('copyLink')} onClick={share}>
             <span className="tn-action-ring">
                <Icon name="share" />
             </span>
          </button>
 
-         <button type="button" className="tn-action" data-tone="grok" aria-label={t('analyze')} onClick={() => openPostInGrok(tweet.id)}>
-            <span className="tn-action-ring">
-               <Icon name="grok" />
-            </span>
-         </button>
       </div>
    );
 });

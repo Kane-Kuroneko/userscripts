@@ -3,13 +3,13 @@ import { twitterAPI } from '../../services/api.service';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 
-interface LikeIntent {
+interface ToggleIntent {
    confirmed: boolean;
    desired: boolean;
    saving: boolean;
 }
 
-const intents = new Map<string, LikeIntent>();
+const intents = new Map<string, ToggleIntent>();
 const listeners = new Set<() => void>();
 const publish = () => listeners.forEach(notify => notify());
 const subscribe = (notify: () => void) => {
@@ -17,13 +17,15 @@ const subscribe = (notify: () => void) => {
    return () => { listeners.delete(notify); };
 };
 
-const flush = async (id: string, intent: LikeIntent) => {
+type Action = 'like' | 'bookmark';
+
+const flush = async (action: Action, id: string, intent: ToggleIntent) => {
    if (intent.saving) return;
    intent.saving = true;
    try {
       while (intent.desired !== intent.confirmed) {
          const target = intent.desired;
-         const result = await twitterAPI.setFavorite(id, target);
+         const result = await (action === 'like' ? twitterAPI.setFavorite(id, target) : twitterAPI.setBookmark(id, target));
          if (!result.ok) throw new Error(result.error);
          intent.confirmed = target;
       }
@@ -31,27 +33,28 @@ const flush = async (id: string, intent: LikeIntent) => {
       if (intent.desired !== intent.confirmed) {
          intent.desired = intent.confirmed;
          publish();
-         showToast(t('failed', { action: t('like') }), String(error));
+         showToast(t('failed', { action: t(action) }), String(error));
       }
    } finally {
       intent.saving = false;
       if (intents.size > 200) {
          for (const [key, entry] of intents) {
             if (intents.size <= 200) break;
-            if (!entry.saving && key !== id) intents.delete(key);
+            if (!entry.saving && entry !== intent) intents.delete(key);
          }
       }
    }
 };
 
-export const useReplyLike = (id: string, initial: boolean) => {
-   const liked = useSyncExternalStore(subscribe, () => intents.get(id)?.desired ?? initial);
+export const useOptimisticAction = (action: Action, id: string, initial: boolean) => {
+   const key = `${action}:${id}`;
+   const active = useSyncExternalStore(subscribe, () => intents.get(key)?.desired ?? initial);
    const toggle = () => {
-      const intent = intents.get(id) ?? { confirmed: initial, desired: initial, saving: false };
-      intents.set(id, intent);
+      const intent = intents.get(key) ?? { confirmed: initial, desired: initial, saving: false };
+      intents.set(key, intent);
       intent.desired = !intent.desired;
       publish();
-      void flush(id, intent);
+      void flush(action, id, intent);
    };
-   return { liked, toggle };
+   return { active, toggle };
 };

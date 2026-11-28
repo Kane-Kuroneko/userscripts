@@ -25,6 +25,21 @@
    --tn-hint: #16181c;
 }
 
+#layers > #twitter-ninja-root .tn-drawer-layer { z-index: 0; }
+#layers > #twitter-ninja-root:has(.tn-drawer-layer) .tn-fab { visibility: hidden; }
+.tn-item-tools { margin-inline-start: auto; display: inline-flex; flex: none; align-items: center; }
+.tn-item-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; color: var(--tn-muted); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.tn-item-icon:hover { color: var(--tn-accent); background: var(--tn-hover); }
+.tn-quick-block:hover { color: var(--tn-danger); }
+.tn-quick-block[aria-pressed="true"] { color: var(--tn-danger); }
+.tn-quick-block:disabled { opacity: .5; cursor: default; }
+.tn-timeline-block { display: inline-flex; align-items: center; --tn-muted: #71767b; --tn-hover: rgba(244, 33, 46, .1); --tn-danger: #f4212e; }
+.tn-more-host { position: relative; display: inline-grid; width: 32px; height: 32px; place-items: center; }
+.tn-more-host > * { grid-area: 1 / 1; }
+.tn-more-host[data-ready="false"] > span { visibility: hidden; }
+.tn-drawer-graft { position: relative; }
+.tn-drawer-graft > .tn-item-tools { position: absolute; inset-block-start: 4px; inset-inline-end: 8px; }
+
 .tn-drawer-mask {
    position: absolute;
    inset: 0;
@@ -124,6 +139,8 @@
    cursor: default;
    color: inherit;
 }
+
+.tn-graft > article[data-testid="tweet"] { background-color: transparent !important; }
 
 .tn-graft article *,
 .tn-graft > article * {
@@ -404,10 +421,11 @@
    color: var(--tn-accent);
 }
 
-.tn-action[data-tone="grok"]:hover .tn-action-ring {
-   background: rgba(120, 86, 255, 0.12);
-   color: #7856ff;
-}
+.tn-actions { --tn-action-size: 1.5rem; }
+.tn-actions[data-compact="true"] { --tn-action-size: 1.25rem; }
+.tn-action-ring > svg { width: var(--tn-action-size); height: var(--tn-action-size); flex: none; }
+
+.tn-drawer-layer[data-open="false"] #twitter-ninja-drawer { pointer-events: none; }
 
 .tn-action-static {
    cursor: default;
@@ -629,10 +647,22 @@
 .tn-hover-bio { white-space: pre-wrap; margin-top: 10px; }
 .tn-hover-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .tn-hover-stats b { color: var(--tn-fg); }
+.tn-hover-card .tn-known-followers {
+   display: flex;
+   align-items: center;
+   column-gap: 12px;
+   margin-top: 12px;
+   color: var(--tn-muted);
+   font-size: 13px;
+   line-height: 16px;
+}
+.tn-known-avatars { display: inline-flex; flex: none; }
+.tn-known-avatars:empty { display: none; }
+.tn-known-avatars img { box-sizing: content-box; width: 22px; height: 22px; border: 1px solid var(--tn-bg); border-radius: 50%; object-fit: cover; }
+.tn-known-avatars img + img { margin-inline-start: -12px; }
 
 .tn-reply[data-depth="1"] {
    padding-left: 52px;
-   background: var(--tn-hint);
 }
 
 .tn-reply-body {

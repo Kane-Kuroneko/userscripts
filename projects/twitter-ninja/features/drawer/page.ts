@@ -7,6 +7,8 @@ import { createReaxable } from 'reaxes';
 import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
 import { bindGraftAuthors } from './Author';
+import { closestQuote } from './tweet-target';
+import { headerActionStart } from './header-actions';
 import { t } from '../../i18n';
 
 interface DrawerState {
@@ -25,7 +27,7 @@ const cloneArticle = (article: HTMLElement): HTMLElement => {
    wrapper.className = 'tn-graft';
 
    const clone = article.cloneNode(true) as HTMLElement;
-   clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal').forEach(node => node.remove());
+   clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal, .tn-timeline-block').forEach(node => node.remove());
    for (const mark of ['data-tn-badge', 'data-tn-signature', 'data-tn-hidden']) {
       clone.querySelectorAll(`[${mark}]`).forEach(node => node.removeAttribute(mark));
    }
@@ -49,6 +51,15 @@ const cloneArticle = (article: HTMLElement): HTMLElement => {
    });
 
    bindGraftAuthors(clone);
+   const caret = Array.from(clone.querySelectorAll('[data-testid="caret"]')).find(node => !closestQuote(node));
+   if (caret) {
+      const more = document.createElement('span');
+      more.className = 'tn-graft-more-slot';
+      const block = document.createElement('span');
+      block.className = 'tn-graft-block-slot';
+      headerActionStart(clone, caret).before(block);
+      caret.replaceWith(more);
+   }
    wrapper.appendChild(clone);
    return wrapper;
 };

@@ -18,6 +18,7 @@ import { TweetActions } from './TweetActions';
 import { openPostInGrok } from './grok';
 import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
+import { ItemTools, PostMore, QuickBlock } from './ItemTools';
 import { language, t } from '../../i18n';
 import './style.less';
 
@@ -119,6 +120,7 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
             <AuthorName author={tweet} />
             <AuthorName author={tweet} handle />
          </div>
+         <ItemTools tweet={tweet} focal />
       </header>
       <Signature bio={tweet.bio} />
       <RichText text={tweet.text} />
@@ -144,6 +146,7 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
                event.preventDefault();
                reaxel_Drawer.open(reply.id);
             }}>{formatRelativeTime(reply.createdAt)}</a>
+            <ItemTools tweet={reply} />
          </header>
          <Signature bio={reply.bio} />
          <RichText text={reply.text} />
@@ -159,6 +162,8 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const [expanded, setExpanded] = useState(false);
    const [slot, setSlot] = useState<HTMLElement | null>(null);
    const { focal } = page.store;
+   const moreSlot = page.graft?.querySelector('.tn-graft-more-slot');
+   const blockSlot = page.graft?.querySelector('.tn-graft-block-slot');
 
    useLayoutEffect(() => {
       if (page.graft) graftRef.current?.replaceChildren(page.graft);
@@ -178,6 +183,7 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('.tn-graft-more-slot, .tn-graft-block-slot, .tn-item-tools')) return;
       if (target.closest('a[data-tn-profile]')) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
       if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
@@ -221,12 +227,14 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    };
 
    return (
-      <div className="tn-drawer-graft" ref={graftRef} onClick={handleContentClick} onKeyDown={event => {
+      <div className="tn-drawer-graft" onClick={handleContentClick} onKeyDown={event => {
          if (event.key === 'Enter' && event.target instanceof HTMLElement && closestQuote(event.target) === event.target && !event.target.matches('a')) {
             event.preventDefault();
             event.target.click();
          }
       }}>
+         <div ref={graftRef} />
+         {focal && (moreSlot && blockSlot ? <>{createPortal(<PostMore tweet={focal} focal />, moreSlot)}{createPortal(<QuickBlock tweet={focal} />, blockSlot)}</> : <ItemTools tweet={focal} focal showGrok={!page.graft?.querySelector('[aria-label*="grok" i]')} />)}
          {slot && focal && createPortal(<RichText text={focal.text} />, slot)}
       </div>
    );
@@ -239,19 +247,43 @@ const OpenOnX = reaxper(({ page }: { page: DrawerPage }) => {
 
 export const Drawer = reaxper(() => {
    const drawer = reaxel_Drawer;
-   const { depth } = drawer.store;
+   const { depth, closing } = drawer.store;
    const { drawerPosition } = reaxel_Settings.store;
+   const panelRef = useRef<HTMLElement>(null);
+   const maskRef = useRef<HTMLDivElement>(null);
+   const opened = depth > 0;
+   useLayoutEffect(() => {
+      const root = panelRef.current?.closest('#twitter-ninja-root');
+      const layers = document.querySelector('#react-root #layers');
+      if (!opened || !root || !layers || root.parentElement === layers) return;
+      const parent = root.parentElement;
+      layers.prepend(root);
+      return () => { parent?.appendChild(root); };
+   }, [opened]);
+   useLayoutEffect(() => {
+      const panel = panelRef.current;
+      const mask = maskRef.current;
+      if (!closing || !panel || !mask) return;
+      panel.inert = true;
+      const style = getComputedStyle(panel);
+      const timing = { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' } as const;
+      const slide = panel.animate([{ transform: style.transform }, { transform: `translateX(${style.getPropertyValue('--tn-slide-start').trim()})` }], timing);
+      const fade = mask.animate([{ opacity: getComputedStyle(mask).opacity }, { opacity: 0 }], timing);
+      let active = true;
+      void Promise.allSettled([slide.finished, fade.finished]).then(() => { if (active) drawer.finishClose(); });
+      return () => { active = false; slide.cancel(); fade.cancel(); panel.inert = false; };
+   }, [closing, drawer]);
    if (!depth) return null;
 
    return (
       <div
          className="tn-drawer-layer"
          data-position={drawerPosition}
-         data-open="true"
+         data-open={!closing}
          data-theme={isDarkTheme() ? 'dark' : 'light'}
       >
-         <div className="tn-drawer-mask" onClick={() => drawer.close()} />
-         <aside id="twitter-ninja-drawer" role="dialog" aria-modal="true" aria-label={t('post')}>
+         <div className="tn-drawer-mask" ref={maskRef} onClick={drawer.close} />
+         <aside id="twitter-ninja-drawer" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('post')}>
             <header className="tn-drawer-header">
                <button className="tn-drawer-close" type="button" aria-label={t(depth > 1 ? 'back' : 'close')} onClick={drawer.back}>
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

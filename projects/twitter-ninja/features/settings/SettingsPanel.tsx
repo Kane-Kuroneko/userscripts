@@ -96,6 +96,7 @@ export const SettingsPanel = reaxper(() => {
                   checked={settings.showHiddenContent}
                   onChange={next => set('showHiddenContent', next)}
                />
+               <ToggleRow label={t('quickBlock')} checked={settings.showQuickBlock} onChange={next => set('showQuickBlock', next)} />
 
                <h3 className="tn-panel-group">{t('side')}</h3>
                <div className="tn-segment">

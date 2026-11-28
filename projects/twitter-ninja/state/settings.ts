@@ -15,6 +15,7 @@ export interface TwitterNinjaSettings {
    showFollowStatus: boolean;
    showUserSignature: boolean;
    enableDrawerView: boolean;
+   showQuickBlock: boolean;
    drawerPosition: 'left' | 'right';
    showHiddenContent: boolean;
 
@@ -38,6 +39,7 @@ export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
    showFollowStatus: true,
    showUserSignature: true,
    enableDrawerView: true,
+   showQuickBlock: true,
    drawerPosition: 'right',
    showHiddenContent: false,
 
