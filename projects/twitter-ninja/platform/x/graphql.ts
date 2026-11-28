@@ -12,10 +12,6 @@ const DEFAULT_QUERY_IDS: Record<string, string> = {
    UserTweets: 'V1ze5q3ijDS1VeLwLY0m7g',
    FavoriteTweet: 'lI07N6Otwv1PhnEgXILM7A',
    UnfavoriteTweet: 'ZYKSe-w7KEslx3JhSIk5LA',
-   CreateRetweet: 'mbRO74GrOvSfRcJnlMapnQ',
-   DeleteRetweet: 'ZyZigVsNiFO6v1dEks1eWg',
-   CreateBookmark: 'aoDbu3RHznuiSkQ9aNM67Q',
-   DeleteBookmark: 'Wlmlj2-xzyS1GN3a6cj-mQ',
 };
 
 interface OperationMeta {

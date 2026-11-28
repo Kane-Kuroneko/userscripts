@@ -6,6 +6,7 @@ import { t } from '../i18n';
 
 import { buildHeaders, getCsrfToken, getCurrentScreenName, getCurrentUserId } from '../platform/x/auth';
 import { graphqlMutation, graphqlRequest } from '../platform/x/graphql';
+import { sendPostAction, type PostAction } from '../platform/x/post-actions';
 import { parseTweetDetail, ParsedConversation } from '../core/tweet-parser';
 
 const TWEET_DETAIL_FEATURES = {
@@ -86,6 +87,8 @@ export interface UserProfile {
    blocking: boolean;
    blockedBy: boolean;
    followersCount?: number;
+   protected?: boolean;
+   withheld?: boolean;
    followingCount?: number;
    verified?: boolean;
    followRequested?: boolean;
@@ -194,6 +197,8 @@ class XApiService {
             blocking: pick('blocking'),
             blockedBy: pick('blocked_by'),
             followersCount: user.relationship_counts?.followers ?? legacy.followers_count,
+            protected: Boolean(user.privacy?.protected ?? legacy.protected),
+            withheld: Boolean(user.withheld_in_countries?.length || legacy.withheld_in_countries?.length || user.__typename === 'UserUnavailable'),
             followingCount: user.relationship_counts?.following ?? legacy.friends_count,
             verified: Boolean(user.is_blue_verified || legacy.verified),
             followRequested: pick('follow_request_sent'),
@@ -311,14 +316,20 @@ class XApiService {
    }
 
    async setRetweet(tweetId: string, active: boolean): Promise<TweetActionResult> {
-      const variables = active
-         ? { tweet_id: tweetId, dark_request: false }
-         : { source_tweet_id: tweetId, dark_request: false };
-      return this.runMutation(active ? 'CreateRetweet' : 'DeleteRetweet', variables);
+      return this.runPostAction(active ? 'CreateRetweet' : 'DeleteRetweet', tweetId);
    }
 
    async setBookmark(tweetId: string, active: boolean): Promise<TweetActionResult> {
-      return this.runMutation(active ? 'CreateBookmark' : 'DeleteBookmark', { tweet_id: tweetId });
+      return this.runPostAction(active ? 'CreateBookmark' : 'DeleteBookmark', tweetId);
+   }
+
+   private async runPostAction(operation: PostAction, tweetId: string): Promise<TweetActionResult> {
+      try {
+         const confirmed = await sendPostAction(operation, tweetId);
+         return { ok: confirmed, error: confirmed ? '' : t('unconfirmedAction', { action: operation }) };
+      } catch (error) {
+         return { ok: false, error: String(error) };
+      }
    }
 
    private async runMutation(
@@ -375,6 +386,7 @@ class XApiService {
    }
 
    private async postAction(url: string, userId: string): Promise<boolean> {
+      if (!/^\d+$/.test(userId) || userId === getCurrentUserId()) return false;
       await this.throttle();
       if (!getCsrfToken()) {
          console.warn('[Twitter Ninja] 缺少 csrf token，动作已取消');
@@ -383,14 +395,16 @@ class XApiService {
       try {
          const response = await fetch(url, {
             method: 'POST',
-            headers: buildHeaders({ json: true }),
+            headers: buildHeaders(),
             credentials: 'include',
-            body: JSON.stringify({ user_id: userId }),
+            body: new URLSearchParams({ user_id: userId }),
          });
          if (!response.ok) {
             console.warn('[Twitter Ninja] 动作失败:', url, response.status);
          }
-         return response.ok;
+         if (!response.ok) return false;
+         const user = await response.json();
+         return user?.id_str === userId && !user.errors?.length;
       } catch (error) {
          console.error('[Twitter Ninja] 动作异常:', error);
          return false;

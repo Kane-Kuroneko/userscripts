@@ -23,6 +23,8 @@ export interface TweetAuthor {
 
 export interface ParsedTweet extends TweetAuthor {
    id: string;
+   authorId: string;
+   authorBlocked: boolean;
    text: string;
    createdAt: string;
    likes: number;
@@ -131,6 +133,8 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
 
    return {
       id: String(tweet.rest_id),
+      authorId: String(tweet.core?.user_results?.result?.rest_id ?? legacy.user_id_str ?? ''),
+      authorBlocked: Boolean(tweet.core?.user_results?.result?.relationship_perspectives?.blocking ?? tweet.core?.user_results?.result?.legacy?.blocking),
       ...user,
       quote: /^\d+$/.test(String(quoteId))
          ? { id: String(quoteId), ...pickUser(quoted), text: pickText(quoted) }
