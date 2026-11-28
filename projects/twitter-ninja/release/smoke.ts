@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
 import { verifySettingsScroll } from './settings-scroll';
+import { installBlockFixture } from './block-fixture';
 
 async function verify() {
    const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
@@ -14,7 +15,7 @@ async function verify() {
          page.on('pageerror', error => errors.push(error.message));
          const created = new Date(Date.now() - 7_200_000).toUTCString();
          const entries = ['100', '101'].map(id => ({ content: { itemContent: {
-            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
+            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { rest_id: id === '100' ? '42' : '456', core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
          } } }));
          await context.route('**/*', route => {
             if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><p>fixture</p></article></body></html>` });
@@ -27,6 +28,7 @@ async function verify() {
          await page.exposeFunction('recordMenu', (label: string) => menus.push(label));
          await page.addInitScript('window.GM = {getValue: async () => null, setValue: async () => {}, registerMenuCommand: label => window.recordMenu(label)}');
          await page.goto('https://x.com/home');
+         if (locale === 'en') await page.evaluate(installBlockFixture);
          for (const name of ['react', 'react-dom']) {
             await page.addScriptTag({ path: resolve(`projects/twitter-ninja/node_modules/${name}/umd/${name}.production.min.js`) });
          }
@@ -64,7 +66,7 @@ async function verify() {
             await page.mouse.wheel(0, 800);
             await page.waitForTimeout(120);
             assert.equal(await page.evaluate(() => window.scrollY), 0);
-            await context.addCookies([{ name: 'ct0', value: 'fixture', url: 'https://x.com' }]);
+            await context.addCookies([{ name: 'ct0', value: 'fixture', url: 'https://x.com' }, { name: 'twid', value: 'u%3D42', url: 'https://x.com' }]);
             await page.getByRole('switch', { name: new RegExp(translate(locale, 'bios')) }).click();
             let releaseProfile!: () => void;
             const gate = new Promise<void>(resolve => { releaseProfile = resolve; });
@@ -75,7 +77,7 @@ async function verify() {
             });
             await page.route('**/blocks/create.json', route => {
                blocks.push(route.request().url());
-               return route.fulfill({ json: {} });
+               return route.fulfill({ json: { id_str: '123' } });
             });
             await page.locator('article').evaluate(article => article.insertAdjacentHTML('beforeend', '<div style="display:flex;flex-direction:column"><div data-testid="User-Name"><a href="/local_fixture">@local_fixture</a></div></div>'));
             const auto = page.getByRole('switch', { name: new RegExp(translate(locale, 'autoBlock')) });
@@ -137,6 +139,12 @@ async function verify() {
             assert.ok(widths.overflowing);
             assert.equal(widths.full, widths.initial);
             await page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') }).click();
+            const quickSwitch = page.getByRole('switch', { name: translate(locale, 'quickBlock') });
+            assert.equal(await page.locator('.tn-quick-block').count(), 1);
+            await quickSwitch.click();
+            assert.equal(await page.locator('.tn-quick-block').count(), 0);
+            await quickSwitch.click();
+            assert.equal(await page.locator('.tn-quick-block').count(), 1);
             await page.getByRole('combobox').selectOption('fr');
             assert.equal(await page.locator('.tn-drawer-title').innerText(), translate('fr', 'post'));
             assert.equal(await page.locator('.tn-reply [data-tone="like"]').getAttribute('aria-label'), translate('fr', 'like'));
@@ -157,16 +165,39 @@ async function verify() {
                for (const [off, on] of [['like', 'unlike'], ['bookmark', 'removeBookmark']]) {
                   const button = document.createElement('button');
                   button.dataset.testid = off;
+                  const client = { async get(path: string, params: Record<string, string>) {
+                     return (await fetch(`/i/api/1.1/${path}.json?${new URLSearchParams(params)}`)).json();
+                  }, async post(path: string, params: Record<string, string>) {
+                     return (await fetch(`/i/api/1.1/${path}.json`, { method: 'POST', body: new URLSearchParams(params) })).json();
+                  }, async graphQL(op: { queryId: string; operationName: string }, variables: object, invalid: (errors: unknown[], data: object) => boolean) {
+                     const response = await fetch(`/i/api/graphql/${op.queryId}/${op.operationName}`, { method: 'POST', body: JSON.stringify({ variables, queryId: op.queryId }) });
+                     const { data, errors } = await response.json();
+                     if (invalid(errors || [], data)) throw Error('Unconfirmed fixture response');
+                     return data;
+                  } };
+                  const store = { dispatch(read: Function) { return read(null, null, { api: { apiClient: client } }); } };
+                  Object.assign(button, { '__reactFiber$fixture': { memoizedProps: { value: { store } } } });
                   button.addEventListener('click', () => { button.dataset.testid = button.dataset.testid === off ? on : off; });
                   article.appendChild(button);
                }
             });
             const postWrites: string[] = [];
             const postOperations = /\/(CreateBookmark|DeleteBookmark|CreateRetweet|DeleteRetweet)$/;
-            await page.route(postOperations, route => {
-               const variables = route.request().postDataJSON().variables;
-               postWrites.push(`${new URL(route.request().url()).pathname.split('/').pop()}:${variables.source_tweet_id || variables.tweet_id}`);
-               return route.fulfill({ json: { data: {} } });
+            const receipts: Record<string, object> = {
+               CreateBookmark: { tweet_bookmark_put: 'Done' }, DeleteBookmark: { tweet_bookmark_delete: 'Done' },
+               CreateRetweet: { create_retweet: { retweet_results: { result: {} } } }, DeleteRetweet: { unretweet: { source_tweet_results: { result: {} } } },
+            };
+            let missingReceipt = true;
+            let releaseBookmark!: () => void;
+            const delayedBookmark = new Promise<void>(resolve => { releaseBookmark = resolve; });
+            await page.route(postOperations, async route => {
+               const { variables, queryId } = route.request().postDataJSON();
+               const [, requestId, operation] = new URL(route.request().url()).pathname.match(/\/graphql\/([^/]+)\/(\w+)$/)!;
+               assert.equal(requestId, queryId);
+               assert.deepEqual(Object.keys(variables), [operation === 'DeleteRetweet' ? 'source_tweet_id' : 'tweet_id']);
+               postWrites.push(`${operation}:${variables.source_tweet_id || variables.tweet_id}`);
+               if (missingReceipt) await delayedBookmark;
+               return route.fulfill({ json: { data: missingReceipt ? {} : receipts[operation] } });
             });
             for (const tone of ['like', 'bookmark']) {
                const button = page.locator(`.tn-focal-footer [data-tone="${tone}"]`);
@@ -183,6 +214,15 @@ async function verify() {
                assert.equal(await button.getAttribute('aria-pressed'), 'false');
             }
             const bookmark = page.locator('.tn-reply [data-tone="bookmark"]');
+            const outlineBookmark = await bookmark.locator('path').getAttribute('d');
+            await Promise.all([page.waitForRequest(postOperations), bookmark.click()]);
+            assert.equal(await bookmark.getAttribute('aria-pressed'), 'true');
+            assert.notEqual(await bookmark.locator('path').getAttribute('d'), outlineBookmark);
+            releaseBookmark();
+            await page.locator('.tn-toast').filter({ hasText: 'Unconfirmed fixture response' }).waitFor();
+            assert.equal(await bookmark.getAttribute('aria-pressed'), 'false');
+            assert.equal(await bookmark.locator('path').getAttribute('d'), outlineBookmark);
+            missingReceipt = false;
             for (const pressed of ['true', 'false']) {
                await Promise.all([page.waitForResponse(postOperations), bookmark.click()]);
                await page.waitForFunction(expected => document.querySelector('.tn-reply [data-tone="bookmark"]')?.getAttribute('aria-pressed') === expected, pressed);
@@ -205,7 +245,7 @@ async function verify() {
                   assert.equal(await button.getAttribute('aria-pressed'), pressed);
                }
             }
-            assert.deepEqual(postWrites, ['CreateBookmark:101', 'DeleteBookmark:101', 'CreateRetweet:101', 'DeleteRetweet:101', 'CreateRetweet:100', 'DeleteRetweet:100']);
+            assert.deepEqual(postWrites, ['CreateBookmark:101', 'CreateBookmark:101', 'DeleteBookmark:101', 'CreateRetweet:101', 'DeleteRetweet:101', 'CreateRetweet:100', 'DeleteRetweet:100']);
             assert.equal(context.pages().length, 1);
             assert.equal(page.url(), 'https://x.com/home');
             for (const [selector, id] of [['.tn-graft [aria-label="Grok actions"]', '100'], ['.tn-reply [data-tone="grok"]', '101']]) {
@@ -252,28 +292,107 @@ async function verify() {
             assert.equal(await like.innerText(), '');
             let following = false;
             const writes: string[] = [];
+            let releaseRelationship!: () => void;
+            let rejectRelationship = false;
+            let knownRequests = 0;
+            await page.route('**/friends/following/list.json?*', route => {
+               knownRequests++;
+               const params = new URL(route.request().url()).searchParams;
+               assert.equal(params.get('count'), '3');
+               assert.equal(params.get('with_total_count'), 'true');
+               assert.equal(params.get('user_id'), '456');
+               return route.fulfill({ json: { users: ['Max For AI', 'AJ'].map(name => ({ name, profile_image_url_https: '/avatar.png' })), total_count: 2 } });
+            });
             await page.route('**/UserByScreenName?*', route => route.fulfill({ json: { data: { user: { result: {
                rest_id: '456', relationship_perspectives: { following }, legacy: { description: 'See @fixture #news' },
             } } } } }));
             await page.route('**/friendships/*.json', async route => {
-               following = route.request().url().endsWith('/create.json');
-               writes.push(following ? 'follow' : 'unfollow');
-               await new Promise(resolve => setTimeout(resolve, 300));
+               const next = route.request().url().endsWith('/create.json');
+               writes.push(next ? 'follow' : 'unfollow');
+               await new Promise<void>(resolve => { releaseRelationship = resolve; });
+               if (rejectRelationship) return route.fulfill({ status: 403, json: { errors: [{ message: 'fixture denied' }] } });
+               following = next;
                await route.fulfill({ json: { id_str: '456' } });
             });
             await page.locator('.tn-reply [data-tn-avatar]').hover();
             const card = page.locator('.tn-hover-card');
+            const contextRow = card.getByRole('link', { name: 'Followers you know' });
+            assert.equal(await contextRow.innerText(), 'Followed by Max For AI and AJ');
+            assert.equal(await contextRow.getAttribute('href'), '/reply_fixture/followers_you_follow');
+            assert.equal(await contextRow.locator('img').count(), 2);
             const button = card.getByRole('button');
-            await button.click();
-            await page.waitForFunction(() => document.querySelector('.tn-hover-top button')?.textContent === 'Following');
-            assert.ok(await card.isVisible());
+            const toggleBeforeResponse = async (label: string, failure = false) => {
+               rejectRelationship = failure;
+               await Promise.all([page.waitForRequest('**/friendships/*.json'), button.click()]);
+               assert.equal(await button.innerText(), label);
+               assert.equal(await button.getAttribute('aria-busy'), 'true');
+               await button.dispatchEvent('click');
+               releaseRelationship();
+               await page.waitForFunction(() => document.querySelector('.tn-hover-top button')?.getAttribute('aria-busy') === 'false');
+               assert.ok(await card.isVisible());
+            };
+            await toggleBeforeResponse('Following');
             assert.equal(await card.getByRole('link', { name: '@fixture', exact: true }).getAttribute('href'), '/fixture');
             assert.ok(await card.getByRole('link', { name: /Profile Summary/ }).isVisible());
-            await button.click();
-            await page.waitForFunction(() => document.querySelector('.tn-hover-top button')?.textContent === 'Follow');
-            assert.ok(await card.isVisible());
-            assert.deepEqual(writes, ['follow', 'unfollow']);
+            await toggleBeforeResponse('Follow', true);
+            assert.equal(await button.innerText(), 'Following');
+            await toggleBeforeResponse('Follow');
+            assert.equal(await button.innerText(), 'Follow');
+            assert.deepEqual(writes, ['follow', 'unfollow', 'unfollow']);
+            assert.equal(knownRequests, 1);
+            const quick = page.locator('.tn-reply .tn-quick-block');
+            const targets: string[] = [];
+            await page.route('**/blocks/*.json', route => {
+               const id = new URLSearchParams(route.request().postData()!).get('user_id')!;
+               targets.push(`${route.request().url().split('/').pop()}:${id}`);
+               return route.fulfill({ json: { id_str: targets.length === 1 ? 'wrong' : id } });
+            });
+            await quick.click();
+            await page.locator('.tn-toast').filter({ hasText: 'X did not confirm' }).waitFor();
+            assert.equal(await quick.isEnabled(), true);
+            await quick.click();
+            await page.waitForFunction(() => document.querySelector<HTMLButtonElement>('.tn-reply .tn-quick-block:enabled')?.getAttribute('aria-pressed') === 'true');
+            assert.match(await quick.getAttribute('aria-label') || '', /^Unblock/);
+            await quick.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
+            await page.waitForFunction(() => document.querySelector('.tn-reply .tn-quick-block:enabled')?.getAttribute('aria-pressed') === 'false');
+            assert.deepEqual(targets, ['create.json:456', 'create.json:456', 'destroy.json:456']);
+            assert.equal(await page.locator('.tn-more-host').count(), 2);
+            await page.locator('body > article').evaluate(article => {
+               const caret = document.createElement('button');
+               caret.dataset.testid = 'caret';
+               Object.assign(caret, { '__reactFiber$fixture': { memoizedProps: { tweet: { id_str: '100', user: { id_str: '789', screen_name: 'timeline_fixture' } } } } });
+               article.append(caret);
+            });
+            const timelineBlock = page.locator('.tn-timeline-block button');
+            await timelineBlock.waitFor({ state: 'attached' });
+            assert.match(await timelineBlock.getAttribute('aria-label') || '', /@timeline_fixture/);
+            await page.locator('body > article time').evaluate(time => {
+               time.closest('a')!.href = '/another/status/999';
+               document.querySelector<HTMLButtonElement>('.tn-timeline-block button')!.click();
+            });
+            await timelineBlock.waitFor({ state: 'detached' });
+            assert.deepEqual(targets, ['create.json:456', 'create.json:456', 'destroy.json:456']);
          }
+         await page.addStyleTag({ content: 'html { font-size: 15px; }' });
+         const sizes = await page.locator('.tn-actions [data-tone="bookmark"] svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).width));
+         assert.deepEqual(sizes, ['22.5px', '18.75px']);
+         for (const bar of await page.locator('.tn-actions').all()) {
+            assert.equal(await bar.locator('[data-tone="grok"]').count(), 0);
+            assert.deepEqual(await bar.locator('svg').evaluateAll(icons => new Set(icons.map(icon => getComputedStyle(icon).width)).size), 1);
+            assert.equal(await bar.locator('button').last().getAttribute('aria-label'), translate(locale, 'copyLink'));
+         }
+         const closing = await page.locator('#twitter-ninja-drawer').evaluate(async panel => {
+            const layer = panel.closest('.tn-drawer-layer')!;
+            (panel.querySelector('.tn-drawer-close') as HTMLElement).click();
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+            const slide = panel.getAnimations().find(animation => !(animation instanceof CSSAnimation));
+            const fade = layer.querySelector('.tn-drawer-mask')!.getAnimations().find(animation => !(animation instanceof CSSAnimation));
+            return [layer.getAttribute('data-open'), panel.hasAttribute('inert'), (slide?.effect as KeyframeEffect)?.getKeyframes().pop()?.transform,
+               (fade?.effect as KeyframeEffect)?.getKeyframes().pop()?.opacity];
+         });
+         assert.deepEqual(closing, ['false', true, `translateX(${side === 'left' ? '-' : ''}100%)`, '0']);
+         await page.locator('#twitter-ninja-drawer').waitFor({ state: 'detached' });
+         assert.equal(page.url(), 'https://x.com/home');
          assert.deepEqual(errors, []);
          await context.close();
          console.log(`Browser smoke passed: ${locale}`);
