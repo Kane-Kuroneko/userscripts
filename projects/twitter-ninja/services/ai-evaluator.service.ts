@@ -3,7 +3,7 @@
  */
 
 import { reaxel_Settings } from '../state/settings';
-import { language } from '../i18n';
+import { language, t } from '../i18n';
 
 export interface EvaluatedProfile {
    userId: string;
@@ -22,16 +22,15 @@ export interface AIEvaluation {
    flags: string[];
 }
 
-class AIEvaluator {
-   private async callLLM(prompt: string): Promise<string> {
-      const settings = reaxel_Settings.store;
-      if (!settings.aiEnabled) {
-         throw new Error('AI evaluation is disabled');
-      }
+type Connection = Pick<typeof reaxel_Settings.store, 'aiEndpoint' | 'aiModel'>;
 
+class AIEvaluator {
+   private async callLLM(prompt: string, settings: Connection): Promise<string> {
       const response = await GM.xmlHttpRequest({
          method: 'POST',
          url: settings.aiEndpoint,
+         anonymous: true,
+         timeout: 60000,
          headers: { 'Content-Type': 'application/json' },
          data: JSON.stringify({
             model: settings.aiModel,
@@ -46,6 +45,12 @@ class AIEvaluator {
             temperature: 0.3,
             max_tokens: 500,
          }),
+      }).catch((cause: unknown) => {
+         const detail = typeof cause === 'string' ? cause : cause && typeof cause === 'object'
+            ? ['message', 'error', 'statusText'].map(key => Reflect.get(cause, key)).find(value => typeof value === 'string' && value.trim())
+            : undefined;
+         const hint = t('aiRequestFailed', { endpoint: new URL(settings.aiEndpoint).origin });
+         throw new Error(detail ? `${hint} (${detail})` : hint);
       });
 
       if (response.status !== 200) {
@@ -53,10 +58,12 @@ class AIEvaluator {
       }
 
       const data = JSON.parse(response.responseText);
-      return data.choices[0].message.content;
+      const content = data.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || !content.trim()) throw new Error('Empty AI response');
+      return content;
    }
 
-   async evaluateUser(profile: EvaluatedProfile): Promise<AIEvaluation> {
+   private async evaluate(profile: EvaluatedProfile, connection: Connection): Promise<AIEvaluation> {
       const prompt = `
 Analyze this Twitter/X user profile and determine if they should be blocked or muted:
 
@@ -86,25 +93,30 @@ Respond in this exact JSON format:
 }
 `;
 
+      const response = await this.callLLM(prompt, connection);
+      const text = response.trim();
+      const evaluation = JSON.parse(text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)?.[1] ?? text);
+      if (!evaluation || typeof evaluation.shouldBlock !== 'boolean' || typeof evaluation.shouldMute !== 'boolean'
+         || !Number.isFinite(evaluation.confidence) || evaluation.confidence < 0 || evaluation.confidence > 100
+         || typeof evaluation.reasoning !== 'string' || !evaluation.reasoning.trim() || !Array.isArray(evaluation.flags)
+         || !evaluation.flags.every((flag: unknown) => typeof flag === 'string')) {
+         throw new Error('Invalid AI response format');
+      }
+      return evaluation;
+   }
+
+   testConnection(connection: Connection): Promise<AIEvaluation> {
+      return this.evaluate({
+         userId: 'sample', username: 'sample_garden', displayName: 'Sample Gardener',
+         bio: 'Community gardener sharing growing notes.',
+         tweets: [{ text: 'The first basil seedlings are up this week.', timestamp: '' }], replies: [],
+      }, connection);
+   }
+
+   async evaluateUser(profile: EvaluatedProfile): Promise<AIEvaluation> {
       try {
-         const response = await this.callLLM(prompt);
-         let jsonText = response.trim();
-         if (jsonText.startsWith('```')) {
-            jsonText = jsonText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
-         }
-
-         const evaluation = JSON.parse(jsonText);
-         if (typeof evaluation.shouldBlock !== 'boolean' || typeof evaluation.confidence !== 'number') {
-            throw new Error('Invalid AI response format');
-         }
-
-         return {
-            shouldBlock: evaluation.shouldBlock,
-            shouldMute: Boolean(evaluation.shouldMute),
-            confidence: Math.min(100, Math.max(0, evaluation.confidence)),
-            reasoning: evaluation.reasoning || '—',
-            flags: evaluation.flags || [],
-         };
+         if (!reaxel_Settings.store.aiEnabled) throw new Error('AI evaluation is disabled');
+         return await this.evaluate(profile, reaxel_Settings.store);
       } catch (error) {
          console.error('[Twitter Ninja] AI 评估失败:', error);
          return {

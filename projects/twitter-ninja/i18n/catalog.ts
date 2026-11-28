@@ -3,6 +3,12 @@ export type Locale = typeof locales[number];
 type Row = readonly [string, string, string, string, string, string, string, string];
 
 export const messages = {
+   aiRequestFailed: ['Request to {endpoint} failed. Check the service and port.', '请求 {endpoint} 失败，请检查服务和端口。', '{endpoint} への接続に失敗しました。サービスとポートを確認してください。', '{endpoint} 요청 실패. 서비스와 포트를 확인하세요.', 'Falló la solicitud a {endpoint}. Comprueba el servicio y el puerto.', 'Échec de la requête vers {endpoint}. Vérifiez le service et le port.', 'Anfrage an {endpoint} fehlgeschlagen. Dienst und Port prüfen.', 'Falha na solicitação a {endpoint}. Verifique o serviço e a porta.'],
+   aiEndpoint: ['Local endpoint', '本地端点', 'ローカルエンドポイント', '로컬 엔드포인트', 'Endpoint local', 'Point de terminaison local', 'Lokaler Endpunkt', 'Endpoint local'],
+   aiModel: ['Model ID', '模型 ID', 'モデル ID', '모델 ID', 'ID del modelo', 'ID du modèle', 'Modell-ID', 'ID do modelo'],
+   aiTest: ['Test sample profile', '测试样例资料', 'サンプルを評価', '샘플 프로필 평가', 'Evaluar perfil de prueba', 'Évaluer le profil de test', 'Testprofil bewerten', 'Avaliar perfil de teste'],
+   aiSave: ['Save connection', '保存连接', '接続を保存', '연결 저장', 'Guardar conexión', 'Enregistrer la connexion', 'Verbindung speichern', 'Salvar conexão'],
+   aiSaved: ['Connection saved', '连接已保存', '接続を保存しました', '연결 저장됨', 'Conexión guardada', 'Connexion enregistrée', 'Verbindung gespeichert', 'Conexão salva'],
    language: ['Language', '语言', '言語', '언어', 'Idioma', 'Langue', 'Sprache', 'Idioma'],
    automatic: ['Automatic (X, then browser)', '自动（先 X，后浏览器）', '自動（X、次にブラウザー）', '자동 (X, 다음 브라우저)', 'Automático (X, luego navegador)', 'Automatique (X, puis navigateur)', 'Automatisch (X, dann Browser)', 'Automático (X, depois navegador)'],
    profileSummary: ['Profile Summary', '资料摘要', 'プロフィール要約', '프로필 요약', 'Resumen del perfil', 'Résumé du profil', 'Profilübersicht', 'Resumo do perfil'],

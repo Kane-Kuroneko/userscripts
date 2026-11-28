@@ -9,6 +9,7 @@ import { reaxel_Settings, TwitterNinjaSettings } from '../../state/settings';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
+import { aiEvaluator } from '../../services/ai-evaluator.service';
 import './style.less';
 
 interface ToggleRowProps {
@@ -29,6 +30,41 @@ const ToggleRow = ({ label, hint, checked, onChange }: ToggleRowProps) => (
       </span>
    </button>
 );
+
+const AIConnection = () => {
+   const store = reaxel_Settings.store;
+   const [endpoint, setEndpoint] = React.useState(store.aiEndpoint);
+   const [model, setModel] = React.useState(store.aiModel);
+   const [busy, setBusy] = React.useState(false);
+   const [result, setResult] = React.useState('');
+   const connection = { aiEndpoint: endpoint.trim(), aiModel: model.trim() };
+   const local = URL.canParse(connection.aiEndpoint) && (() => {
+      const url = new URL(connection.aiEndpoint);
+      return ['http:', 'https:'].includes(url.protocol) && url.hostname === '127.0.0.1' && !url.username && !url.password;
+   })();
+   const disabled = busy || !local || !connection.aiModel;
+   const test = async () => {
+      setBusy(true);
+      setResult('');
+      try {
+         const evaluation = await aiEvaluator.testConnection(connection);
+         setResult(`${evaluation.confidence}% · ${evaluation.reasoning}`);
+      } catch (error) {
+         setResult(t('failed', { action: error instanceof Error ? error.message : 'AI' }));
+      } finally {
+         setBusy(false);
+      }
+   };
+   return <div className="tn-ai-connection">
+      <label>{t('aiEndpoint')} (127.0.0.1)<input type="url" disabled={busy} value={endpoint} onChange={event => { setEndpoint(event.target.value); setResult(''); }} /></label>
+      <label>{t('aiModel')}<input disabled={busy} value={model} onChange={event => { setModel(event.target.value); setResult(''); }} /></label>
+      <div className="tn-segment">
+         <button type="button" disabled={disabled} onClick={test}>{busy ? '…' : t('aiTest')}</button>
+         <button type="button" disabled={disabled || (connection.aiEndpoint === store.aiEndpoint && connection.aiModel === store.aiModel)} onClick={() => { reaxel_Settings.update(connection); setResult(t('aiSaved')); }}>{t('aiSave')}</button>
+      </div>
+      <output aria-live="polite">{result}</output>
+   </div>;
+};
 
 export const SettingsPanel = reaxper(() => {
    const settings = reaxel_Settings.store;
@@ -134,6 +170,7 @@ export const SettingsPanel = reaxper(() => {
                   checked={settings.aiEnabled}
                   onChange={next => set('aiEnabled', next)}
                />
+               <AIConnection />
                <ToggleRow
                   label={t('aiBlock')}
                   hint={t('aiBlockHint')}

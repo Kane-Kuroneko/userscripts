@@ -42,6 +42,18 @@
 }
 
 .tn-panel-mask { touch-action: none; }
+.tn-ai-connection {
+   display: grid;
+   gap: 8px;
+   margin: 0 12px 8px;
+   font-size: 13px;
+   label { display: grid; gap: 4px; }
+   input { min-width: 0; color: inherit; background: transparent; padding: 6px; border: 1px solid var(--tn-panel-muted); border-radius: 4px; }
+   .tn-segment { padding: 0; }
+   button:disabled { opacity: 0.5; cursor: default; }
+   output { overflow-wrap: anywhere; }
+   output:empty { display: none; }
+}
 .tn-panel select { cursor: pointer; max-width: 70%; }
 
 .tn-panel-layer[data-theme="dark"] {
