@@ -1,9 +1,4 @@
-/**
- * 设置存储
- * reaxel 供 React 订阅，settingsManager 供非 React 模块调用。
- */
-
-import { createStore } from '../core/store';
+import { createReaxable, reaxel } from 'reaxes';
 import { locales, type Locale } from '../i18n/catalog';
 
 export interface TwitterNinjaSettings {
@@ -50,26 +45,9 @@ export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
    requestDelay: 1000,
 };
 
-type SettingsListener = (settings: TwitterNinjaSettings) => void;
-
-export const reaxel_Settings = (() => {
-   const { store, setState, useStore } = createStore(DEFAULT_SETTINGS);
-   const listeners = new Set<SettingsListener>();
-
-   const snapshot = (): TwitterNinjaSettings => ({ ...store });
-
-   const notify = (): void => {
-      const current = snapshot();
-      listeners.forEach(listener => listener(current));
-   };
-
-   const persist = async (value: TwitterNinjaSettings): Promise<void> => {
-      try {
-         await GM.setValue(STORAGE_KEY, JSON.stringify(value));
-      } catch (error) {
-         console.error('[Twitter Ninja] 设置保存失败:', error);
-      }
-   };
+export const reaxel_Settings = reaxel(() => {
+   const { store, setState } = createReaxable<TwitterNinjaSettings>(DEFAULT_SETTINGS);
+   let saving = Promise.resolve();
 
    const load = async (): Promise<void> => {
       try {
@@ -81,20 +59,14 @@ export const reaxel_Settings = (() => {
       } catch (error) {
          console.error('[Twitter Ninja] 设置读取失败:', error);
       }
-      notify();
    };
 
    const update = (partial: Partial<TwitterNinjaSettings>): void => {
       setState(partial);
-      void persist(snapshot());
-      notify();
-   };
-
-   const onChange = (listener: SettingsListener): (() => void) => {
-      listeners.add(listener);
-      return () => {
-         listeners.delete(listener);
-      };
+      const value = JSON.stringify(store);
+      saving = saving.then(() => GM.setValue(STORAGE_KEY, value)).catch(error => {
+         console.error('[Twitter Ninja] 设置保存失败:', error);
+      });
    };
 
    const addToBlockList = (userId: string): void => {
@@ -110,23 +82,10 @@ export const reaxel_Settings = (() => {
 
    return {
       store,
-      useStore,
-      setState,
       load,
       update,
-      onChange,
       addToBlockList,
       removeFromBlockList,
       isInBlockList,
    };
-})();
-
-export const settingsManager = {
-   getSettings: (): TwitterNinjaSettings => ({ ...reaxel_Settings.store }),
-   loadSettings: (): Promise<void> => reaxel_Settings.load(),
-   updateSettings: (partial: Partial<TwitterNinjaSettings>): void => reaxel_Settings.update(partial),
-   onSettingsChange: (listener: SettingsListener): (() => void) => reaxel_Settings.onChange(listener),
-   addToBlockList: (userId: string): void => reaxel_Settings.addToBlockList(userId),
-   removeFromBlockList: (userId: string): void => reaxel_Settings.removeFromBlockList(userId),
-   isInBlockList: (userId: string): boolean => reaxel_Settings.isInBlockList(userId),
-};
+});

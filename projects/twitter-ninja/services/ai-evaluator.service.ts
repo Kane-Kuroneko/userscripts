@@ -2,7 +2,7 @@
  * 本地 LLM 内容评估
  */
 
-import { settingsManager } from './settings.service';
+import { reaxel_Settings } from '../state/settings';
 import { language } from '../i18n';
 
 export interface EvaluatedProfile {
@@ -24,7 +24,7 @@ export interface AIEvaluation {
 
 class AIEvaluator {
    private async callLLM(prompt: string): Promise<string> {
-      const settings = settingsManager.getSettings();
+      const settings = reaxel_Settings.store;
       if (!settings.aiEnabled) {
          throw new Error('AI evaluation is disabled');
       }
@@ -118,7 +118,7 @@ Respond in this exact JSON format:
    }
 
    shouldAutoBlock(evaluation: AIEvaluation): boolean {
-      const settings = settingsManager.getSettings();
+      const settings = reaxel_Settings.store;
       return (
          settings.aiAutoEvaluate &&
          evaluation.shouldBlock &&

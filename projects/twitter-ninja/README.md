@@ -125,23 +125,22 @@ To avoid triggering X's detection:
 ```
 index.tsx                       # 入口：装配各服务与 React 根节点
 style.less                      # 全局样式（徽章 / 签名 / 提示）
-core/                           # 纯逻辑，不碰 React
-│   ├── x-auth.ts               # csrf / twid / 请求头
-│   ├── x-graphql.ts            # queryID 采集 + GraphQL 通道
+app/features.ts                 # 页面功能的响应式生命周期
+state/settings.ts               # 用户设置与 GM 持久化
+platform/x/                     # 会话与 GraphQL 传输适配器
+core/
 │   ├── tweet-parser.ts         # TweetDetail 解析（含评论 module 与游标）
 │   └── theme.ts                # 深浅色判定
 services/
 │   ├── api.service.ts          # TweetDetail / UserByScreenName / 拉黑
-│   ├── settings.service.ts     # reaxel_Settings + settingsManager
 │   └── ai-evaluator.service.ts # 本地 LLM 评分
 features/
-│   ├── drawer/                 # 抽屉：reaxel.tsx + index.tsx + style.less
+│   ├── drawer/                 # 导航、页面栈、详情数据、React 视图
+│   ├── settings/               # 响应式设置面板
 │   ├── follow-badge/           # 关注关系徽章
 │   ├── signature/              # 简介展示
 │   ├── hidden-content/         # 隐藏内容展开
 │   └── auto-block/             # 自动回拉黑
-Components/
-│   └── SettingsPanel/          # 设置面板
 ```
 
 ## 🚀 Development
@@ -159,9 +158,9 @@ This is part of a monorepo containing multiple userscripts.
 ### Adding Features
 
 1. 在 `features/<name>/` 新建模块，导出 `initXxx()` 与 `stopXxx()`
-2. 设置和抽屉使用 `core/store.ts`，React 组件通过 `useStore()` 订阅快照。
-3. 在 `index.tsx` 的 `syncFeatures()` 中挂载与停用
-4. 在 `services/settings.service.ts` 增加字段，并在设置面板补一行开关
+2. 共享状态使用 `createReaxable` 和 `reaxel`；React 组件通过 `reaxper` 订阅。
+3. 在 `app/features.ts` 声明依赖的开关和启停操作；停用时清理既有 DOM 及未完成任务。
+4. 在 `state/settings.ts` 增加字段，并在 `features/settings/SettingsPanel.tsx` 增加控件。
 
 ## 💰 Monetization Possibilities
 

@@ -6,7 +6,7 @@
 
 import { twitterAPI } from '../../services/api.service';
 import { t } from '../../i18n';
-import { reaxel_Settings } from '../../services/settings.service';
+import { reaxel_Settings } from '../../state/settings';
 import { relationshipStore, RelationshipState } from '../../services/relationship.service';
 
 const MARK = 'data-tn-badge';
@@ -148,7 +148,6 @@ const scan = (): void => {
    const cells = document.querySelectorAll('[data-testid="User-Name"]');
    cells.forEach(node => {
       if (!(node instanceof HTMLElement)) return;
-      if (node.closest('#twitter-ninja-drawer')) return;
 
       const handle = pickHandle(node);
       const mark = node.getAttribute(MARK);
@@ -188,9 +187,26 @@ export const initFollowBadge = (): void => {
    unsubscribe = relationshipStore.subscribe(handleRelationshipChange);
 };
 
+export function translateBadges() {
+   const labels = { blocked: 'blocked', 'blocked-by': 'blocksYou', mutual: 'mutual', following: 'following', 'follows-you': 'followsYou' } as const;
+   document.querySelectorAll<HTMLElement>('.tn-badge[data-kind]').forEach(badge => {
+      const key = labels[badge.dataset.kind as keyof typeof labels];
+      const label = badge.querySelector('.tn-badge-label');
+      if (!key || !label) return;
+      label.textContent = t(key);
+      badge.title = `@${badge.closest<HTMLElement>('[data-tn-handle]')?.dataset.tnHandle} · ${label.textContent}`;
+   });
+}
+
 export const stopFollowBadge = (): void => {
    observer?.disconnect();
    observer = null;
    unsubscribe?.();
    unsubscribe = null;
+   queue.length = 0;
+   document.querySelectorAll(`[${MARK}]`).forEach(cell => {
+      cell.querySelector('.tn-badge')?.remove();
+      cell.removeAttribute(MARK);
+      cell.removeAttribute('data-tn-handle');
+   });
 };

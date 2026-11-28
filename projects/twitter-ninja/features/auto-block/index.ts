@@ -4,7 +4,7 @@
  */
 
 import { twitterAPI } from '../../services/api.service';
-import { reaxel_Settings, settingsManager } from '../../services/settings.service';
+import { reaxel_Settings } from '../../state/settings';
 import { aiEvaluator } from '../../services/ai-evaluator.service';
 import { t } from '../../i18n';
 
@@ -45,7 +45,7 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
    if (!active()) return;
    const profile = await twitterAPI.getUserProfile(handle);
    if (!active() || !profile) return;
-   if (settingsManager.isInBlockList(profile.userId)) return;
+   if (reaxel_Settings.isInBlockList(profile.userId)) return;
 
    let aiReason = '';
 
@@ -77,7 +77,7 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
 
    const success = await twitterAPI.blockUser(profile.userId);
    if (success) {
-      settingsManager.addToBlockList(profile.userId);
+      reaxel_Settings.addToBlockList(profile.userId);
       cell.setAttribute(MARK, 'blocked');
       notify(`${t('blocked')} · @${profile.handle}`, reason);
    }

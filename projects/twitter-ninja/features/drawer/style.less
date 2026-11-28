@@ -37,7 +37,7 @@
    top: 0;
    bottom: 0;
    width: 600px;
-   max-width: 100vw;
+   max-width: 100%;
    display: flex;
    flex-direction: column;
    background: var(--tn-bg);
@@ -111,6 +111,7 @@
 .tn-drawer-content {
    flex: 1 1 auto;
    overflow-y: auto;
+   scrollbar-gutter: stable;
    overscroll-behavior: contain;
 }
 
@@ -225,10 +226,6 @@
    margin-block-start: 8px;
 }
 
-.tn-drawer-graft .tn-signature {
-   margin-block-end: 8px;
-}
-
 .tn-quote {
    position: relative;
    box-sizing: border-box;
@@ -329,6 +326,38 @@
    cursor: default;
 }
 
+.tn-repost-anchor { position: relative; display: flex; }
+.tn-repost-menu {
+   position: absolute;
+   inset-inline-start: 0;
+   top: 100%;
+   z-index: 3;
+   min-width: 140px;
+   padding: 4px 0;
+   border: 1px solid var(--tn-border);
+   border-radius: 12px;
+   background: var(--tn-bg);
+   color: var(--tn-fg);
+   box-shadow: 0 4px 16px #80808055;
+   overflow: hidden;
+}
+.tn-repost-menu[data-placement="above"] { top: auto; bottom: 100%; }
+.tn-repost-menu [role="menuitem"] {
+   display: block;
+   box-sizing: border-box;
+   width: 100%;
+   padding: 10px 16px;
+   background: transparent;
+   color: inherit;
+   border: 0;
+   font: inherit;
+   font-weight: 600;
+   text-align: start;
+   text-decoration: none;
+   cursor: pointer;
+}
+.tn-repost-menu [role="menuitem"]:is(:hover, :focus-visible) { background: var(--tn-hover); }
+
 .tn-action-ring {
    width: 34px;
    height: 34px;
@@ -393,6 +422,15 @@
    min-width: 1ch;
    font-variant-numeric: tabular-nums;
 }
+
+.tn-like-count {
+   display: inline-grid;
+   white-space: nowrap;
+   text-align: start;
+}
+
+.tn-like-count > span { grid-area: 1 / 1; }
+.tn-count-reserve { visibility: hidden; }
 
 .tn-composer {
    display: flex;
@@ -658,11 +696,5 @@
    }
    to {
       transform: translateX(0);
-   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-   #twitter-ninja-drawer, .tn-drawer-mask {
-      animation: none;
    }
 }

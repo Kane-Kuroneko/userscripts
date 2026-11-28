@@ -2,8 +2,10 @@
  * 设置面板
  */
 
-import React, { useState } from 'react';
-import { reaxel_Settings, TwitterNinjaSettings } from '../../services/settings.service';
+import React from 'react';
+import { reaxel_SettingsPanel } from './reaxel';
+import { reaxper } from 'reaxes-react';
+import { reaxel_Settings, TwitterNinjaSettings } from '../../state/settings';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
@@ -28,17 +30,17 @@ const ToggleRow = ({ label, hint, checked, onChange }: ToggleRowProps) => (
    </button>
 );
 
-export const SettingsPanel = () => {
-   const settings = reaxel_Settings.useStore();
-   const [isOpen, setIsOpen] = useState(false);
+export const SettingsPanel = reaxper(() => {
+   const settings = reaxel_Settings.store;
+   const panel = reaxel_SettingsPanel;
 
    const set = <K extends keyof TwitterNinjaSettings>(key: K, value: TwitterNinjaSettings[K]): void => {
       reaxel_Settings.update({ [key]: value } as Partial<TwitterNinjaSettings>);
    };
 
-   if (!isOpen) {
+   if (!panel.store.opened) {
       return (
-         <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} onClick={() => setIsOpen(true)}>
+         <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} onClick={panel.open}>
             <span aria-hidden="true">🥷</span>
          </button>
       );
@@ -52,11 +54,11 @@ export const SettingsPanel = () => {
          aria-modal="true"
          aria-label={`Twitter Ninja · ${t('settings')}`}
       >
-         <div className="tn-panel-mask" onClick={() => setIsOpen(false)} />
+         <div className="tn-panel-mask" onClick={panel.close} />
          <section className="tn-panel">
             <header className="tn-panel-header">
                <h2>Twitter Ninja</h2>
-               <button className="tn-panel-close" type="button" aria-label={t('close')} onClick={() => setIsOpen(false)}>
+               <button className="tn-panel-close" type="button" aria-label={t('close')} onClick={panel.close}>
                   ✕
                </button>
             </header>
@@ -145,4 +147,4 @@ export const SettingsPanel = () => {
          </section>
       </div>
    );
-};
+});

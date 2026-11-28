@@ -1,10 +1,10 @@
-import { t } from '../i18n';
+import { t } from '../../i18n';
 /**
  * GraphQL 通道
  * queryID 与 features 会从站内真实请求中采集，采集不到时退回内置默认值。
  */
 
-import { buildHeaders } from './x-auth';
+import { buildHeaders } from './auth';
 
 const DEFAULT_QUERY_IDS: Record<string, string> = {
    TweetDetail: 'dQDdKtt882nl-Km98FJGSQ',

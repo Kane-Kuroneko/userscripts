@@ -2,9 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { twitterAPI, UserProfile } from '../../services/api.service';
 import { relationshipStore } from '../../services/relationship.service';
 import { showToast } from '../../services/toast.service';
-import { getCurrentScreenName } from '../../core/x-auth';
+import { getCurrentScreenName } from '../../platform/x/auth';
 import { TweetAuthor } from '../../core/tweet-parser';
-import type { DrawerPage } from './reaxel';
+import { reaxper } from 'reaxes-react';
+import type { DrawerPage } from './page';
 import { language, t } from '../../i18n';
 
 const profileLink = { target: '_blank', rel: 'noopener noreferrer' };
@@ -14,7 +15,7 @@ const Bio = ({ text }: { text: string }) => <>{text.split(/(https?:\/\/[^\s<>]+|
    return href ? <a key={index} href={href} {...profileLink}>{part}</a> : part;
 })}</>;
 
-const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) => {
+const Profile = reaxper(({ handle, author }: { handle: string; author?: TweetAuthor }) => {
    const [profile, setProfile] = useState<UserProfile | null>(null);
    const [pending, setPending] = useState(false);
    const busy = useRef(false);
@@ -73,9 +74,9 @@ const Profile = ({ handle, author }: { handle: string; author?: TweetAuthor }) =
       <a className="tn-summary-link" href={`${href}/followers_you_follow`} {...profileLink}>{t('knownFollowers')}</a>
       <a className="tn-summary-link" href={`/i/grok?text=${encodeURIComponent(`${t('profileSummary')}: @${handle}`)}`} {...profileLink}>{t('profileSummary')} · Grok</a>
    </>;
-};
+});
 
-export const AuthorHoverCard = ({ page }: { page: DrawerPage }) => {
+export const AuthorHoverCard = reaxper(({ page }: { page: DrawerPage }) => {
    const host = useRef<HTMLDivElement>(null);
    const [anchor, setAnchor] = useState<HTMLAnchorElement | null>(null);
    useEffect(() => {
@@ -146,9 +147,9 @@ export const AuthorHoverCard = ({ page }: { page: DrawerPage }) => {
       return () => observer.disconnect();
    }, [anchor]);
    const handle = anchor?.dataset.tnAvatar;
-   const { focal, replies } = page.useStore();
+   const { focal, replies } = page.store;
    const author = handle && [focal, focal?.quote, ...replies, ...replies.map(reply => reply.quote)].find(item => item?.handle.toLowerCase() === handle.toLowerCase());
    return <div ref={host} hidden={!handle} role="dialog" aria-label={`${t('profile')}: @${handle || ''}`} className="tn-hover-card">
       {handle && <Profile key={handle} handle={handle} author={author || undefined} />}
    </div>;
-};
+});

@@ -60,6 +60,8 @@ export const messages = {
    more: ['Load more replies', '加载更多回复', '返信をさらに表示', '답글 더 보기', 'Cargar más respuestas', 'Charger plus de réponses', 'Weitere Antworten laden', 'Carregar mais respostas'],
    reply: ['Reply', '回复', '返信', '답글', 'Responder', 'Répondre', 'Antworten', 'Responder'],
    repost: ['Repost', '转发', 'リポスト', '재게시', 'Republicar', 'Republier', 'Reposten', 'Repostar'],
+   undoRepost: ['Undo repost', '撤销转发', 'リポストを取り消す', '재게시 취소', 'Deshacer repost', 'Annuler le repost', 'Repost rückgängig machen', 'Desfazer repost'],
+   quoteAction: ['Quote', '引用', '引用', '인용', 'Citar', 'Citer', 'Zitieren', 'Citar'],
    like: ['Like', '喜欢', 'いいね', '마음에 들어요', 'Me gusta', 'J’aime', 'Gefällt mir', 'Curtir'],
    views: ['Views', '浏览量', '表示回数', '조회수', 'Visualizaciones', 'Vues', 'Aufrufe', 'Visualizações'],
    bookmark: ['Bookmark', '书签', 'ブックマーク', '북마크', 'Guardar', 'Signet', 'Lesezeichen', 'Salvar'],

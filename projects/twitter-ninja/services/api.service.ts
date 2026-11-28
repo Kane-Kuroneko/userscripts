@@ -4,8 +4,8 @@ import { t } from '../i18n';
  * TweetDetail 取评论，UserByScreenName 同时给出用户资料与关注关系。
  */
 
-import { buildHeaders, getCsrfToken, getCurrentScreenName, getCurrentUserId } from '../core/x-auth';
-import { graphqlMutation, graphqlRequest } from '../core/x-graphql';
+import { buildHeaders, getCsrfToken, getCurrentScreenName, getCurrentUserId } from '../platform/x/auth';
+import { graphqlMutation, graphqlRequest } from '../platform/x/graphql';
 import { parseTweetDetail, ParsedConversation } from '../core/tweet-parser';
 
 const TWEET_DETAIL_FEATURES = {

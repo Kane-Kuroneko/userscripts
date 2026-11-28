@@ -2,7 +2,7 @@
  * 隐藏内容展开
  */
 
-import { reaxel_Settings } from '../../services/settings.service';
+import { reaxel_Settings } from '../../state/settings';
 import { t } from '../../i18n';
 
 const MARK = 'data-tn-hidden';
@@ -63,6 +63,10 @@ export const initHiddenContent = (): void => {
    observer = new MutationObserver(scheduleScan);
    observer.observe(document.body, { childList: true, subtree: true });
 };
+
+export function translateRevealButtons() {
+   document.querySelectorAll('.tn-reveal').forEach(button => { button.textContent = t('reveal'); });
+}
 
 export const stopHiddenContent = (): void => {
    if (!observer) return;

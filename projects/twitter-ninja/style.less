@@ -66,6 +66,10 @@
    user-select: text;
 }
 
+article[data-testid="tweet"] .tn-signature {
+   margin-block-end: 8px;
+}
+
 .tn-reveal {
    display: inline-flex;
    align-items: center;
@@ -137,4 +141,14 @@
    .tn-signature {
       color: rgb(139, 152, 165);
    }
+}
+
+html:root {
+   scrollbar-gutter: stable;
+}
+
+html:has(#twitter-ninja-root :is(.tn-drawer-layer, .tn-panel-layer)),
+body:has(#twitter-ninja-root .tn-panel-layer) {
+   overflow: hidden !important;
+   overscroll-behavior: none;
 }

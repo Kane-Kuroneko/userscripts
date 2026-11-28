@@ -6,9 +6,12 @@
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DrawerPage, reaxel_Drawer } from './reaxel';
+import { reaxper } from 'reaxes-react';
+import { reaxel_Drawer } from './reaxel';
+import type { DrawerPage } from './page';
 import { closestQuote, quotedId } from './tweet-target';
-import { reaxel_Settings } from '../../services/settings.service';
+import { reaxel_Settings } from '../../state/settings';
+import { reaxel_SettingsPanel } from '../settings/reaxel';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
@@ -94,7 +97,7 @@ const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
    );
 };
 
-const QuoteCard = ({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
+const QuoteCard = reaxper(({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
    <div className="tn-quote">
       {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorName author={quote} handle /></div>}
       <a className="tn-quote-detail" href={`/i/web/status/${quote.id}`} aria-label={t('quote')} onClick={event => {
@@ -103,10 +106,10 @@ const QuoteCard = ({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
          reaxel_Drawer.open(quote.id);
       }}><span>{quote.text || t('quote')}</span></a>
    </div>
-);
+));
 
-const Signature = ({ bio }: { bio: string }) =>
-   reaxel_Settings.useStore().showUserSignature && bio ? <div className="tn-signature" title={bio}>{bio}</div> : null;
+const Signature = reaxper(({ bio }: { bio: string }) =>
+   reaxel_Settings.store.showUserSignature && bio ? <div className="tn-signature" title={bio}>{bio}</div> : null);
 
 const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
    <article className="tn-focal">
@@ -124,7 +127,7 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
    </article>
 );
 
-const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
+const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
    <article className="tn-reply" data-depth={reply.depth} onClick={event => {
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (window.getSelection()?.toString() || !(event.target instanceof Element)) return;
@@ -149,13 +152,13 @@ const ReplyRow = ({ reply }: { reply: ParsedReply }) => (
          <TweetActions tweet={reply} compact />
       </div>
    </article>
-);
+));
 
-const GraftedPost = ({ page }: { page: DrawerPage }) => {
+const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const graftRef = useRef<HTMLDivElement>(null);
    const [expanded, setExpanded] = useState(false);
    const [slot, setSlot] = useState<HTMLElement | null>(null);
-   const { focal } = page.useStore();
+   const { focal } = page.store;
 
    useLayoutEffect(() => {
       if (page.graft) graftRef.current?.replaceChildren(page.graft);
@@ -227,17 +230,17 @@ const GraftedPost = ({ page }: { page: DrawerPage }) => {
          {slot && focal && createPortal(<RichText text={focal.text} />, slot)}
       </div>
    );
-};
+});
 
-const OpenOnX = ({ page }: { page: DrawerPage }) => {
-   const { tweetId } = page.useStore();
+const OpenOnX = reaxper(({ page }: { page: DrawerPage }) => {
+   const { tweetId } = page.store;
    return tweetId ? <a className="tn-drawer-open" href={`https://x.com/i/web/status/${tweetId}`} target="_blank" rel="noopener noreferrer">{t('onX')}</a> : null;
-};
+});
 
-export const Drawer = () => {
+export const Drawer = reaxper(() => {
    const drawer = reaxel_Drawer;
-   const { depth } = drawer.useStore();
-   const { drawerPosition } = reaxel_Settings.useStore();
+   const { depth } = drawer.store;
+   const { drawerPosition } = reaxel_Settings.store;
    if (!depth) return null;
 
    return (
@@ -259,6 +262,7 @@ export const Drawer = () => {
                   </svg>
                </button>
                <div className="tn-drawer-title">{t('post')}</div>
+               <button className="tn-drawer-close" type="button" aria-label={t('settings')} title={t('settings')} onClick={reaxel_SettingsPanel.open}>⚙</button>
                <OpenOnX page={drawer.pages[depth - 1]} />
             </header>
 
@@ -267,10 +271,10 @@ export const Drawer = () => {
          </aside>
       </div>
    );
-};
+});
 
-const PageContent = ({ page, active }: { page: DrawerPage; active: boolean }) => {
-   const { replies, loading, loadingMore, error, hasMore, focal } = page.useStore();
+const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boolean }) => {
+   const { replies, loading, loadingMore, error, hasMore, focal } = page.store;
    return (
       <div className="tn-drawer-content" hidden={!active}>
          {page.graft ? <GraftedPost page={page} /> : focal && <FocalCard tweet={focal} />}
@@ -298,4 +302,4 @@ const PageContent = ({ page, active }: { page: DrawerPage; active: boolean }) =>
          </section>
       </div>
    );
-};
+});

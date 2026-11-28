@@ -1,26 +1,16 @@
-/**
- * Twitter Ninja 入口
- *
- * 分层：core 纯逻辑，services 业务封装，features 站点增强，Components React 组件。
- */
-
-'use strict';
-
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { t } from './i18n';
+import { observePageLanguage, t } from './i18n';
 
 import './style.less';
 
-import { installGraphqlHarvester } from './core/x-graphql';
-import { reaxel_Settings } from './services/settings.service';
-import { reaxel_Drawer } from './features/drawer/reaxel';
+import { installGraphqlHarvester } from './platform/x/graphql';
+import { reaxel_SettingsPanel } from './features/settings/reaxel';
+import { reaxel_Settings } from './state/settings';
 import { Drawer } from './features/drawer';
-import { SettingsPanel } from './Components/SettingsPanel';
-import { initFollowBadge, stopFollowBadge } from './features/follow-badge';
-import { initSignature, stopSignature } from './features/signature';
-import { initHiddenContent, stopHiddenContent } from './features/hidden-content';
-import { initAutoBlock, stopAutoBlock } from './features/auto-block';
+import { openRequestedQuote } from './features/drawer/quote-compose';
+import { SettingsPanel } from './features/settings/SettingsPanel';
+import { installFeatures } from './app/features';
 import { installRelationshipObserver } from './services/relationship.service';
 
 /* 抑制 webpack overlay 误捕 ResizeObserver 循环错误 */
@@ -61,10 +51,7 @@ const mountReactUI = (): void => {
 
 const registerMenuCommands = (): void => {
    try {
-      GM.registerMenuCommand(`⚙️ Twitter Ninja · ${t('settings')}`, () => {
-         const trigger = document.querySelector<HTMLButtonElement>('#twitter-ninja-root .tn-fab');
-         trigger?.click();
-      });
+      GM.registerMenuCommand(`⚙️ Twitter Ninja · ${t('settings')}`, reaxel_SettingsPanel.open);
 
       GM.registerMenuCommand(`📊 ${t('blockList')}`, () => {
          const count = reaxel_Settings.store.localBlockList.length;
@@ -81,24 +68,10 @@ const registerMenuCommands = (): void => {
    }
 };
 
-const syncFeatures = (): void => {
-   const settings = reaxel_Settings.store;
-
-   if (settings.showFollowStatus) initFollowBadge();
-   else stopFollowBadge();
-
-   if (settings.showUserSignature) initSignature();
-   else stopSignature();
-
-   if (settings.showHiddenContent) initHiddenContent();
-   else stopHiddenContent();
-
-   if (settings.autoBlockEnabled) initAutoBlock();
-   else stopAutoBlock();
-};
-
 const bootstrap = async (): Promise<void> => {
    await whenBodyReady();
+   observePageLanguage();
+   openRequestedQuote();
 
    try {
       await reaxel_Settings.load();
@@ -106,13 +79,7 @@ const bootstrap = async (): Promise<void> => {
       console.error('[Twitter Ninja] 设置初始化失败:', error);
    }
 
-   try {
-      reaxel_Drawer.init();
-   } catch (error) {
-      console.error('[Twitter Ninja] 抽屉初始化失败:', error);
-   }
-
-   syncFeatures();
+   installFeatures();
 
    try {
       mountReactUI();
@@ -121,10 +88,6 @@ const bootstrap = async (): Promise<void> => {
    }
 
    registerMenuCommands();
-
-   reaxel_Settings.onChange(() => {
-      syncFeatures();
-   });
 
    console.log('[Twitter Ninja] ✅ 初始化完成');
 };

@@ -1,0 +1,35 @@
+import { reaxel_Drawer } from './reaxel';
+import { articleId, closestQuote, quotedId, statusId } from './tweet-target';
+
+export function installDrawerNavigation() {
+   const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest('#twitter-ninja-root, button, [role="button"], video, [data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="tweetPhoto"], [data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"]')) return;
+      if (window.getSelection()?.toString()) return;
+      const article = target.closest('article');
+      if (!article) return;
+      const quote = closestQuote(target);
+      const anchor = target.closest('a[href]');
+      const linkedId = statusId(anchor);
+      if (anchor && !linkedId) return;
+      const parentId = articleId(article);
+      const id = linkedId || (quote ? quotedId(quote) : parentId);
+      if (!id && !(quote && parentId)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      reaxel_Drawer.open(id, !quote && id === parentId ? article : undefined, quote ? parentId : undefined);
+   };
+   const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !reaxel_Drawer.store.depth || document.querySelector('.tn-panel-layer')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      reaxel_Drawer.close();
+   };
+   const controller = new AbortController();
+   const options = { capture: true, signal: controller.signal };
+   document.addEventListener('click', onClick, options);
+   document.addEventListener('keydown', onKey, options);
+   window.addEventListener('popstate', reaxel_Drawer.close, options);
+   return () => { controller.abort(); reaxel_Drawer.close(); };
+}

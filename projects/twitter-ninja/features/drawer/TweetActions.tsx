@@ -3,12 +3,16 @@
  * 抽屉里的原帖与每条回复共用同一套按钮，状态与 X 的 GraphQL mutation 对齐。
  */
 
-import React, { useState } from 'react';
-import { twitterAPI } from '../../services/api.service';
+import React, { useRef, useState } from 'react';
+import { reaxper } from 'reaxes-react';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { openPostInGrok } from './grok';
+import { activateNative, useNativeActions } from './native-actions';
+import { twitterAPI } from '../../services/api.service';
+import { useReplyLike } from './reply-like';
+import { RepostMenu } from './RepostMenu';
 
 const formatCount = (value: number): string => {
    return new Intl.NumberFormat(language(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -42,58 +46,49 @@ interface TweetActionsProps {
    compact?: boolean;
 }
 
-export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
-   const [liked, setLiked] = useState(tweet.favorited);
-   const [likes, setLikes] = useState(tweet.likes);
+export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsProps) => {
+   const native = useNativeActions(tweet.id);
+   const replyLike = useReplyLike(tweet.id, tweet.favorited);
+   const liked = native?.like ? native.liked : replyLike.liked;
+   const likes = Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited));
    const [retweeted, setRetweeted] = useState(tweet.retweeted);
    const [retweets, setRetweets] = useState(tweet.retweetCount);
-   const [bookmarked, setBookmarked] = useState(tweet.bookmarked);
-   const [pending, setPending] = useState('');
-
-   const toggleLike = async (): Promise<void> => {
-      if (pending) return;
-      const next = !liked;
-      setLiked(next);
-      setLikes(value => Math.max(0, value + (next ? 1 : -1)));
-      setPending('like');
-      const result = await twitterAPI.setFavorite(tweet.id, next);
-      setPending('');
-      if (!result.ok) {
-         setLiked(!next);
-         setLikes(likes);
-         showToast(t('failed', { action: t('like') }), result.error);
-      }
-   };
+   const [replyBookmarked, setReplyBookmarked] = useState(tweet.bookmarked);
+   const bookmarkBusy = useRef(false);
+   const bookmarked = native?.bookmark ? native.bookmarked : replyBookmarked;
+   const retweetBusy = useRef(false);
 
    const toggleRetweet = async (): Promise<void> => {
-      if (pending) return;
+      if (retweetBusy.current) return;
+      retweetBusy.current = true;
       const next = !retweeted;
       setRetweeted(next);
       setRetweets(value => Math.max(0, value + (next ? 1 : -1)));
-      setPending('retweet');
-      const result = await twitterAPI.setRetweet(tweet.id, next);
-      setPending('');
-      if (!result.ok) {
+      try {
+         const result = await twitterAPI.setRetweet(tweet.id, next);
+         if (!result.ok) throw new Error(result.error);
+         if (next) showToast(t('reposted'), `@${tweet.handle}`);
+      } catch (error) {
          setRetweeted(!next);
-         setRetweets(value => Math.max(0, value + (next ? -1 : 1)));
-         showToast(t('failed', { action: t('repost') }), result.error);
-      } else if (next) {
-         showToast(t('reposted'), `@${tweet.handle}`);
+         setRetweets(retweets);
+         showToast(t('failed', { action: t('repost') }), String(error));
+      } finally {
+         retweetBusy.current = false;
       }
    };
 
    const toggleBookmark = async (): Promise<void> => {
-      if (pending) return;
-      const next = !bookmarked;
-      setBookmarked(next);
-      setPending('bookmark');
-      const result = await twitterAPI.setBookmark(tweet.id, next);
-      setPending('');
-      if (!result.ok) {
-         setBookmarked(!next);
-         showToast(t('failed', { action: t('bookmark') }), result.error);
-      } else {
-         showToast(t(next ? 'saved' : 'unsaved'));
+      if (native?.bookmark) return activateNative(native.bookmark, tweet.id);
+      if (bookmarkBusy.current) return;
+      bookmarkBusy.current = true;
+      try {
+         const result = await twitterAPI.setBookmark(tweet.id, !bookmarked);
+         if (!result.ok) throw new Error(result.error);
+         setReplyBookmarked(!bookmarked);
+      } catch (error) {
+         showToast(t('failed', { action: t('bookmark') }), String(error));
+      } finally {
+         bookmarkBusy.current = false;
       }
    };
 
@@ -123,20 +118,12 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
          </a>
 
-         <button
-            type="button"
-            className="tn-action"
-            data-tone="retweet"
-            data-active={retweeted ? 'true' : 'false'}
-            aria-label={t('repost')}
-            aria-pressed={retweeted}
-            onClick={toggleRetweet}
-         >
+         <RepostMenu id={tweet.id} handle={tweet.handle} active={retweeted} onRepost={toggleRetweet}>
             <span className="tn-action-ring">
                <Icon name="retweet" />
             </span>
             {retweets > 0 && <span className="tn-action-count">{formatCount(retweets)}</span>}
-         </button>
+         </RepostMenu>
 
          <button
             type="button"
@@ -145,12 +132,15 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             data-active={liked ? 'true' : 'false'}
             aria-label={t('like')}
             aria-pressed={liked}
-            onClick={toggleLike}
+            onClick={() => native?.like ? activateNative(native.like, tweet.id) : replyLike.toggle()}
          >
             <span className="tn-action-ring">
                <Icon name={liked ? 'liked' : 'like'} />
             </span>
-            {likes > 0 && <span className="tn-action-count">{formatCount(likes)}</span>}
+            <span className="tn-action-count tn-like-count">
+               <span aria-hidden="true" className="tn-count-reserve">{formatCount(Math.max(0, likes + (liked ? -1 : 1)))}</span>
+               <span>{likes > 0 ? formatCount(likes) : ''}</span>
+            </span>
          </button>
 
          {tweet.views > 0 && (
@@ -166,8 +156,10 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
             type="button"
             className="tn-action"
             data-tone="bookmark"
+            data-action-source={native?.bookmark ? 'native-button' : 'api'}
             data-active={bookmarked ? 'true' : 'false'}
             aria-label={t('bookmark')}
+            title={t('bookmark')}
             aria-pressed={bookmarked}
             onClick={toggleBookmark}
          >
@@ -189,4 +181,4 @@ export const TweetActions = ({ tweet, compact = false }: TweetActionsProps) => {
          </button>
       </div>
    );
-};
+});

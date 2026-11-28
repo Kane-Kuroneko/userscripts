@@ -3,7 +3,7 @@
  */
 
 import { twitterAPI } from '../../services/api.service';
-import { reaxel_Settings } from '../../services/settings.service';
+import { reaxel_Settings } from '../../state/settings';
 
 const MARK = 'data-tn-signature';
 let observer: MutationObserver | null = null;
@@ -20,8 +20,7 @@ const pickHandle = (cell: HTMLElement): string => {
 
 const apply = async (cell: HTMLElement, handle: string): Promise<void> => {
    const profile = await twitterAPI.getUserProfile(handle);
-   if (!cell.isConnected || !profile?.bio) return;
-   if (cell.closest('#twitter-ninja-drawer')) return;
+   if (!cell.isConnected || !profile?.bio || !reaxel_Settings.store.showUserSignature || pickHandle(cell) !== handle) return;
    if (cell.closest('article')?.querySelector('.tn-signature')) return;
 
    /* 向上找到纵向 flex 容器，保证签名独占一行，不挤进横向用户名行 */
@@ -37,6 +36,7 @@ const apply = async (cell: HTMLElement, handle: string): Promise<void> => {
 
    const signature = document.createElement('div');
    signature.className = 'tn-signature';
+   signature.dataset.tnTimelineBio = '';
    signature.textContent = profile.bio;
    signature.title = profile.bio;
 
@@ -77,4 +77,6 @@ export const initSignature = (): void => {
 export const stopSignature = (): void => {
    observer?.disconnect();
    observer = null;
+   document.querySelectorAll('[data-tn-timeline-bio]').forEach(node => node.remove());
+   document.querySelectorAll(`[${MARK}]`).forEach(node => node.removeAttribute(MARK));
 };
