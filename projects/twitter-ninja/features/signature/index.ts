@@ -47,6 +47,7 @@ const scan = (): void => {
    if (!reaxel_Settings.store.showUserSignature) return;
    document.querySelectorAll('[data-testid="User-Name"]').forEach(node => {
       if (!(node instanceof HTMLElement)) return;
+      if (node.closest('#twitter-ninja-drawer')) return;
       if (node.getAttribute(MARK)) return;
       const handle = pickHandle(node);
       if (!handle) {

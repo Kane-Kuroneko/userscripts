@@ -18,7 +18,7 @@ import { TweetActions } from './TweetActions';
 import { openPostInGrok } from './grok';
 import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
-import { ItemTools, PostMore, QuickBlock } from './ItemTools';
+import { ItemTools } from './ItemTools';
 import { language, t } from '../../i18n';
 import './style.less';
 
@@ -112,20 +112,22 @@ const QuoteCard = reaxper(({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
 const Signature = reaxper(({ bio }: { bio: string }) =>
    reaxel_Settings.store.showUserSignature && bio ? <div className="tn-signature" title={bio}>{bio}</div> : null);
 
-const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
+const FocalCard = ({ tweet }: { tweet: ParsedTweet | null }) => (
    <article className="tn-focal">
       <header className="tn-focal-head">
-         <AuthorAvatar author={tweet} />
-         <div className="tn-focal-id">
-            <AuthorName author={tweet} />
-            <AuthorName author={tweet} handle />
+         {tweet && <AuthorAvatar author={tweet} />}
+         <div className="tn-author-info">
+            {tweet && <>
+               <div className="tn-author-line"><AuthorName author={tweet} /><AuthorName author={tweet} handle /></div>
+               <Signature bio={tweet.bio} />
+            </>}
          </div>
          <ItemTools tweet={tweet} focal />
       </header>
-      <Signature bio={tweet.bio} />
+      {tweet && <>
       <RichText text={tweet.text} />
       <MediaStrip media={tweet.media} />
-      <QuoteCard quote={tweet.quote} />
+      <QuoteCard quote={tweet.quote} /></>}
    </article>
 );
 
@@ -139,16 +141,20 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
       <AuthorAvatar author={reply} />
       <div className="tn-reply-body">
          <header className="tn-reply-head">
-            <AuthorName author={reply} />
-            <AuthorName author={reply} handle />
-            <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
-               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-               event.preventDefault();
-               reaxel_Drawer.open(reply.id);
-            }}>{formatRelativeTime(reply.createdAt)}</a>
+            <div className="tn-author-info">
+               <div className="tn-author-line">
+                  <AuthorName author={reply} />
+                  <AuthorName author={reply} handle />
+                  <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
+                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                     event.preventDefault();
+                     reaxel_Drawer.open(reply.id);
+                  }}>{formatRelativeTime(reply.createdAt)}</a>
+               </div>
+               <Signature bio={reply.bio} />
+            </div>
             <ItemTools tweet={reply} />
          </header>
-         <Signature bio={reply.bio} />
          <RichText text={reply.text} />
          <MediaStrip media={reply.media} />
          <QuoteCard quote={reply.quote} />
@@ -162,8 +168,8 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const [expanded, setExpanded] = useState(false);
    const [slot, setSlot] = useState<HTMLElement | null>(null);
    const { focal } = page.store;
-   const moreSlot = page.graft?.querySelector('.tn-graft-more-slot');
-   const blockSlot = page.graft?.querySelector('.tn-graft-block-slot');
+   const { slots } = page;
+   const tools = <ItemTools tweet={focal} focal />;
 
    useLayoutEffect(() => {
       if (page.graft) graftRef.current?.replaceChildren(page.graft);
@@ -183,7 +189,7 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('.tn-graft-more-slot, .tn-graft-block-slot, .tn-item-tools')) return;
+      if (target.closest('.tn-item-tools')) return;
       if (target.closest('a[data-tn-profile]')) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
       if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
@@ -234,7 +240,8 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
          }
       }}>
          <div ref={graftRef} />
-         {focal && (moreSlot && blockSlot ? <>{createPortal(<PostMore tweet={focal} focal />, moreSlot)}{createPortal(<QuickBlock tweet={focal} />, blockSlot)}</> : <ItemTools tweet={focal} focal showGrok={!page.graft?.querySelector('[aria-label*="grok" i]')} />)}
+         {slots?.tools ? createPortal(tools, slots.tools) : tools}
+         {slots?.bio && createPortal(<Signature bio={focal?.bio || slots.initialBio} />, slots.bio)}
          {slot && focal && createPortal(<RichText text={focal.text} />, slot)}
       </div>
    );
@@ -309,7 +316,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
    const { replies, loading, loadingMore, error, hasMore, focal } = page.store;
    return (
       <div className="tn-drawer-content" hidden={!active}>
-         {page.graft ? <GraftedPost page={page} /> : focal && <FocalCard tweet={focal} />}
+         {page.graft ? <GraftedPost page={page} /> : <FocalCard tweet={focal} />}
          {focal && <div className="tn-focal-footer"><TweetActions tweet={focal} /></div>}
          <section className="tn-replies">
             <header className="tn-replies-title">

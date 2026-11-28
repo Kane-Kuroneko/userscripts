@@ -17,11 +17,15 @@ async function verify() {
          const entries = ['100', '101'].map(id => ({ content: { itemContent: {
             __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { rest_id: id === '100' ? '42' : '456', core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
          } } }));
-         await context.route('**/*', route => {
+         let detailGate: Promise<void> | undefined;
+         await context.route('**/*', async route => {
             if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><p>fixture</p></article></body></html>` });
             if (new URL(route.request().url()).pathname === '/i/grok') return route.fulfill({ contentType: 'text/html', body: 'Grok fixture' });
             if (/\/reply_fixture\/status\/\d+$/.test(new URL(route.request().url()).pathname)) return route.fulfill({ contentType: 'text/html', body: 'Quote fixture' });
-            if (route.request().url().includes('/TweetDetail?')) return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries }] } } } });
+            if (route.request().url().includes('/TweetDetail?')) {
+               await detailGate;
+               return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries }] } } } });
+            }
             return route.abort();
          });
          const menus: string[] = [];
@@ -114,7 +118,46 @@ async function verify() {
          await page.emulateMedia({ reducedMotion: locale === 'ko' ? 'reduce' : 'no-preference' });
          await page.getByRole('button', { name: translate(locale, side), exact: true }).click();
          await page.getByRole('button', { name: translate(locale, 'close'), exact: true }).click();
-         await page.locator('article p').click();
+         if (locale === 'ja') {
+            await context.addCookies([{ name: 'twid', value: 'u%3D789', url: 'https://x.com' }]);
+            await page.locator('article').evaluate(article => {
+               const header = document.createElement('header');
+               header.style.cssText = 'display:flex;justify-content:space-between';
+               header.innerHTML = '<div data-testid="User-Name">Author</div><button data-testid="caret"></button>';
+               article.prepend(header);
+               header.after(Object.assign(document.createElement('div'), { className: 'tn-signature', textContent: 'Bio '.repeat(48) }));
+               header.nextElementSibling!.setAttribute('data-tn-timeline-bio', '');
+            });
+            let releaseDetail!: () => void;
+            detailGate = new Promise<void>(resolve => { releaseDetail = resolve; });
+            await page.locator('article p').click();
+            const tools = page.locator('.tn-graft-tools .tn-item-tools');
+            await tools.waitFor();
+            await page.locator('#twitter-ninja-drawer').evaluate(async panel => { await Promise.all(panel.getAnimations().map(animation => animation.finished)); });
+            assert.equal(await tools.locator('button:disabled').count(), 3);
+            await tools.evaluate(host => host.querySelectorAll('button').forEach(button => button.click()));
+            assert.equal(context.pages().length, 1);
+            const measure = () => page.locator('.tn-drawer-content').evaluate(content => {
+               return [content.clientWidth, ...Array.from(content.querySelectorAll('.tn-graft-tools button,.tn-graft-bio .tn-signature')).flatMap(node => {
+                  const rect = node.getBoundingClientRect();
+                  return [rect.x, rect.y, rect.width, rect.height];
+               })];
+            });
+            const before = await measure();
+            assert.equal(before.length, 17);
+            const bioGap = await page.locator('.tn-graft-bio .tn-signature').evaluate(bio => {
+               const name = bio.closest('.tn-author-info')!.querySelector('[data-testid="User-Name"]')!;
+               return bio.getBoundingClientRect().top - name.getBoundingClientRect().bottom;
+            });
+            assert.ok(bioGap >= 0 && bioGap <= 2, `Gap between author and bio: ${bioGap}px`);
+            releaseDetail();
+            await page.locator('.tn-reply').waitFor();
+            await page.locator('.tn-replies').evaluate(section => { (section as HTMLElement).style.minHeight = '200vh'; });
+            assert.deepEqual(await measure(), before);
+            assert.equal(await tools.locator('button:disabled').count(), 0);
+         } else {
+            await page.locator('article p').click();
+         }
          await page.locator('.tn-reply').waitFor({ timeout: 5000 });
          assert.equal(await page.locator('.tn-drawer-layer').getAttribute('data-position'), side);
          const motion = await page.locator('#twitter-ninja-drawer').evaluate(drawer => {
@@ -248,7 +291,7 @@ async function verify() {
             assert.deepEqual(postWrites, ['CreateBookmark:101', 'CreateBookmark:101', 'DeleteBookmark:101', 'CreateRetweet:101', 'DeleteRetweet:101', 'CreateRetweet:100', 'DeleteRetweet:100']);
             assert.equal(context.pages().length, 1);
             assert.equal(page.url(), 'https://x.com/home');
-            for (const [selector, id] of [['.tn-graft [aria-label="Grok actions"]', '100'], ['.tn-reply [data-tone="grok"]', '101']]) {
+            for (const [selector, id] of [['.tn-graft [data-tone="grok"]', '100'], ['.tn-reply [data-tone="grok"]', '101']]) {
                const [popup] = await Promise.all([context.waitForEvent('page'), page.locator(selector).click()]);
                await popup.waitForURL('**/i/grok?*');
                assert.equal(new URL(popup.url()).searchParams.get('text'), `Analyze this post: https://x.com/i/web/status/${id}`);

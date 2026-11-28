@@ -8,7 +8,6 @@ import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
 import { bindGraftAuthors } from './Author';
 import { closestQuote } from './tweet-target';
-import { headerActionStart } from './header-actions';
 import { t } from '../../i18n';
 
 interface DrawerState {
@@ -22,11 +21,13 @@ interface DrawerState {
    error: string;
 }
 
-const cloneArticle = (article: HTMLElement): HTMLElement => {
+const cloneArticle = (article: HTMLElement) => {
    const wrapper = document.createElement('div');
    wrapper.className = 'tn-graft';
 
    const clone = article.cloneNode(true) as HTMLElement;
+   const outer = (selector: string) => Array.from(clone.querySelectorAll<HTMLElement>(selector)).find(node => !closestQuote(node));
+   const initialBio = outer('[data-tn-timeline-bio]')?.textContent ?? '';
    clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal, .tn-timeline-block').forEach(node => node.remove());
    for (const mark of ['data-tn-badge', 'data-tn-signature', 'data-tn-hidden']) {
       clone.querySelectorAll(`[${mark}]`).forEach(node => node.removeAttribute(mark));
@@ -51,21 +52,29 @@ const cloneArticle = (article: HTMLElement): HTMLElement => {
    });
 
    bindGraftAuthors(clone);
-   const caret = Array.from(clone.querySelectorAll('[data-testid="caret"]')).find(node => !closestQuote(node));
-   if (caret) {
-      const more = document.createElement('span');
-      more.className = 'tn-graft-more-slot';
-      const block = document.createElement('span');
-      block.className = 'tn-graft-block-slot';
-      headerActionStart(clone, caret).before(block);
-      caret.replaceWith(more);
+   const caret = outer('[data-testid="caret"]');
+   const grok = outer('button[aria-label*="grok" i], [role="button"][aria-label*="grok" i]');
+   const tools = document.createElement('span');
+   tools.className = 'tn-graft-tools';
+   const anchor = caret ?? grok;
+   const name = outer('[data-testid="User-Name"]');
+   const bio = document.createElement('div');
+   bio.className = 'tn-graft-bio';
+   if (name) {
+      const identity = document.createElement('div');
+      identity.className = 'tn-author-info';
+      name.replaceWith(identity);
+      identity.append(name, bio);
    }
+   if (caret && grok) grok.remove();
+   if (anchor) anchor.replaceWith(tools);
    wrapper.appendChild(clone);
-   return wrapper;
+   return { element: wrapper, tools: anchor ? tools : null, bio: name ? bio : null, initialBio };
 };
 
 export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: string) => {
-   const graft = article ? cloneArticle(article) : null;
+   const slots = article ? cloneArticle(article) : null;
+   const graft = slots?.element ?? null;
    let requestToken = 0;
    const { store, setState } = createReaxable<DrawerState>({
       tweetId: initialId,
@@ -167,7 +176,7 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
    };
 
    void reload();
-   return { store, graft, loadMore, reload, dispose: () => { requestToken++; } };
+   return { store, graft, slots, loadMore, reload, dispose: () => { requestToken++; } };
 };
 
 export type DrawerPage = ReturnType<typeof createPage>;
