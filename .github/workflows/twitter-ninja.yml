@@ -6,6 +6,7 @@ on:
          - '.github/workflows/twitter-ninja.yml'
          - 'generic-services/**'
          - 'scripts/build.ts'
+         - 'scripts/start.ts'
          - 'webpack.*.ts'
          - 'babel.config.mjs'
          - 'package*.json'

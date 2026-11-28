@@ -1,4 +1,8 @@
 export default {
+   overrides: [{
+      test: /(?:^|[\\/])projects[\\/]twitter-ninja[\\/]/,
+      presets: [['@babel/preset-env', { targets: { chrome: '120', firefox: '121', safari: '17' } }]],
+   }],
 	"presets": [
 		"@babel/preset-env",
 		"@babel/preset-react",

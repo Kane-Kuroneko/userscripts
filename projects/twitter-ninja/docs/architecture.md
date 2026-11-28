@@ -18,6 +18,8 @@
 
 ## 构建与验证
 
+Twitter Ninja 的 Babel 转译目标为 Chrome 120、Firefox 121、Safari 17 及更新版本；此配置只作用于本项目源码。正式包保留可读代码，未压缩体积预算为 256 KiB。开发服务写入 `build/dev/`，代理的 HTTP 地址保持不变；正式构建独占 `dist/`，发布校验通过后生成 `dist/publication/`。
+
 从仓库根目录执行。日常开发用 `npm run start:twitter-ninja`，代理端口 `12301`。若已安装的代理头仍引用 `amd/index.js` 或只列出 React 和 ReactDOM，请更新一次代理脚本的 `@require` 元数据。之后业务代码继续走代理热更新。
 
 开发代理与正式包按[固定版本的 jsDelivr 清单](../release/runtime-dependencies.ts)加载 UMD：先加载 React、ReactDOM、MobX，再加载 ReaxesUtils、Reaxes、ReaxesReact。webpack 直接引用清单声明的全局变量。三个 Reaxes 包仅作为本地开发依赖供类型检查和离线冒烟测试使用，正式包不内嵌它们的实现。升级依赖后核对发布包头和浏览器冒烟测试。

@@ -8,6 +8,14 @@ if (sponsor && (!/^https:\/\/[^\s]+$/.test(sponsor) || new URL(sponsor).username
    throw new Error('TWITTER_NINJA_CONTRIBUTION_URL must be a public HTTPS page');
 }
 
+export const development: Configuration = {
+   output: { path: path.resolve('projects/twitter-ninja/build/dev') },
+   plugins: [new webpack.BannerPlugin({
+      banner: '/* suppress ResizeObserver loop errors - layer 1: intercept window.addEventListener */\n{const __a=window.addEventListener;window.addEventListener=function(t,l,o){if(t==="error"){const w=function(e){if(e instanceof ErrorEvent&&typeof e.message==="string"&&e.message.indexOf("ResizeObserver loop completed")!==-1){return}return l.call(this,e)};return __a.call(this,t,w,o)}return __a.call(this,t,l,o)}}\n/* suppress ResizeObserver loop errors - layer 2: hide overlay DOM */\n{var __s=document.createElement("style");__s.textContent="#webpack-dev-server-client-overlay{display:none!important}";document.documentElement.appendChild(__s)}\n',
+      raw: true,
+   })],
+};
+
 const conf: Configuration = {
    entry: './projects/twitter-ninja/index.tsx',
    output : {
@@ -30,11 +38,6 @@ const conf: Configuration = {
    } ,
    externals: Object.fromEntries(runtimeDependencies.map(({ name, global }) => [name, global])),
    plugins : [
-      // Suppress ResizeObserver loop errors
-      ...(process.env.NODE_ENV === 'production' ? [] : [new webpack.BannerPlugin({
-         banner: '/* suppress ResizeObserver loop errors - layer 1: intercept window.addEventListener */\n{const __a=window.addEventListener;window.addEventListener=function(t,l,o){if(t==="error"){const w=function(e){if(e instanceof ErrorEvent&&typeof e.message==="string"&&e.message.indexOf("ResizeObserver loop completed")!==-1){return}return l.call(this,e)};return __a.call(this,t,w,o)}return __a.call(this,t,l,o)}}\n/* suppress ResizeObserver loop errors - layer 2: hide overlay DOM */\n{var __s=document.createElement("style");__s.textContent="#webpack-dev-server-client-overlay{display:none!important}";document.documentElement.appendChild(__s)}\n',
-         raw: true,
-      })]),
       new UserscriptPlugin({
          i18n: Object.fromEntries(locales.map(locale => [locale, {
             name: translate(locale, 'name'), description: translate(locale, 'description'),

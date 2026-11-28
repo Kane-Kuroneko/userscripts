@@ -4,9 +4,9 @@ const [ projectName ] = process.argv.slice( 2 );
 const RepoRoot = process.cwd();
 
 import(pathToFileURL( path.join( RepoRoot , 'projects' , projectName , 'webpack.partial.ts' ) ).href).
-then( async ( { default : partialConf } ) => {
+then( async ( { default : partialConf, development = {} } ) => {
 	
-	const conf = merge( baseConf , devConf , partialConf );
+   const conf = merge( baseConf , devConf , partialConf , development );
 	const {compiler,stats} = await runWebpack( conf );
 	const devServer = new WebpackDevServer(conf.devServer,compiler);
 	await devServer.start();
