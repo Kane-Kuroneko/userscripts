@@ -97,7 +97,7 @@ jobs:
               fi
               cp publication/* "$RUNNER_TEMP/feed/"
               cd "$RUNNER_TEMP/feed"
-              git add twitter-ninja.user.js info.*.md
+              git add twitter-ninja.user.js info.*.md info.zh-CN.html
               if ! git diff --cached --quiet; then
                  git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Twitter Ninja $version"
                  git push origin "HEAD:refs/heads/$branch"

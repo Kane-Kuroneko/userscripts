@@ -39,11 +39,13 @@ assert.equal(resolveLocale(['it']), 'en');
 assert.equal(translate('de', 'blockedCount', { n: 12 }), 'Blockierte Konten: 12');
 const out = join(dist, 'publication');
 mkdirSync(out, { recursive: true });
+const chineseReadme = readFileSync(join(dist, '..', 'README.zh-CN.html'), 'utf8');
+writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 for (const locale of locales) {
    check(`name:${locale}`, [translate(locale, 'name')]);
    check(`description:${locale}`, [translate(locale, 'description')]);
    const paragraphs = ['name', 'description', 'setup', 'privacy'] as const;
-   writeFileSync(join(out, `info.${locale}.md`), paragraphs.map((key, index) => `${index ? '' : '## '}${translate(locale, key)}`).join('\n\n') + '\n');
+   writeFileSync(join(out, `info.${locale}.md`), locale === 'zh-CN' ? chineseReadme : paragraphs.map((key, index) => `${index ? '' : '## '}${translate(locale, key)}`).join('\n\n') + '\n');
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
 console.log(`Verified ${project.name} ${version}: ${locales.length} locales, ${Buffer.byteLength(script)} bytes`);
