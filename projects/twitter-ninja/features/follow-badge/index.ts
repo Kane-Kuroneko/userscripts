@@ -4,7 +4,8 @@
  * 徽章必须与 @handle 处在同一横向 flex 行内，不能塞进 handle 的纵向包装层。
  */
 
-import { twitterAPI } from '../../services/api.service';
+import { twitterAPI, type UserProfile } from '../../services/api.service';
+import { blockActions } from '../../platform/x/block-actions';
 import { t } from '../../i18n';
 import { reaxel_Settings } from '../../state/settings';
 import { relationshipStore, RelationshipState } from '../../services/relationship.service';
@@ -16,6 +17,9 @@ let observer: MutationObserver | null = null;
 let unsubscribe: (() => void) | null = null;
 let scheduled = false;
 let running = 0;
+let blocks: ReturnType<typeof blockActions> | undefined;
+let stopBlocks: (() => void) | undefined;
+const cellProfiles = new WeakMap<HTMLElement, UserProfile>();
 
 interface QueueTask {
    cell: HTMLElement;
@@ -52,7 +56,7 @@ const mountBadge = (cell: HTMLElement, badge: HTMLElement): boolean => {
    const wrap = anchor?.parentElement;
    const row = wrap?.parentElement;
 
-   if (wrap && row && getComputedStyle(row).flexDirection === 'row') {
+   if (wrap && row && cell.contains(row) && getComputedStyle(row).flexDirection === 'row') {
       row.insertBefore(badge, wrap.nextSibling);
       return true;
    }
@@ -131,7 +135,9 @@ const applyBadge = async (cell: HTMLElement, handle: string): Promise<void> => {
       return;
    }
 
-   updateCell(cell, handle, describe(relationshipStore.resolve(handle, profile)));
+   cellProfiles.set(cell, profile);
+   const relation = relationshipStore.resolve(handle, profile);
+   updateCell(cell, handle, describe({ ...relation, blocking: blocks?.read(profile.userId) ?? relation.blocking }));
 };
 
 const renderBadge = (cell: HTMLElement, handle: string): void => {
@@ -145,14 +151,31 @@ const cellHasBadge = (cell: HTMLElement): boolean => Boolean(ownBadge(cell));
 
 const scan = (): void => {
    if (!reaxel_Settings.store.showFollowStatus) return;
+   if (!blocks) {
+      try {
+         blocks = blockActions();
+         stopBlocks = blocks.subscribe(scheduleScan);
+      } catch { /* X may still be mounting. */ }
+   }
    const cells = document.querySelectorAll('[data-testid="User-Name"]');
    cells.forEach(node => {
       if (!(node instanceof HTMLElement)) return;
 
       const handle = pickHandle(node);
       const mark = node.getAttribute(MARK);
+      const profile = cellProfiles.get(node);
+      if (profile && handle.toLowerCase() === node.dataset.tnHandle) {
+         const live = blocks?.read(profile.userId);
+         if (live !== undefined && (mark === 'blocked') !== live) {
+            updateCell(node, handle, describe({ ...relationshipStore.resolve(handle, profile), blocking: live }));
+            return;
+         }
+      }
       if (handle.toLowerCase() === node.dataset.tnHandle && (cellHasBadge(node) || ['none', 'failed', 'pending'].includes(mark ?? ''))) return;
-      if (handle.toLowerCase() !== node.dataset.tnHandle) ownBadge(node)?.remove();
+      if (handle.toLowerCase() !== node.dataset.tnHandle) {
+         ownBadge(node)?.remove();
+         cellProfiles.delete(node);
+      }
       if (!handle) {
          node.setAttribute(MARK, 'no-user');
          return;
@@ -199,6 +222,9 @@ export function translateBadges() {
 }
 
 export const stopFollowBadge = (): void => {
+   stopBlocks?.();
+   stopBlocks = undefined;
+   blocks = undefined;
    observer?.disconnect();
    observer = null;
    unsubscribe?.();

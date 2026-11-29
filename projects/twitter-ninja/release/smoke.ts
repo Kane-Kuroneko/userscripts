@@ -6,6 +6,7 @@ import { chromium, type Page } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
 import { verifySettingsScroll } from './settings-scroll';
 import { installBlockFixture } from './block-fixture';
+import { parseTweetResult } from '../core/tweet-parser';
 
 async function selectLanguage(page: Page, value: string) {
    const chooser = page.getByRole('combobox');
@@ -17,6 +18,10 @@ async function selectLanguage(page: Page, value: string) {
 }
 
 async function verify() {
+   const visibleText = (full_text: string, display_text_range?: number[]) => parseTweetResult({ rest_id: '1', legacy: { full_text, display_text_range } })?.text;
+   assert.equal(visibleText('@feishutoday 这个确实', [13, 17]), '这个确实');
+   assert.equal(visibleText('@As9kg 🥹 @As9kg', [7, 15]), '🥹 @As9kg');
+   assert.equal(visibleText('@explicit hello'), '@explicit hello');
    const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
    try {
       for (const locale of locales) {
@@ -503,6 +508,44 @@ async function verify() {
          assert.deepEqual(closing, ['false', true, `translateX(${side === 'left' ? '-' : ''}100%)`, '0']);
          await page.locator('#twitter-ninja-drawer').waitFor({ state: 'detached' });
          assert.equal(page.url(), 'https://x.com/home');
+         if (locale === 'en') {
+            await page.locator('.tn-fab').click();
+            await badge.click();
+            await page.locator('.tn-panel-close').click();
+            await page.evaluate(`(() => {
+               history.pushState({}, '', '/fixture/status/100');
+               const main = document.querySelector('main');
+               const article = document.createElement('article');
+               article.dataset.testid = 'tweet';
+               article.innerHTML = '<a href="/fixture/status/100"><time></time></a><div data-testid="User-Name"><a href="/reply_fixture">@reply_fixture</a></div><button data-testid="caret"></button>';
+               const tweet = {id_str:'100',user:{id_str:'456',screen_name:'reply_fixture',blocking:false}};
+               const goBack = () => history.pushState({}, '', '/home');
+               const detail = {props:{tweet,history:{goBack}},componentDidUpdate(e){if(this.props.tweet&&e.tweet&&!e.tweet.user.blocking&&this.props.tweet.user.blocking){let{history:e}=this.props;e.goBack({backLocation:"/"})}}};
+               const store = main.__reactFiber$fixture.memoizedProps.value.store;
+               store.subscribe(() => {
+                  const previous = detail.props;
+                  detail.props = {...previous, tweet:{...tweet,user:{...tweet.user,blocking:store.getState().get('456') === true}}};
+                  detail.componentDidUpdate(previous);
+               });
+               const caret = article.querySelector('button');
+               caret.__reactFiber$fixture = {memoizedProps:{tweet},stateNode:detail};
+               main.append(article);
+            })()`);
+            const article = page.locator('main article').last();
+            const quick = article.locator('.tn-quick-block');
+            await quick.click();
+            await article.locator('.tn-badge[data-kind="blocked"]').waitFor();
+            assert.equal(new URL(page.url()).pathname, '/fixture/status/100');
+            await quick.click();
+            await article.locator('.tn-badge[data-kind="blocked"]').waitFor({ state: 'detached' });
+            assert.equal(new URL(page.url()).pathname, '/fixture/status/100');
+            await article.locator('[data-testid="caret"]').click();
+            await page.locator('main').evaluate(node => node.dispatchEvent(new CustomEvent('fixture-native-block', { detail: true })));
+            await article.locator('.tn-badge[data-kind="blocked"]').waitFor();
+            assert.equal(new URL(page.url()).pathname, '/fixture/status/100');
+            await page.locator('main').evaluate(node => node.dispatchEvent(new CustomEvent('fixture-native-block', { detail: false })));
+            await article.locator('.tn-badge[data-kind="blocked"]').waitFor({ state: 'detached' });
+         }
          assert.deepEqual(errors, []);
          await context.close();
          console.log(`Browser smoke passed: ${locale}`);

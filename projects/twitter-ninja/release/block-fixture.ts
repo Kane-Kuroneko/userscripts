@@ -25,6 +25,7 @@ export function installBlockFixture() {
       dispatch(run: () => unknown) { return run(); }, getState() { return users; },
       subscribe(notify: () => void) { listeners.add(notify); return () => listeners.delete(notify); },
    };
+   main.addEventListener('fixture-native-block', event => entities.publish('456', (event as CustomEvent<boolean>).detail));
    const page = window as unknown as { React: typeof import('react'); ReactDOM: typeof import('react-dom/client') };
    let context: import('react').Context<null>;
    Object.assign(main, { '__reactFiber$fixture': { type: { $$typeof: Symbol.for('react.context'), get Provider() { return (context ??= page.React.createContext(null)).Provider; } }, memoizedProps: { value: { store } } } });

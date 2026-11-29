@@ -12,6 +12,7 @@ import { openRequestedQuote } from './features/drawer/quote-compose';
 import { SettingsPanel } from './features/settings/SettingsPanel';
 import { installFeatures } from './app/features';
 import { installRelationshipObserver } from './services/relationship.service';
+import { installDetailBlockNavigation } from './platform/x/detail-block-navigation';
 
 /* 抑制 webpack overlay 误捕 ResizeObserver 循环错误 */
 window.addEventListener(
@@ -26,6 +27,7 @@ window.addEventListener(
 
 installGraphqlHarvester();
 installRelationshipObserver();
+installDetailBlockNavigation();
 
 const whenBodyReady = (): Promise<void> =>
    new Promise(resolve => {

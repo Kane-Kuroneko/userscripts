@@ -65,7 +65,12 @@ const unwrapTweetResult = (result: any): any | null => {
 const pickText = (result: any): string => {
    const note = result?.note_tweet?.note_tweet_results?.result?.text;
    if (typeof note === 'string' && note.trim().length > 0) return note;
-   return result?.legacy?.full_text ?? '';
+   const text = result?.legacy?.full_text ?? '';
+   const range = result?.legacy?.display_text_range;
+   if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isSafeInteger)) return text;
+   const [start, end] = range;
+   const characters = Array.from(text as string);
+   return start >= 0 && start <= end && end <= characters.length ? characters.slice(start, end).join('') : text;
 };
 
 const pickUser = (result: any) => {
