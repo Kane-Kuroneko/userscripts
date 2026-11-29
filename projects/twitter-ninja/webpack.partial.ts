@@ -8,6 +8,8 @@ if (sponsor && (!/^https:\/\/[^\s]+$/.test(sponsor) || new URL(sponsor).username
    throw new Error('TWITTER_NINJA_CONTRIBUTION_URL must be a public HTTPS page');
 }
 
+export const replacePortListener = true;
+
 export const development: Configuration = {
    output: { path: path.resolve('projects/twitter-ninja/build/dev') },
    plugins: [new webpack.BannerPlugin({
@@ -23,14 +25,15 @@ const conf: Configuration = {
    } ,
    devServer : {
       port : 12301 ,
-      hot: true,
+      hot: false,
+      liveReload: true,
       // 让 Tampermonkey 每次抓取 @require 都拿到最新构建，避免命中浏览器磁盘缓存
       headers : {
          'Cache-Control' : 'no-store, no-cache, must-revalidate' ,
       } ,
       client: {
          webSocketURL: {
-            hostname: 'localhost',
+            hostname: '127.0.0.1',
             port: 12301,
             protocol: 'ws'
          }
