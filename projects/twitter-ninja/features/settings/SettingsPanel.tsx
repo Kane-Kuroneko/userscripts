@@ -6,7 +6,7 @@ import React from 'react';
 import { useSelect } from 'react-select-search';
 import { reaxel_SettingsPanel } from './reaxel';
 import { reaxper } from 'reaxes-react';
-import { reaxel_Settings, TwitterNinjaSettings } from '../../state/settings';
+import { canRevealReplies, checkSearchFilter, reaxel_Settings, searchGate, TwitterNinjaSettings } from '../../state/settings';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
@@ -17,11 +17,12 @@ interface ToggleRowProps {
    label: string;
    hint?: string;
    checked: boolean;
+   disabled?: boolean;
    onChange: (next: boolean) => void;
 }
 
-const ToggleRow = ({ label, hint, checked, onChange }: ToggleRowProps) => (
-   <button className="tn-setting-row" type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}>
+const ToggleRow = ({ label, hint, checked, disabled, onChange }: ToggleRowProps) => (
+   <button className="tn-setting-row" type="button" role="switch" disabled={disabled} aria-checked={checked} onClick={() => onChange(!checked)}>
       <span className="tn-setting-copy">
          <span className="tn-setting-label">{label}</span>
          {hint && <span className="tn-setting-hint">{hint}</span>}
@@ -107,6 +108,7 @@ const LanguageSelect = reaxper(() => {
 export const SettingsPanel = reaxper(() => {
    const settings = reaxel_Settings.store;
    const panel = reaxel_SettingsPanel;
+   React.useLayoutEffect(() => { if (panel.store.opened) void checkSearchFilter(); }, [panel.store.opened]);
 
    const set = <K extends keyof TwitterNinjaSettings>(key: K, value: TwitterNinjaSettings[K]): void => {
       reaxel_Settings.update({ [key]: value } as Partial<TwitterNinjaSettings>);
@@ -173,7 +175,14 @@ export const SettingsPanel = reaxper(() => {
                   onChange={next => set('showHiddenContent', next)}
                />
                <ToggleRow label={t('quickBlock')} checked={settings.showQuickBlock} onChange={next => set('showQuickBlock', next)} />
-               <ToggleRow label={t('showBlockedMutedReplies')} hint={t('blockedMutedRepliesHint')} checked={settings.showBlockedMutedReplies} onChange={next => set('showBlockedMutedReplies', next)} />
+               <ToggleRow label={t('collapseDiscover')} checked={settings.collapseDiscover} onChange={next => set('collapseDiscover', next)} />
+               <ToggleRow label={t('showBlockedMutedReplies')} hint={t('blockedMutedRepliesHint')} disabled={!canRevealReplies()} checked={canRevealReplies() && settings.showBlockedMutedReplies} onChange={next => { if (canRevealReplies()) set('showBlockedMutedReplies', next); }} />
+               {!canRevealReplies() && <div className="tn-filter-info" role="status"><span aria-hidden="true">ⓘ</span><div>
+                  <a href="/settings/search" target="_blank" rel="noopener noreferrer">{t('searchFilterHint')}</a>
+                  <button type="button" disabled={searchGate.status === 'checking'} onClick={() => void checkSearchFilter(searchGate.status === 'locked')}>
+                     {searchGate.status === 'checking' ? '…' : t(searchGate.status === 'locked' ? 'disableFilter' : 'retry')}
+                  </button>
+               </div></div>}
 
                <h3 className="tn-panel-group">{t('side')}</h3>
                <div className="tn-segment">

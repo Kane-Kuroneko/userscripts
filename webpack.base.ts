@@ -41,9 +41,10 @@ const conf: Configuration = {
 					{
 						loader : 'less-loader' ,
 						options : {
-							lessOptions : {
+							lessOptions : ({ resourcePath }: { resourcePath: string }) => ({
 								javascriptEnabled : true ,
-							} ,
+								compress: process.env.NODE_ENV === 'production' && resourcePath.startsWith(path.resolve('projects/twitter-ninja') + path.sep),
+							}) ,
 						} ,
 					} ,
 				] ,

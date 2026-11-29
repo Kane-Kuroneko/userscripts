@@ -173,13 +173,17 @@ export const parseTweetDetail = (json: any, focalId: string, knownReplyIds: read
    let moreCursor = '';
    const replies: ParsedReply[] = [];
    const seen = new Set<string>();
+   const rootReplies = new Set<string>();
 
    const pushItemContent = (itemContent: any, depth: number): void => {
-      if (!itemContent || itemContent.__typename !== 'TimelineTweet') return;
-      if (itemContent.promotedMetadata) return;
-
-      const parsed = parseTweetResult(itemContent.tweet_results?.result);
+      const type = itemContent?.__typename ?? itemContent?.itemType;
+      const tombstone = type === 'TimelineTombstone';
+      if (!tombstone && type !== 'TimelineTweet') return;
+      const item = tombstone ? itemContent.tombstonedTweet : itemContent;
+      if (!item || item.promotedMetadata || itemContent.promotedMetadata) return;
+      const parsed = parseTweetResult(item.tweet_results?.result);
       if (!parsed) return;
+      if (tombstone && (!parsed.authorBlocked && !parsed.authorMuted || itemContent.tombstoneDisplayType === 'NonCompliant')) return;
 
       if (parsed.id === focalId) {
          if (!focal) focal = parsed;
@@ -187,9 +191,11 @@ export const parseTweetDetail = (json: any, focalId: string, knownReplyIds: read
       }
       if (seen.has(parsed.id)) return;
       seen.add(parsed.id);
+      const source = unwrapTweetResult(item.tweet_results?.result);
+      if (parsed.inReplyToId && source?.legacy?.conversation_id_str === focalId) rootReplies.add(parsed.id);
 
       /* SelfThread 是作者自己在原帖下的续写，按顶层展示 */
-      const finalDepth = itemContent.tweetDisplayType === 'SelfThread' ? 0 : depth;
+      const finalDepth = item.tweetDisplayType === 'SelfThread' ? 0 : depth;
       replies.push({ ...parsed, depth: finalDepth });
    };
 
@@ -226,6 +232,7 @@ export const parseTweetDetail = (json: any, focalId: string, knownReplyIds: read
    const byId = new Map(replies.map(reply => [reply.id, reply]));
    const connected = new Set([focalId, ...knownReplyIds]);
    const visibleReplies = replies.filter(reply => {
+      if (rootReplies.has(reply.id)) return true;
       const chain = new Set<string>();
       let parentId = reply.inReplyToId;
       while (parentId && !chain.has(parentId)) {
@@ -241,3 +248,27 @@ export const parseTweetDetail = (json: any, focalId: string, knownReplyIds: read
 
    return { focal, replies: visibleReplies, bottomCursor: bottomCursor || moreCursor };
 };
+
+export function parseReplySearch(data: any, id: string) {
+   const instructions = data?.search_by_raw_query?.search_timeline?.timeline?.instructions;
+   if (!Array.isArray(instructions)) throw Error('Missing search timeline');
+   const replies: ParsedReply[] = [];
+   let next = '';
+   let items = 0;
+   const add = (item: any) => {
+      if (item?.itemType !== 'TimelineTweet' || item.promotedMetadata) return;
+      items++;
+      const tweet = unwrapTweetResult(item.tweet_results?.result);
+      if (tweet?.legacy?.conversation_id_str !== id || !tweet.legacy.in_reply_to_status_id_str || tweet.rest_id === id) return;
+      const parsed = parseTweetResult(tweet);
+      if (parsed && (parsed.authorBlocked || parsed.authorMuted)) replies.push({ ...parsed, depth: parsed.inReplyToId === id ? 0 : 1 });
+   };
+   for (const instruction of instructions) {
+      for (const { content } of instruction.entries ?? []) {
+         if (content?.cursorType === 'Bottom') next = content.value;
+         add(content?.itemContent);
+         for (const entry of content?.items ?? []) add(entry.item?.itemContent);
+      }
+   }
+   return { replies, next: items ? next : '' };
+}

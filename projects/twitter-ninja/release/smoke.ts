@@ -34,23 +34,46 @@ async function verify() {
             __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { rest_id: id === '100' ? '42' : '456', core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id !== '100' ? '100' : undefined } } },
          } } }));
          let detailGate: Promise<void> | undefined;
+         let nativeRestrictions = false;
          let detailReads = 0;
+         let searchReads = 0;
+         let optInBlocking = true;
+         let rejectFilterWrite = true;
          const restrictionCases = ['blocked reply', 'muted reply', 'tombstone', 'unavailable'].map((text, index) => {
             const tweet = { rest_id: String(201 + index), core: { user_results: { result: {
                rest_id: String(701 + index), core: { screen_name: `restricted_${index}` },
                ...(index === 0 ? { relationship_perspectives: { blocking: true } } : { legacy: { muting: true } }),
             } } }, legacy: { full_text: text, in_reply_to_status_id_str: '100' } };
             const result = index === 0 ? tweet : index === 1 ? { __typename: 'TweetWithVisibilityResults', tweet } : { __typename: index === 2 ? 'TweetTombstone' : 'TweetUnavailable' };
-            return { item: { itemContent: { __typename: 'TimelineTweet', tweet_results: { result } } } };
+            return { item: { itemContent: index === 0
+               ? { __typename: 'TimelineTombstone', tombstoneDisplayType: 'EntireTweet', tombstonedTweet: { tweet_results: { result } } }
+               : { __typename: 'TimelineTweet', tweet_results: { result } } } };
          });
          await context.route('**/*', async route => {
+            if (route.request().url().includes('/fixture/SearchTimeline?')) {
+               searchReads++;
+               const vars = JSON.parse(new URL(route.request().url()).searchParams.get('variables')!);
+               assert.equal(optInBlocking, false);
+               const hit = (id: string, conversation: string, blocked: boolean) => ({ content: { itemContent: { itemType: 'TimelineTweet', tweet_results: { result: {
+                  rest_id: id, core: { user_results: { result: { relationship_perspectives: { blocking: blocked } } } },
+                  legacy: { full_text: `search-${id}`, conversation_id_str: conversation, in_reply_to_status_id_str: '100' },
+               } } } } });
+               const entries = vars.rawQuery !== 'conversation_id:100' ? [] : vars.cursor ? [hit('205', '100', true), hit('206', '99', true), hit('207', '100', false)] : [hit('207', '100', false), { content: { cursorType: 'Bottom', value: 'next' } }];
+               return route.fulfill({ json: { search_by_raw_query: { search_timeline: { timeline: { instructions: [{ entries }] } } } } });
+            }
+            if (route.request().url().endsWith('/42/search/searchSafetyReadonly')) return route.fulfill({ json: { optInFiltering: true, optInBlocking } });
+            if (route.request().url().endsWith('/42/search/searchSafety')) {
+               assert.deepEqual(route.request().postDataJSON(), { optInFiltering: true, optInBlocking: false });
+               if (!rejectFilterWrite) optInBlocking = false;
+               return route.fulfill({ status: rejectFilterWrite ? 403 : 200, json: {} });
+            }
             if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><p>fixture</p></article></body></html>` });
             if (new URL(route.request().url()).pathname === '/i/grok') return route.fulfill({ contentType: 'text/html', body: 'Grok fixture' });
             if (/\/reply_fixture\/status\/\d+$/.test(new URL(route.request().url()).pathname)) return route.fulfill({ contentType: 'text/html', body: 'Quote fixture' });
             if (route.request().url().includes('/TweetDetail?')) {
                detailReads++;
                await detailGate;
-               const timeline = locale === 'en' && entries.length === 3 ? [...entries, { content: { items: restrictionCases } }] : entries;
+               const timeline = locale === 'en' && (entries.length === 3 || nativeRestrictions) ? [...entries, { content: { items: restrictionCases } }] : entries;
                return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries: timeline }] } } } });
             }
             return route.abort();
@@ -242,11 +265,23 @@ async function verify() {
             assert.equal(widths.full, widths.initial);
             await page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') }).click();
             const reveal = page.getByRole('switch', { name: new RegExp(translate(locale, 'showBlockedMutedReplies')) });
+            const disableFilter = page.getByRole('button', { name: translate(locale, 'disableFilter') });
+            await disableFilter.waitFor();
+            assert.ok(await reveal.isDisabled());
+            await disableFilter.click();
+            await page.locator('.tn-filter-info').getByRole('button', { name: translate(locale, 'retry') }).click();
+            assert.ok(await reveal.isDisabled());
+            rejectFilterWrite = false;
+            await disableFilter.click();
+            await page.locator('.tn-filter-info').waitFor({ state: 'detached' });
+            assert.ok(await reveal.isEnabled());
             const initialReads = detailReads;
             assert.equal(await reveal.getAttribute('aria-checked'), 'false');
+            assert.equal(searchReads, 0);
             await reveal.click();
-            assert.equal(await page.locator('.tn-reply').count(), 4);
+            assert.equal(await page.locator('.tn-reply').filter({ hasNotText: 'search-205' }).count(), 4);
             assert.equal(await page.locator('.tn-reply').filter({ hasText: 'muted reply' }).count(), 1);
+            assert.equal(await page.locator('.tn-replies').getByRole('button', { name: translate(locale, 'more') }).count(), 0);
             const redLock = page.locator('.tn-reply').filter({ hasText: 'blocked reply' }).locator('.tn-quick-block[aria-pressed="true"] svg');
             assert.equal(await redLock.evaluate(icon => getComputedStyle(icon).stroke), 'rgb(244, 33, 46)');
             await reveal.click();
@@ -275,7 +310,11 @@ async function verify() {
             await drawerSwitch.click();
             await page.locator('.tn-panel-close').click();
             await page.locator('article p').click();
-            await page.locator('.tn-reply').waitFor();
+            await page.locator('.tn-reply').filter({ hasText: 'search-205' }).waitFor();
+            assert.equal(await page.locator('.tn-replies').getByRole('button', { name: translate(locale, 'more') }).count(), 0);
+            await page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') }).click();
+            await reveal.click();
+            await page.locator('.tn-panel-close').click();
             await page.locator('body > article').evaluate(article => {
                for (const [off, on] of [['like', 'unlike'], ['bookmark', 'removeBookmark']]) {
                   const button = document.createElement('button');
@@ -455,13 +494,22 @@ async function verify() {
             assert.equal(await button.innerText(), 'Follow');
             assert.deepEqual(writes, ['follow', 'unfollow', 'unfollow']);
             assert.equal(knownRequests, 1);
-            const quick = page.locator('.tn-reply .tn-quick-block');
+            const panelButton = page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') });
+            await panelButton.click();
+            await reveal.click();
+            await page.locator('.tn-panel-close').click();
+            const quick = page.locator('.tn-reply .tn-quick-block[data-author-id="456"]');
             const targets: string[] = [];
             await page.route('**/blocks/*.json', route => {
                const id = new URLSearchParams(route.request().postData()!).get('user_id')!;
                targets.push(`${route.request().url().split('/').pop()}:${id}`);
-               return route.fulfill({ json: { id_str: targets.length === 1 ? 'wrong' : id } });
+               if (targets.length === 1) return route.fulfill({ status: 403, json: { errors: [{ code: 999, message: 'Fixture denial' }] } });
+               return route.fulfill({ json: { id_str: targets.length === 2 ? 'wrong' : id } });
             });
+            await quick.click();
+            await page.locator('.tn-toast').filter({ hasText: 'X · block · HTTP 403 · X 999 · Fixture denial' }).waitFor();
+            assert.equal(await quick.getAttribute('aria-pressed'), 'false');
+            assert.equal(targets.length, 1);
             await quick.click();
             await page.locator('.tn-toast').filter({ hasText: 'X did not confirm' }).waitFor();
             assert.equal(await quick.isEnabled(), true);
@@ -470,7 +518,10 @@ async function verify() {
             assert.match(await quick.getAttribute('aria-label') || '', /^Unblock/);
             await quick.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
             await page.waitForFunction(() => document.querySelector('.tn-reply .tn-quick-block:enabled')?.getAttribute('aria-pressed') === 'false');
-            assert.deepEqual(targets, ['create.json:456', 'create.json:456', 'destroy.json:456']);
+            assert.deepEqual(targets, ['create.json:456', 'create.json:456', 'create.json:456', 'destroy.json:456']);
+            await panelButton.click();
+            await reveal.click();
+            await page.locator('.tn-panel-close').click();
             assert.equal(await page.locator('.tn-more-host').count(), 2);
             await page.locator('body > article').evaluate(article => {
                const caret = document.createElement('button');
@@ -486,7 +537,7 @@ async function verify() {
                document.querySelector<HTMLButtonElement>('.tn-timeline-block button')!.click();
             });
             await timelineBlock.waitFor({ state: 'detached' });
-            assert.deepEqual(targets, ['create.json:456', 'create.json:456', 'destroy.json:456']);
+            assert.deepEqual(targets, ['create.json:456', 'create.json:456', 'create.json:456', 'destroy.json:456']);
          }
          await page.addStyleTag({ content: 'html { font-size: 15px; }' });
          const sizes = await page.locator('.tn-actions [data-tone="bookmark"] svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).width));
@@ -511,13 +562,14 @@ async function verify() {
          if (locale === 'en') {
             await page.locator('.tn-fab').click();
             await badge.click();
+            await page.getByRole('switch', { name: new RegExp(translate(locale, 'showBlockedMutedReplies')) }).click();
             await page.locator('.tn-panel-close').click();
             await page.evaluate(`(() => {
                history.pushState({}, '', '/fixture/status/100');
                const main = document.querySelector('main');
                const article = document.createElement('article');
                article.dataset.testid = 'tweet';
-               article.innerHTML = '<a href="/fixture/status/100"><time></time></a><div data-testid="User-Name"><a href="/reply_fixture">@reply_fixture</a></div><button data-testid="caret"></button>';
+               article.innerHTML = '<a href="/fixture/status/100"><time>12:00</time></a><div data-testid="User-Name"><a href="/reply_fixture">@reply_fixture</a></div><button data-testid="caret"></button>';
                const tweet = {id_str:'100',user:{id_str:'456',screen_name:'reply_fixture',blocking:false}};
                const goBack = () => history.pushState({}, '', '/home');
                const detail = {props:{tweet,history:{goBack}},componentDidUpdate(e){if(this.props.tweet&&e.tweet&&!e.tweet.user.blocking&&this.props.tweet.user.blocking){let{history:e}=this.props;e.goBack({backLocation:"/"})}}};
@@ -545,6 +597,72 @@ async function verify() {
             assert.equal(new URL(page.url()).pathname, '/fixture/status/100');
             await page.locator('main').evaluate(node => node.dispatchEvent(new CustomEvent('fixture-native-block', { detail: false })));
             await article.locator('.tn-badge[data-kind="blocked"]').waitFor({ state: 'detached' });
+            nativeRestrictions = true;
+            await page.evaluate(`(() => {
+               const node = document.querySelector('main article:last-of-type');
+               const column = document.createElement('div');
+               column.dataset.testid = 'primaryColumn';
+               const region = document.createElement('section');
+               region.setAttribute('role', 'region');
+               node.replaceWith(column);
+               column.append(region);
+               region.append(node);
+               const cell = document.createElement('div');
+               cell.dataset.testid = 'cellInnerDiv';
+               node.replaceWith(cell);
+               cell.append(node);
+               const host = document.createElement('div');
+               region.append(host);
+               const win = window;
+               const root = win.ReactDOM.createRoot(host);
+               class Cell {
+                  constructor(id, data, renderItem, anchor = true, sortIndex = '0') { Object.assign(this, { id, data, renderItem, anchor, sortIndex }); }
+               }
+               const normal = id => new Cell(id, { content: { id } }, () => id === '100' ? null : 'normal-' + id);
+               const rows = [normal('100'), normal('200'), new Cell('$footer', null, () => win.React.createElement('div', { style: { height: 200 } }, 'footer'))];
+               const list = {
+                  props: { cacheKey: 'conversation-100' }, _getList() { return rows; },
+                  forceUpdate() { root.render(this._getList().slice(1).map(row => win.React.createElement('div', { key: row.id, 'data-cell': row.id }, row.renderItem(row.data)))); },
+               };
+               Object.assign(cell, { '__reactFiber$fixture': { stateNode: list } });
+               cell.addEventListener('fixture-discover', () => {
+                  rows.splice(rows.length - 1, 0, new Cell('header-tweetdetailrelatedtweets-42', { type: 'ui_moduleHeader', content: { header: { text: 'Discover more' } } }, () => 'Discover more'), new Cell('tweetdetailrelatedtweets-42-tweet-42', {}, () => 'recommendation'));
+                  list.forceUpdate();
+               }, { once: true });
+               list.forceUpdate();
+            })()`);
+            const supplement = page.locator('[data-testid="primaryColumn"] [role="region"]');
+            await supplement.getByText('row-201').waitFor();
+            assert.ok(await supplement.getByText('row-202').isVisible());
+            assert.equal(await supplement.locator('details, summary').count(), 0);
+            await supplement.getByText('row-205').waitFor();
+            assert.deepEqual(await supplement.locator('[data-cell]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-cell'))), ['tn-205', 'tn-202', 'tn-201', '200', '$footer']);
+            const reads = searchReads;
+            await page.locator('main a[href="/fixture/status/100"] time').click();
+            await page.locator('.tn-reply').filter({ hasText: 'search-205' }).waitFor();
+            assert.equal(searchReads, reads);
+            await page.keyboard.press('Escape');
+            await page.locator('.tn-fab').click();
+            await page.getByRole('switch', { name: new RegExp(translate(locale, 'showBlockedMutedReplies')) }).click();
+            await supplement.getByText('row-205').waitFor({ state: 'detached' });
+            assert.deepEqual(await supplement.locator('[data-cell]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-cell'))), ['200', '$footer']);
+            const setting = page.getByRole('switch', { name: translate(locale, 'collapseDiscover') });
+            await setting.click();
+            await supplement.locator('[data-testid="cellInnerDiv"]').dispatchEvent('fixture-discover');
+            await supplement.getByText('recommendation').waitFor();
+            await setting.click();
+            const toggle = supplement.getByRole('button', { name: 'Discover more' });
+            await page.locator('.tn-panel-close').click();
+            assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+            assert.equal(await supplement.getByText('recommendation').count(), 0);
+            await toggle.press('Enter');
+            await supplement.getByText('recommendation').waitFor();
+            await toggle.click();
+            await supplement.getByText('recommendation').waitFor({ state: 'detached' });
+            await page.locator('.tn-fab').click();
+            await setting.click();
+            await supplement.getByText('recommendation').waitFor();
+            assert.equal(await toggle.count(), 0);
          }
          assert.deepEqual(errors, []);
          await context.close();

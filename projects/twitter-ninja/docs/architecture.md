@@ -14,6 +14,7 @@
 1. [导航](../features/drawer/navigation.ts)先区分原生控件、引用和原帖。引用卡缺少永久链接时，用外层帖详情解析引用 ID。打开或逐层返回均不操作 X 的路由栈。
 2. [抽屉栈](../features/drawer/reaxel.ts)持有各层[详情页](../features/drawer/page.ts)。有原帖 DOM 时克隆展示内容并替换失去事件的控件；无 DOM 时用 React 渲染解析结果。两条路径共用操作栏。返回时保留上一层滚动区，过期异步响应不得写入新页面。
 3. `TweetDetail` 同时解析普通条目和会话模块中的回复，过滤祖先帖与重复 ID。详情页检查分页游标是否推进，预取下一页；确认存在未显示的回复后才提供加载入口。
+   开启屏蔽回复补查时，只适配当前 `conversation-<id>` 虚拟列表实例，保留原生评论的顺序和页尾占位。已有条目沿用原位置，缺失条目按父帖位置、帖子 ID 的时间顺序补入；搜索数据没有 X 的相关性排名。布局、行高测量和滚动由 X 负责。关闭设置或切换会话后恢复原列表方法。
 4. [点赞与收藏](../features/drawer/optimistic-action.ts)在没有同帖原生控件时区分界面意图与已确认状态，并串行处理写入。快捷拉黑直接订阅 X 用户实体的 `blocking`；GM 中的本地名单只供设置和自动拉黑使用。
 5. 三点按钮进入视野时只读 X 缓存。帖子和所需根帖齐备时预挂载原生控件；缺数据时等用户点击，先展示可用的作者资料入口，帖子操作保持禁用。相同 X store、登录账号和实体 ID 的在途读取共用一次，成功后继续以 X store 为准。不同评论分别校验帖 ID 和作者 ID；取消等待、切换目标或关闭抽屉后不自动打开旧菜单。
 
@@ -21,7 +22,7 @@
 
 Twitter Ninja 的 Babel 转译目标为 Chrome 120、Firefox 121、Safari 17 及更新版本；此配置只作用于本项目源码。正式包保留可读代码，未压缩体积预算为 256 KiB。开发服务写入 `build/dev/`，代理的 HTTP 地址保持不变；正式构建独占 `dist/`，发布校验通过后生成 `dist/publication/`。
 
-从仓库根目录执行。日常开发用 `npm run start:twitter-ninja`，代理端口 `12301`。开发代理通过 `ws://127.0.0.1:12301/ws` 接收成功重编译通知，然后整页刷新；禁用模块热替换，避免在 X 域名下加载本机的更新清单。改动 dev server 配置后需重启服务并手动刷新测试页一次。请使用 `main.proxy.user.js`，并在 Tampermonkey 的开发环境中把外部资源更新间隔设为「始终」。若已安装的代理头仍引用 `amd/index.js` 或只列出 React 和 ReactDOM，请更新一次代理脚本的 `@require` 元数据。
+从仓库根目录执行 `npm run start:twitter-ninja`，安装 `http://127.0.0.1:12301/main.proxy.user.js`。仍由 webpack-userscript 生成 `@require` 代理；仅开发包通过 `GM.xmlHttpRequest` 从本机 `tn-build.json` 检查成功构建的哈希，不依赖 X 页面的 WebSocket 权限。可见页在哈希落后时刷新，同一目标最多重试五次。开发端诊断：页面的 `document.documentElement.dataset.tnDevBuild` 应与该 JSON 的 `hash` 相同。TM 的外部资源更新间隔需允许每次加载时更新；首次从旧包迁移可能需刷新两次，或更新一次本地外部资源。正式包不包含该检查。
 
 开发命令会在编译成功后接管固定 TCP 端口 `12301`：若已有服务监听，即使来自其他项目，也会终止其进程，等端口释放后再启动。请勿与其他需要保留的服务共享此端口。Windows 使用系统自带的 `netstat`；macOS/Linux 在端口被占用时需要 `lsof`。权限不足或端口未释放时会报错退出，不会切换到其他端口。
 

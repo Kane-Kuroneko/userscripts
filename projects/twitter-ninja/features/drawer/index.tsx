@@ -10,7 +10,7 @@ import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from './reaxel';
 import type { DrawerPage } from './page';
 import { closestQuote, quotedId } from './tweet-target';
-import { reaxel_Settings } from '../../state/settings';
+import { canRevealReplies, reaxel_Settings } from '../../state/settings';
 import { reaxel_SettingsPanel } from '../settings/reaxel';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
@@ -20,6 +20,7 @@ import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
 import { ItemTools } from './ItemTools';
 import { blockActions } from '../../platform/x/block-actions';
+import { mergeReplies, SearchStatus, useReplySearch } from '../hidden-content/search-replies';
 import { language, t } from '../../i18n';
 import './style.less';
 
@@ -317,7 +318,8 @@ const noSubscription = () => () => {};
 
 const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boolean }) => {
    const { replies, loading, loadingMore, error, hasMore, focal } = page.store;
-   const reveal = reaxel_Settings.store.showBlockedMutedReplies;
+   const reveal = reaxel_Settings.store.showBlockedMutedReplies && canRevealReplies();
+   const search = useReplySearch(page.store.tweetId, active);
    let relations: ReturnType<typeof blockActions> | undefined;
    if (!reveal && replies.length) {
       try { relations = blockActions(); } catch { /* Use relationship flags from TweetDetail when the page store is unavailable. */ }
@@ -325,7 +327,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
    const visibility = useSyncExternalStore(relations?.subscribe ?? noSubscription, () => reveal ? '' : replies.map(reply =>
       (relations?.read(reply.authorId) ?? reply.authorBlocked) || (relations?.readMuted(reply.authorId) ?? reply.authorMuted) ? '0' : '1',
    ).join(''));
-   const visibleReplies = reveal ? replies : replies.filter((_, index) => visibility[index] === '1');
+   const visibleReplies = reveal ? mergeReplies(replies, search?.store.replies) : replies.filter((_, index) => visibility[index] === '1');
    return (
       <div className="tn-drawer-content" hidden={!active}>
          {page.graft ? <GraftedPost page={page} /> : <FocalCard tweet={focal} />}
@@ -342,10 +344,11 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
                   <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>{t('retry')}</button>
                </div>
             )}
-            {!loading && !error && !visibleReplies.length && (
+            {!loading && !error && !visibleReplies.length && (!search || search.store.started && !search.store.loading && !search.store.error && !search.store.cursor) && (
                <div className="tn-replies-state">{t(replies.length ? 'filteredReplies' : page.graft || focal ? 'empty' : 'unavailable')}</div>
             )}
             {visibleReplies.map(reply => <ReplyRow key={reply.id} reply={reply} />)}
+            <SearchStatus search={search} />
             {!loading && !loadingMore && hasMore && replies.length > 0 && (
                <button className="tn-load-more" type="button" onClick={page.loadMore}>{t('more')}</button>
             )}

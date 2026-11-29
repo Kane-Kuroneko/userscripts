@@ -1,5 +1,6 @@
 import { obsReaction } from 'reaxes';
-import { reaxel_Settings } from '../state/settings';
+import { canRevealReplies, checkSearchFilter, reaxel_Settings } from '../state/settings';
+import { reaxel_SettingsPanel } from '../features/settings/reaxel';
 import { language } from '../i18n';
 import { initFollowBadge, stopFollowBadge, translateBadges } from '../features/follow-badge';
 import { initSignature, stopSignature } from '../features/signature';
@@ -7,6 +8,7 @@ import { initHiddenContent, stopHiddenContent, translateRevealButtons } from '..
 import { initAutoBlock, stopAutoBlock } from '../features/auto-block';
 import { installDrawerNavigation } from '../features/drawer/navigation';
 import { installTimelineBlock } from '../features/quick-block/timeline';
+import { installNativeReplies } from '../features/hidden-content/native-replies';
 
 function bind(enabled: () => boolean, start: () => void, stop: () => void, options: () => unknown[] = () => []) {
    return obsReaction(first => {
@@ -19,6 +21,12 @@ export function installFeatures() {
    const settings = reaxel_Settings.store;
    let stopNavigation: (() => void) | undefined;
    let stopTimelineBlock: (() => void) | undefined;
+   let stopNativeReplies: (() => void) | undefined;
+   const refresh = () => { if (settings.showBlockedMutedReplies || reaxel_SettingsPanel.store.opened) void checkSearchFilter(); };
+   refresh();
+   window.addEventListener('focus', refresh);
+   const reveal = () => settings.showBlockedMutedReplies && canRevealReplies();
+   bind(() => settings.collapseDiscover || reveal(), () => { stopNativeReplies = installNativeReplies(settings.collapseDiscover, reveal()); }, () => stopNativeReplies?.(), () => [settings.collapseDiscover, reveal()]);
    bind(() => settings.showQuickBlock, () => { stopTimelineBlock = installTimelineBlock(); }, () => stopTimelineBlock?.());
    bind(() => settings.enableDrawerView, () => { stopNavigation = installDrawerNavigation(); }, () => stopNavigation?.());
    bind(() => settings.showUserSignature, initSignature, stopSignature);

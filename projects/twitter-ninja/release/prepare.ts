@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { locales, messages, resolveLocale, translate } from '../i18n/catalog';
+import { publication, publicationText } from './publication-text';
 import project from '../package.json';
 import { runtimeDependencies } from './runtime-dependencies';
 
@@ -26,7 +27,7 @@ check('require', runtimeDependencies.map(({ name, url, version }) => {
 assert.doesNotMatch(script, /node_modules[/\\](?:reaxes(?:-react|-utils)?|mobx)[/\\]/, 'Bundled external dependency');
 check('contributionURL', process.env.TWITTER_NINJA_CONTRIBUTION_URL ? [process.env.TWITTER_NINJA_CONTRIBUTION_URL] : []);
 assert.ok(!header.includes('127.0.0.1:12301') && !script.includes('webpack-dev-server-client-overlay'), 'Development artifact');
-for (const row of Object.values(messages)) {
+for (const row of Object.values({ ...messages, ...publication })) {
    assert.equal(row.length, locales.length);
    for (const text of row) {
       assert.ok(text.trim());
@@ -42,10 +43,10 @@ mkdirSync(out, { recursive: true });
 const chineseReadme = readFileSync(join(dist, '..', 'README.zh-CN.html'), 'utf8');
 writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 for (const locale of locales) {
-   check(`name:${locale}`, [translate(locale, 'name')]);
-   check(`description:${locale}`, [translate(locale, 'description')]);
+   check(`name:${locale}`, [publicationText(locale, 'name')]);
+   check(`description:${locale}`, [publicationText(locale, 'description')]);
    const paragraphs = ['name', 'description', 'setup', 'privacy'] as const;
-   writeFileSync(join(out, `info.${locale}.md`), locale === 'zh-CN' ? chineseReadme : paragraphs.map((key, index) => `${index ? '' : '## '}${translate(locale, key)}`).join('\n\n') + '\n');
+   writeFileSync(join(out, `info.${locale}.md`), locale === 'zh-CN' ? chineseReadme : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n') + '\n');
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
 console.log(`Verified ${project.name} ${version}: ${locales.length} locales, ${Buffer.byteLength(script)} bytes`);

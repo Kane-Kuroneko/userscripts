@@ -1,6 +1,7 @@
 export default {
    overrides: [{
       test: /(?:^|[\\/])projects[\\/]twitter-ninja[\\/]/,
+      ...(process.env.NODE_ENV === 'production' && { shouldPrintComment: text => /@license|@preserve|[#@]__PURE__|webpack/i.test(text) }),
       presets: [['@babel/preset-env', { targets: { chrome: '120', firefox: '121', safari: '17' } }]],
    }],
 	"presets": [
