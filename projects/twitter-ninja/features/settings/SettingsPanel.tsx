@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { useSelect } from 'react-select-search';
 import { reaxel_SettingsPanel } from './reaxel';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Settings, TwitterNinjaSettings } from '../../state/settings';
@@ -38,11 +39,11 @@ const AIConnection = () => {
    const [busy, setBusy] = React.useState(false);
    const [result, setResult] = React.useState('');
    const connection = { aiEndpoint: endpoint.trim(), aiModel: model.trim() };
-   const local = URL.canParse(connection.aiEndpoint) && (() => {
-      const url = new URL(connection.aiEndpoint);
+   const isLocal = (value: string) => URL.canParse(value) && (() => {
+      const url = new URL(value);
       return ['http:', 'https:'].includes(url.protocol) && url.hostname === '127.0.0.1' && !url.username && !url.password;
    })();
-   const disabled = busy || !local || !connection.aiModel;
+   const valid = isLocal(connection.aiEndpoint) && Boolean(connection.aiModel);
    const test = async () => {
       setBusy(true);
       setResult('');
@@ -56,15 +57,52 @@ const AIConnection = () => {
       }
    };
    return <div className="tn-ai-connection">
-      <label>{t('aiEndpoint')} (127.0.0.1)<input type="url" disabled={busy} value={endpoint} onChange={event => { setEndpoint(event.target.value); setResult(''); }} /></label>
-      <label>{t('aiModel')}<input disabled={busy} value={model} onChange={event => { setModel(event.target.value); setResult(''); }} /></label>
+      <label>{t('aiEndpoint')} (127.0.0.1)<input type="url" disabled={busy} value={endpoint} aria-invalid={!isLocal(connection.aiEndpoint)} onChange={event => {
+         const value = event.target.value;
+         setEndpoint(value);
+         setResult('');
+         if (isLocal(value.trim())) reaxel_Settings.update({ aiEndpoint: value.trim() });
+      }} /></label>
+      <label>{t('aiModel')}<input disabled={busy} value={model} aria-invalid={!connection.aiModel} onChange={event => {
+         const value = event.target.value;
+         setModel(value);
+         setResult('');
+         if (value.trim()) reaxel_Settings.update({ aiModel: value.trim() });
+      }} /></label>
       <div className="tn-segment">
-         <button type="button" disabled={disabled} onClick={test}>{busy ? '…' : t('aiTest')}</button>
-         <button type="button" disabled={disabled || (connection.aiEndpoint === store.aiEndpoint && connection.aiModel === store.aiModel)} onClick={() => { reaxel_Settings.update(connection); setResult(t('aiSaved')); }}>{t('aiSave')}</button>
+         <button type="button" disabled={busy || !valid} onClick={test}>{busy ? '…' : t('aiTest')}</button>
       </div>
-      <output aria-live="polite">{result}</output>
+      <output aria-live="polite">{valid ? result : t('aiInvalid')}</output>
    </div>;
 };
+
+const LanguageSelect = reaxper(() => {
+   const automatic = t('automatic');
+   const options = React.useMemo(() => [{ value: 'auto' as const, name: automatic }, ...locales.map(value => ({
+      value, name: new Intl.DisplayNames([value], { type: 'language' }).of(value) ?? value,
+   }))], [automatic]);
+   const [snapshot, trigger, optionProps] = useSelect({
+      options, value: reaxel_Settings.store.language,
+      onChange: value => {
+         const option = options.find(item => item.value === value);
+         if (option) reaxel_Settings.update({ language: option.value });
+      },
+   });
+   const highlighted = Number(snapshot.highlighted);
+   React.useEffect(() => {
+      if (snapshot.focus && highlighted >= 0) document.getElementById(`tn-language-${highlighted}`)?.scrollIntoView({ block: 'nearest' });
+   }, [snapshot.focus, highlighted]);
+   return <div className="tn-language">
+      <input {...trigger as unknown as React.ComponentPropsWithRef<'input'>} id="tn-language" className="tn-language-input" role="combobox"
+         value={snapshot.displayValue} readOnly aria-expanded={snapshot.focus} aria-controls="tn-language-options"
+         aria-activedescendant={snapshot.focus && highlighted >= 0 ? `tn-language-${highlighted}` : undefined} />
+      <ul id="tn-language-options" role="listbox" aria-label={t('language')} hidden={!snapshot.focus}>
+         {options.map((option, index) => <li key={option.value} role="presentation"><button {...optionProps as unknown as React.ButtonHTMLAttributes<HTMLButtonElement>}
+            id={`tn-language-${index}`} type="button" value={option.value} role="option" aria-selected={option.value === reaxel_Settings.store.language}
+            data-highlighted={highlighted === index}>{option.name}</button></li>)}
+      </ul>
+   </div>;
+});
 
 export const SettingsPanel = reaxper(() => {
    const settings = reaxel_Settings.store;
@@ -93,21 +131,23 @@ export const SettingsPanel = reaxper(() => {
          <div className="tn-panel-mask" onClick={panel.close} />
          <section className="tn-panel">
             <header className="tn-panel-header">
-               <h2>Twitter Ninja</h2>
+               <div>
+                  <span className="tn-panel-brand" lang="en">Twitter Ninja</span>
+                  <h2>{t('settings')}</h2>
+                  <p className="tn-panel-notice">{t('instantChanges')}</p>
+               </div>
                <button className="tn-panel-close" type="button" aria-label={t('close')} onClick={panel.close}>
                   ✕
                </button>
             </header>
 
             <div className="tn-panel-body">
-               <label className="tn-setting-row">
-                  <span className="tn-setting-copy tn-setting-label">{t('language')}</span>
-                  <select value={settings.language} onChange={event => set('language', event.target.value as TwitterNinjaSettings['language'])}>
-                     <option value="auto">{t('automatic')}</option>
-                     {locales.map(locale => <option key={locale} value={locale}>{new Intl.DisplayNames([locale], { type: 'language' }).of(locale)}</option>)}
-                  </select>
-               </label>
+               <div className="tn-panel-card">
                <h3 className="tn-panel-group">{t('ui')}</h3>
+               <div className="tn-setting-row tn-language-row">
+                  <label htmlFor="tn-language" className="tn-setting-label">{t('language')}</label>
+                  <LanguageSelect />
+               </div>
                <ToggleRow
                   label={t('badges')}
                   hint={t('badgesHint')}
@@ -133,6 +173,7 @@ export const SettingsPanel = reaxper(() => {
                   onChange={next => set('showHiddenContent', next)}
                />
                <ToggleRow label={t('quickBlock')} checked={settings.showQuickBlock} onChange={next => set('showQuickBlock', next)} />
+               <ToggleRow label={t('showBlockedMutedReplies')} hint={t('blockedMutedRepliesHint')} checked={settings.showBlockedMutedReplies} onChange={next => set('showBlockedMutedReplies', next)} />
 
                <h3 className="tn-panel-group">{t('side')}</h3>
                <div className="tn-segment">
@@ -152,6 +193,8 @@ export const SettingsPanel = reaxper(() => {
                   </button>
                </div>
 
+               </div>
+               <div className="tn-panel-card">
                <h3 className="tn-panel-group">{t('automation')}</h3>
                <ToggleRow
                   label={t('autoBlock')}
@@ -180,6 +223,7 @@ export const SettingsPanel = reaxper(() => {
 
                <div className="tn-panel-stat">
                   {t('blockedCount', { n: settings.localBlockList.length })}
+               </div>
                </div>
             </div>
          </section>

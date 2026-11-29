@@ -18,6 +18,7 @@ export interface TwitterNinjaSettings {
    showQuickBlock: boolean;
    drawerPosition: 'left' | 'right';
    showHiddenContent: boolean;
+   showBlockedMutedReplies: boolean;
 
    localBlockList: string[];
    requestDelay: number;
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
    showQuickBlock: true,
    drawerPosition: 'right',
    showHiddenContent: false,
+   showBlockedMutedReplies: false,
 
    localBlockList: [],
    requestDelay: 1000,

@@ -4,6 +4,7 @@ import type { Page } from 'playwright-core';
 export async function verifySettingsScroll(page: Page) {
    const original = page.viewportSize();
    assert.ok(original);
+   await page.locator('.tn-panel').evaluate(async panel => { await Promise.all(panel.getAnimations().map(animation => animation.finished)); });
    try {
       for (const viewport of [{ width: 1440, height: 1080 }, { width: 320, height: 480 }]) {
          await page.setViewportSize(viewport);
@@ -14,6 +15,7 @@ export async function verifySettingsScroll(page: Page) {
          }));
          assert.equal(dimensions.scrollWidth, dimensions.width, 'Settings must not scroll horizontally');
          if (viewport.height === 1080) {
+            assert.ok(dimensions.width >= 800, 'Desktop settings should use the wider layout');
             assert.equal(dimensions.scrollHeight, dimensions.height, 'Tall viewport should fit the settings');
             continue;
          }

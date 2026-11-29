@@ -27,7 +27,9 @@
    --tn-panel-bg: #ffffff;
    --tn-panel-fg: #0f1419;
    --tn-panel-muted: #536471;
-   --tn-panel-border: #eff3f4;
+   --tn-panel-border: #d8e2e9;
+   --tn-panel-surface: #f4f7f9;
+   --tn-panel-ink: #075e87;
    --tn-panel-hover: rgba(15, 20, 25, 0.05);
    --tn-panel-accent: #1d9bf0;
 
@@ -54,13 +56,26 @@
    output { overflow-wrap: anywhere; }
    output:empty { display: none; }
 }
-.tn-panel select { cursor: pointer; max-width: 70%; }
+.tn-language-row { justify-content: space-between; flex-wrap: wrap; }
+.tn-language {
+   position: relative;
+   width: min(100%, 15rem);
+   &::after { content: '⌄'; position: absolute; inset: 7px 12px auto auto; pointer-events: none; }
+   input, ul { box-sizing: border-box; width: 100%; color: inherit; border: 1px solid var(--tn-panel-border); border-radius: 9px; background: var(--tn-panel-bg); }
+   input { padding: 9px 29px 9px 12px; font: inherit; font-size: 13px; cursor: pointer; text-overflow: ellipsis; }
+   ul { position: absolute; z-index: 2; margin: 4px 0 0; padding: 4px; max-height: 13rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; box-shadow: 0 8px 20px #0002; }
+   button { width: 100%; border: 0; background: transparent; color: inherit; text-align: start; padding: 8px; font-size: 13px; border-radius: 5px; cursor: pointer; }
+   button:hover, button[data-highlighted='true'] { background: var(--tn-panel-hover); }
+   button[aria-selected='true'] { color: var(--tn-panel-ink); font-weight: 700; }
+}
 
 .tn-panel-layer[data-theme="dark"] {
    --tn-panel-bg: #000000;
    --tn-panel-fg: #e7e9ea;
    --tn-panel-muted: #8b98a5;
    --tn-panel-border: #2f3336;
+   --tn-panel-surface: #10161b;
+   --tn-panel-ink: #72cafd;
    --tn-panel-hover: rgba(231, 233, 234, 0.08);
 }
 
@@ -68,35 +83,45 @@
    position: absolute;
    inset: 0;
    background: rgba(0, 0, 0, 0.45);
+   animation: tn-settings-fade .16s ease-out;
 }
 
 .tn-panel {
    position: relative;
-   width: 400px;
+   width: 880px;
    max-width: calc(100vw - 32px);
    max-height: calc(100dvh - 32px);
    display: flex;
    flex-direction: column;
-   background: var(--tn-panel-bg);
+   background: var(--tn-panel-surface);
    border-radius: 20px;
    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
    overflow: hidden;
+   animation: tn-settings-enter .2s ease-out;
 }
+
+@keyframes tn-settings-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tn-settings-enter { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tn-panel, .tn-panel-mask { animation: none; } }
 
 .tn-panel-header {
    flex: 0 0 auto;
    display: flex;
    align-items: center;
    justify-content: space-between;
-   padding: 16px 20px;
+   padding: 20px clamp(16px, 3vw, 30px);
+   background: var(--tn-panel-bg);
    border-bottom: 1px solid var(--tn-panel-border);
 }
 
 .tn-panel-header h2 {
    margin: 0;
-   font-size: 18px;
+   font-size: 26px;
    font-weight: 800;
 }
+.tn-panel-brand { color: var(--tn-panel-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .13em; }
+.tn-panel-notice { margin: 6px 0 0; color: var(--tn-panel-ink); font-size: 13px; font-weight: 650; }
+.tn-panel-notice::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-end: 7px; border-radius: 50%; background: currentColor; }
 
 .tn-panel-close {
    width: 32px;
@@ -116,9 +141,16 @@
 .tn-panel-body {
    overscroll-behavior: contain;
    min-height: 0;
-   padding: 8px 12px 20px;
+   padding: clamp(10px, 2vw, 22px);
+   display: grid;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+   gap: 14px;
    overflow-y: auto;
 }
+.tn-panel-card { min-width: 0; padding: 8px 8px 16px; border: 1px solid var(--tn-panel-border); border-radius: 14px; background: var(--tn-panel-bg); }
+.tn-ai-connection input[aria-invalid='true'] { border-color: #cd4d50; }
+.tn-panel :focus-visible { outline: 2px solid var(--tn-panel-accent); outline-offset: 2px; }
+@media (max-width: 660px) { .tn-panel-body { grid-template-columns: minmax(0, 1fr); } }
 
 .tn-panel-group {
    margin: 14px 8px 6px;
