@@ -53,12 +53,12 @@ function timelineFor(focalTweetId: string): Timeline {
    return created;
 }
 
-function walk(entries: readonly Entry[] | undefined, visit: (entry: Entry) => void) {
+function walk(entries: readonly Entry[] | undefined, visit: (entry: Entry) => boolean | void) {
    const seen = new Set<Entry>();
    const enter = (entry: Entry | undefined) => {
       if (!entry || seen.has(entry)) return;
       seen.add(entry);
-      visit(entry);
+      if (visit(entry) === false) return;
       entry.content?.items?.forEach(enter);
    };
    entries?.forEach(enter);
@@ -78,6 +78,7 @@ function cursors(entries: readonly Entry[] | undefined, atBottom: boolean): Entr
 function tweetIds(entries: readonly Entry[] | undefined): string[] {
    const ids: string[] = [];
    walk(entries, entry => {
+      if (entry.entryId?.startsWith('tweetdetailrelatedtweets')) return false;
       if (entry.type === 'tweet' && entry.content?.id) ids.push(entry.content.id);
    });
    return ids;
