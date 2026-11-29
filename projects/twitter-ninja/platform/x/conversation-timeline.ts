@@ -14,10 +14,15 @@ interface Entry {
    };
 }
 
+interface TimelineState {
+   terminatedStatus?: { atBottom?: boolean };
+}
+
 interface Timeline {
    timelineId: string;
    fetchCursor: (entry: Entry, options?: { count?: number }) => unknown;
    selectEntries: (state: unknown) => Entry[] | undefined;
+   selectTimeline: (state: unknown) => TimelineState | undefined;
 }
 
 export interface ConversationPage {
@@ -43,6 +48,7 @@ function timelineFor(focalTweetId: string): Timeline {
       || created.timelineId !== `conversation-${focalTweetId}`
       || typeof created.fetchCursor !== 'function'
       || typeof created.selectEntries !== 'function'
+      || typeof created.selectTimeline !== 'function'
    ) throw Error('X conversation timeline unavailable');
    return created;
 }
@@ -58,11 +64,13 @@ function walk(entries: readonly Entry[] | undefined, visit: (entry: Entry) => vo
    entries?.forEach(enter);
 }
 
-function cursors(entries: readonly Entry[] | undefined): Entry[] {
+function cursors(entries: readonly Entry[] | undefined, atBottom: boolean): Entry[] {
    const found: Entry[] = [];
    walk(entries, entry => {
       const cursorType = entry.type === 'timelineCursor' ? entry.content?.cursorType : undefined;
-      if (cursorType && MORE_CURSORS.has(cursorType) && entry.content?.value) found.push(entry);
+      if (!cursorType || !MORE_CURSORS.has(cursorType) || !entry.content?.value) return;
+      if (cursorType === 'Bottom' && atBottom) return;
+      found.push(entry);
    });
    return found.sort((a, b) => Number(a.content?.cursorType === 'Bottom') - Number(b.content?.cursorType === 'Bottom'));
 }
@@ -82,8 +90,10 @@ export async function loadConversationReplies(focalTweetId: string, maxPages = 8
    const seen = new Set<string>();
    const pages: ConversationPage[] = [];
    for (let page = 0; page < maxPages; page += 1) {
-      const before = timeline.selectEntries(store.getState()) ?? [];
-      const cursor = cursors(before).find(entry => {
+      const state = store.getState();
+      const before = timeline.selectEntries(state) ?? [];
+      const atBottom = timeline.selectTimeline(state)?.terminatedStatus?.atBottom === true;
+      const cursor = cursors(before, atBottom).find(entry => {
          const value = entry.content?.value;
          return !!value && !seen.has(value);
       });
@@ -93,8 +103,9 @@ export async function loadConversationReplies(focalTweetId: string, maxPages = 8
       seen.add(token);
       const beforeIds = new Set(tweetIds(before));
       await store.dispatch(timeline.fetchCursor(cursor, { count: 40 }));
-      const afterIds = tweetIds(timeline.selectEntries(store.getState()));
-      pages.push({ cursorType, added: afterIds.filter(id => !beforeIds.has(id)).length });
+      const added = tweetIds(timeline.selectEntries(store.getState())).filter(id => !beforeIds.has(id)).length;
+      pages.push({ cursorType, added });
+      if (added === 0) break;
    }
    const ids = tweetIds(timeline.selectEntries(store.getState()));
    return {
