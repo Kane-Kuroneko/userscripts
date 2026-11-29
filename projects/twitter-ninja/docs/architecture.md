@@ -7,7 +7,7 @@
 - `index.tsx` 启动 React、语言和 Tampermonkey 菜单；[功能装配](../app/features.ts)用 `obsReaction` 将设置变化连接到每个功能的启停与清理。
 - [设置状态](../state/settings.ts)使用 reaxes 管理偏好；先更新内存状态，再按顺序写入 GM。设置面板、抽屉栈各有自己的 reaxel，React 视图用 `reaxper` 订阅。关闭功能时释放观察器、注入节点和事件监听。
 - `core/` 解析推文、作者、媒体、回复及主题；`platform/x/` 隔离 X 的会话、网页客户端和私有组件；`services/` 提供资料缓存、关系同步、AI 与通知。X 改版时先定位适配器，避免在视图中复制接口协议。
-- `i18n/catalog.ts` 维护八语文本，供运行时和发布制品共用。发布用的 `info.*.md` 由 `release/prepare.ts` 生成，无需手工维护。
+- `i18n/catalog.ts` 维护八语界面文本及脚本元数据。Greasy Fork 中文详细介绍维护在 [HTML 说明](../README.zh-CN.html)，发布脚本将其复制为 `info.zh-CN.html`，并同步到既有 `info.zh-CN.md` 路径。其他语言的 `info.*.md` 仍由词典生成。
 
 ## 从时间线点击到抽屉
 
@@ -15,12 +15,15 @@
 2. [抽屉栈](../features/drawer/reaxel.ts)持有各层[详情页](../features/drawer/page.ts)。有原帖 DOM 时克隆展示内容并替换失去事件的控件；无 DOM 时用 React 渲染解析结果。两条路径共用操作栏。返回时保留上一层滚动区，过期异步响应不得写入新页面。
 3. `TweetDetail` 同时解析普通条目和会话模块中的回复，过滤祖先帖与重复 ID。详情页检查分页游标是否推进，预取下一页；确认存在未显示的回复后才提供加载入口。
 4. [点赞与收藏](../features/drawer/optimistic-action.ts)在没有同帖原生控件时区分界面意图与已确认状态，并串行处理写入。快捷拉黑直接订阅 X 用户实体的 `blocking`；GM 中的本地名单只供设置和自动拉黑使用。
+5. 三点按钮进入视野时只读 X 缓存。帖子和所需根帖齐备时预挂载原生控件；缺数据时等用户点击，先展示可用的作者资料入口，帖子操作保持禁用。相同 X store、登录账号和实体 ID 的在途读取共用一次，成功后继续以 X store 为准。不同评论分别校验帖 ID 和作者 ID；取消等待、切换目标或关闭抽屉后不自动打开旧菜单。
 
 ## 构建与验证
 
 Twitter Ninja 的 Babel 转译目标为 Chrome 120、Firefox 121、Safari 17 及更新版本；此配置只作用于本项目源码。正式包保留可读代码，未压缩体积预算为 256 KiB。开发服务写入 `build/dev/`，代理的 HTTP 地址保持不变；正式构建独占 `dist/`，发布校验通过后生成 `dist/publication/`。
 
-从仓库根目录执行。日常开发用 `npm run start:twitter-ninja`，代理端口 `12301`。若已安装的代理头仍引用 `amd/index.js` 或只列出 React 和 ReactDOM，请更新一次代理脚本的 `@require` 元数据。之后业务代码继续走代理热更新。
+从仓库根目录执行。日常开发用 `npm run start:twitter-ninja`，代理端口 `12301`。开发代理通过 `ws://127.0.0.1:12301/ws` 接收成功重编译通知，然后整页刷新；禁用模块热替换，避免在 X 域名下加载本机的更新清单。改动 dev server 配置后需重启服务并手动刷新测试页一次。请使用 `main.proxy.user.js`，并在 Tampermonkey 的开发环境中把外部资源更新间隔设为「始终」。若已安装的代理头仍引用 `amd/index.js` 或只列出 React 和 ReactDOM，请更新一次代理脚本的 `@require` 元数据。
+
+开发命令会在编译成功后接管固定 TCP 端口 `12301`：若已有服务监听，即使来自其他项目，也会终止其进程，等端口释放后再启动。请勿与其他需要保留的服务共享此端口。Windows 使用系统自带的 `netstat`；macOS/Linux 在端口被占用时需要 `lsof`。权限不足或端口未释放时会报错退出，不会切换到其他端口。
 
 开发代理与正式包按[固定版本的 jsDelivr 清单](../release/runtime-dependencies.ts)加载 UMD：先加载 React、ReactDOM、MobX，再加载 ReaxesUtils、Reaxes、ReaxesReact。webpack 直接引用清单声明的全局变量。三个 Reaxes 包仅作为本地开发依赖供类型检查和离线冒烟测试使用，正式包不内嵌它们的实现。升级依赖后核对发布包头和浏览器冒烟测试。
 

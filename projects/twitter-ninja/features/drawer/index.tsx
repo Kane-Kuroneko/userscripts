@@ -4,7 +4,7 @@
  * 回复区用解析后的数据渲染等价富文本，避免克隆不存在的节点。
  */
 
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from './reaxel';
@@ -19,6 +19,7 @@ import { openPostInGrok } from './grok';
 import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
 import { ItemTools } from './ItemTools';
+import { blockActions } from '../../platform/x/block-actions';
 import { language, t } from '../../i18n';
 import './style.less';
 
@@ -312,8 +313,19 @@ export const Drawer = reaxper(() => {
    );
 });
 
+const noSubscription = () => () => {};
+
 const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boolean }) => {
    const { replies, loading, loadingMore, error, hasMore, focal } = page.store;
+   const reveal = reaxel_Settings.store.showBlockedMutedReplies;
+   let relations: ReturnType<typeof blockActions> | undefined;
+   if (!reveal && replies.length) {
+      try { relations = blockActions(); } catch { /* Use relationship flags from TweetDetail when the page store is unavailable. */ }
+   }
+   const visibility = useSyncExternalStore(relations?.subscribe ?? noSubscription, () => reveal ? '' : replies.map(reply =>
+      (relations?.read(reply.authorId) ?? reply.authorBlocked) || (relations?.readMuted(reply.authorId) ?? reply.authorMuted) ? '0' : '1',
+   ).join(''));
+   const visibleReplies = reveal ? replies : replies.filter((_, index) => visibility[index] === '1');
    return (
       <div className="tn-drawer-content" hidden={!active}>
          {page.graft ? <GraftedPost page={page} /> : <FocalCard tweet={focal} />}
@@ -321,7 +333,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
          <section className="tn-replies">
             <header className="tn-replies-title">
                <span>{t('replies')}</span>
-               {replies.length > 0 && <span className="tn-replies-count">{replies.length}</span>}
+               {visibleReplies.length > 0 && <span className="tn-replies-count">{visibleReplies.length}</span>}
             </header>
             {loading && <div className="tn-replies-state"><span className="tn-spinner" />{t('loading')}</div>}
             {!loading && error && (
@@ -330,10 +342,10 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
                   <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>{t('retry')}</button>
                </div>
             )}
-            {!loading && !error && !replies.length && (
-               <div className="tn-replies-state">{t(page.graft || focal ? 'empty' : 'unavailable')}</div>
+            {!loading && !error && !visibleReplies.length && (
+               <div className="tn-replies-state">{t(replies.length ? 'filteredReplies' : page.graft || focal ? 'empty' : 'unavailable')}</div>
             )}
-            {replies.map(reply => <ReplyRow key={reply.id} reply={reply} />)}
+            {visibleReplies.map(reply => <ReplyRow key={reply.id} reply={reply} />)}
             {!loading && !loadingMore && hasMore && replies.length > 0 && (
                <button className="tn-load-more" type="button" onClick={page.loadMore}>{t('more')}</button>
             )}

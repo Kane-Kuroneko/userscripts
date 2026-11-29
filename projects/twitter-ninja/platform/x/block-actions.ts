@@ -11,6 +11,10 @@ export function blockActions() {
    };
    return {
       read,
+      readMuted(id: string): boolean | undefined {
+         const user = users.select(store.getState(), id);
+         return user?.id_str === id && typeof user.muting === 'boolean' ? user.muting : undefined;
+      },
       subscribe: store.subscribe as (notify: () => void) => () => void,
       async set(id: string, blocked: boolean, valid: () => boolean) {
          const viewer = getCurrentUserId();

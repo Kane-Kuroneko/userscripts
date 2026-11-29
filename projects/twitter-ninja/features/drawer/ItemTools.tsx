@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { getCurrentUserId } from '../../platform/x/auth';
 import { blockActions } from '../../platform/x/block-actions';
 import { openPostInGrok } from './grok';
-import { mountPostMenu } from '../../platform/x/post-menu';
+import { isPostMenuCached, mountPostMenu } from '../../platform/x/post-menu';
 import { twitterAPI } from '../../services/api.service';
 import { showToast } from '../../services/toast.service';
 import { reaxel_Settings } from '../../state/settings';
@@ -53,32 +53,80 @@ export const QuickBlock = reaxper(({ tweet, validate }: { tweet: BlockTarget; va
 
 export const PostMore = reaxper(({ tweet, focal }: { tweet: ParsedTweet | null; focal: boolean }) => {
    const host = useRef<HTMLSpanElement>(null);
-   const request = useRef<AbortController | null>(null);
-   const [ready, setReady] = useState(false);
-   useEffect(() => () => { request.current?.abort(); }, []);
-   const open = () => {
-      if (!tweet || !host.current || request.current) return;
-      const controller = new AbortController();
-      request.current = controller;
-      const fail = (reason?: unknown) => {
-         if (controller.signal.aborted) return;
-         controller.abort();
-         request.current = null;
-         setReady(false);
-         const detail = reason instanceof Error ? reason.message : String(reason ?? 'X menu did not mount');
-         console.warn('[Twitter Ninja] post menu:', detail);
-         showToast(t('failed', { action: t('postMore') }), detail);
+   const activate = useRef<(() => void) | null>(null);
+   const intent = useRef(false);
+   const [waiting, setWaiting] = useState(false);
+   const dismiss = () => { intent.current = false; setWaiting(false); };
+   useEffect(() => {
+      if (!waiting) return;
+      const outside = (event: Event) => {
+         if (event.target instanceof Node && !host.current?.parentElement?.contains(event.target)) dismiss();
       };
-      const timeout = window.setTimeout(fail, 12000);
-      controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true });
-      void mountPostMenu(host.current, tweet.id, tweet.authorId, focal, controller.signal, () => {
-         clearTimeout(timeout);
-         setReady(true);
-      }, fail).catch(fail);
-   };
+      const escape = (event: KeyboardEvent) => {
+         if (event.key !== 'Escape') return;
+         event.preventDefault();
+         event.stopPropagation();
+         host.current?.parentElement?.querySelector<HTMLButtonElement>('.tn-item-icon')?.focus();
+         dismiss();
+      };
+      window.addEventListener('keydown', escape, true);
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('focusin', outside, true);
+      return () => {
+         window.removeEventListener('keydown', escape, true);
+         document.removeEventListener('pointerdown', outside, true);
+         document.removeEventListener('focusin', outside, true);
+      };
+   }, [waiting]);
+   const [ready, setReady] = useState(false);
+   const id = tweet?.id;
+   const authorId = tweet?.authorId;
+   useEffect(() => {
+      setReady(false);
+      dismiss();
+      const node = host.current;
+      if (!node || !id || !authorId) return;
+      let request: AbortController | undefined;
+      const prepare = () => {
+         if (request) return;
+         const controller = new AbortController();
+         request = controller;
+         const fail = (reason?: unknown) => {
+            if (controller.signal.aborted) return;
+            controller.abort();
+            request = undefined;
+            setReady(false);
+            if (intent.current) showToast(t('failed', { action: t('postMore') }), String(reason ?? 'X menu did not mount'));
+            dismiss();
+         };
+         const timeout = window.setTimeout(fail, 12000);
+         controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true });
+         void mountPostMenu(node, id, authorId, focal, controller.signal, button => {
+            clearTimeout(timeout);
+            setReady(true);
+            if (intent.current && node.isConnected && !node.closest('[hidden], [inert]') && !document.querySelector('.tn-panel-layer')) {
+               button.focus({ preventScroll: true });
+               button.click();
+            }
+            dismiss();
+         }, fail).catch(fail);
+      };
+      activate.current = () => { intent.current = true; setWaiting(true); prepare(); };
+      const observer = new IntersectionObserver(entries => {
+         if (!entries.some(entry => entry.isIntersecting)) return;
+         observer.disconnect();
+         try { if (isPostMenuCached(id, authorId)) prepare(); } catch { /* Retry on explicit activation once X is ready. */ }
+      });
+      observer.observe(node.parentElement!);
+      return () => { observer.disconnect(); request?.abort(); activate.current = null; };
+   }, [id, authorId, focal]);
    return <span className="tn-more-host" data-post-id={tweet?.id} data-ready={ready}>
       <span ref={host} />
-      {!ready && <button className="tn-item-icon" type="button" disabled={!tweet} title={t('postMore')} aria-label={t('postMore')} aria-haspopup="menu" onClick={open}><Ellipsis size={18} /></button>}
+      {!ready && <button className="tn-item-icon" type="button" disabled={!id || !authorId} title={t('postMore')} aria-label={t('postMore')} aria-haspopup="menu" aria-expanded={waiting} onClick={() => activate.current?.()}><Ellipsis size={18} /></button>}
+      {waiting && !ready && <div className="tn-repost-menu tn-more-pending" role="menu" aria-label={t('postMore')} onClick={event => event.stopPropagation()}>
+         {tweet && /^\w{1,20}$/.test(tweet.handle) && <a role="menuitem" href={`/${tweet.handle}`} target="_blank" rel="noopener noreferrer" onClick={dismiss}>{t('viewProfile')} · @{tweet.handle}</a>}
+         <button role="menuitem" type="button" disabled>{t('loadingPostActions')}</button>
+      </div>}
    </span>;
 });
 

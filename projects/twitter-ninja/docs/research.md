@@ -4,6 +4,8 @@
 
 ## 回复、编辑框与分页
 
+- 抽屉仅处理当前会话 `TweetDetail` 返回的回复。可解析普通帖子及 `TweetWithVisibilityResults.tweet`；没有帖子实体的 `TweetTombstone`、`TweetUnavailable` 或缺席条目均无正文可展示。block/mute 按作者关系识别，不能仅凭可见性包装推断原因。设置切换与关系变动只更新视图，不重新拉取回复。本项已用模拟响应验证，尚缺真实拉黑、静音账号各自的对照响应。
+
 - `TweetDetail` 的单条回复位于 `entry.content.itemContent`，会话模块的回复位于 `entry.content.items[].item.itemContent`。只处理第一种会漏掉整段讨论。分页除了 `Bottom` 也可能给出 `ShowMoreThreads`；拿到游标不代表还有新回复。
 - 单独复制展示 DOM 会丢失 React 事件。直接打开带 `attachment_url` 的编辑地址曾得到空编辑器。引用转发因此在新标签打开目标帖，核对帖子 ID 后选择原生 Quote；回复使用官方编辑框，脚本不点击发布。
 

@@ -2,10 +2,19 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { runtimeDependencies } from './runtime-dependencies';
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
 import { verifySettingsScroll } from './settings-scroll';
 import { installBlockFixture } from './block-fixture';
+
+async function selectLanguage(page: Page, value: string) {
+   const chooser = page.getByRole('combobox');
+   await chooser.click();
+   const index = ['auto', ...locales].indexOf(value);
+   assert.ok(index >= 0);
+   await page.getByRole('option').nth(index).click();
+   await page.getByRole('listbox').waitFor({ state: 'hidden' });
+}
 
 async function verify() {
    const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome', headless: true });
@@ -16,23 +25,34 @@ async function verify() {
          const errors: string[] = [];
          page.on('pageerror', error => errors.push(error.message));
          const created = new Date(Date.now() - 7_200_000).toUTCString();
-         const entries = ['100', '101'].map(id => ({ content: { itemContent: {
-            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { rest_id: id === '100' ? '42' : '456', core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id === '101' ? '100' : undefined } } },
+         const entries = (locale === 'en' ? ['100', '101', '102'] : ['100', '101']).map(id => ({ content: { itemContent: {
+            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { rest_id: id === '100' ? '42' : '456', core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id !== '100' ? '100' : undefined } } },
          } } }));
          let detailGate: Promise<void> | undefined;
+         let detailReads = 0;
+         const restrictionCases = ['blocked reply', 'muted reply', 'tombstone', 'unavailable'].map((text, index) => {
+            const tweet = { rest_id: String(201 + index), core: { user_results: { result: {
+               rest_id: String(701 + index), core: { screen_name: `restricted_${index}` },
+               ...(index === 0 ? { relationship_perspectives: { blocking: true } } : { legacy: { muting: true } }),
+            } } }, legacy: { full_text: text, in_reply_to_status_id_str: '100' } };
+            const result = index === 0 ? tweet : index === 1 ? { __typename: 'TweetWithVisibilityResults', tweet } : { __typename: index === 2 ? 'TweetTombstone' : 'TweetUnavailable' };
+            return { item: { itemContent: { __typename: 'TimelineTweet', tweet_results: { result } } } };
+         });
          await context.route('**/*', async route => {
             if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><p>fixture</p></article></body></html>` });
             if (new URL(route.request().url()).pathname === '/i/grok') return route.fulfill({ contentType: 'text/html', body: 'Grok fixture' });
             if (/\/reply_fixture\/status\/\d+$/.test(new URL(route.request().url()).pathname)) return route.fulfill({ contentType: 'text/html', body: 'Quote fixture' });
             if (route.request().url().includes('/TweetDetail?')) {
+               detailReads++;
                await detailGate;
-               return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries }] } } } });
+               const timeline = locale === 'en' && entries.length === 3 ? [...entries, { content: { items: restrictionCases } }] : entries;
+               return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries: timeline }] } } } });
             }
             return route.abort();
          });
          const menus: string[] = [];
          await page.exposeFunction('recordMenu', (label: string) => menus.push(label));
-         await page.addInitScript('window.GM = {getValue: async () => null, setValue: async () => {}, registerMenuCommand: label => window.recordMenu(label)}');
+         await page.addInitScript('window.GM = {getValue: async key => localStorage.getItem(key), setValue: async (key, value) => localStorage.setItem(key, value), registerMenuCommand: label => window.recordMenu(label)}');
          await page.goto('https://x.com/home');
          if (locale === 'en') await page.evaluate(installBlockFixture);
          const sources = runtimeDependencies.map(({ name, file }) => resolve('projects/twitter-ninja/node_modules', name, file));
@@ -40,6 +60,7 @@ async function verify() {
          await page.addScriptTag({ content: `(function(define, module, exports) {\n${sources.map(path => readFileSync(path, 'utf8')).join('\n;\n')}\n}).call(window);` });
          await page.locator('.tn-fab').click({ timeout: 5000 });
          await verifySettingsScroll(page);
+         await page.getByText(translate(locale, 'instantChanges'), { exact: true }).waitFor();
          assert.ok(menus.some(label => label.includes(translate(locale, 'reset'))));
          const badge = page.getByRole('switch', { name: new RegExp(translate(locale, 'badges')) });
          await badge.click();
@@ -63,9 +84,17 @@ async function verify() {
          }
          if (locale === 'en') {
             const chooser = page.getByRole('combobox');
-            await chooser.selectOption('zh-CN');
-            assert.equal(await chooser.getAttribute('aria-label') ?? await page.locator('label .tn-setting-label').innerText(), translate('zh-CN', 'language'));
-            await chooser.selectOption('auto');
+            await selectLanguage(page, 'zh-CN');
+            assert.equal(await page.getByRole('combobox', { name: translate('zh-CN', 'language') }).count(), 1);
+            await chooser.focus();
+            await chooser.press('ArrowDown');
+            await chooser.press('Enter');
+            await page.getByRole('combobox', { name: translate(locale, 'language') }).waitFor();
+            await page.getByLabel(translate(locale, 'aiModel')).fill('fixture-model');
+            await page.waitForFunction(() => JSON.parse(localStorage.getItem('twitter-ninja-settings') || '{}').aiModel === 'fixture-model');
+            await page.getByLabel(translate(locale, 'aiEndpoint'), { exact: false }).fill('https://example.invalid/');
+            assert.equal(await page.getByRole('button', { name: translate(locale, 'aiTest') }).isDisabled(), true);
+            assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('twitter-ninja-settings')!).aiEndpoint), 'http://127.0.0.1:11434/v1/chat/completions');
             await page.addStyleTag({ content: 'body { min-height: 300vh; }' });
             await page.mouse.move(5, 5);
             await page.mouse.wheel(0, 800);
@@ -105,9 +134,9 @@ async function verify() {
             assert.equal(await page.locator('[data-tn-timeline-bio]').count(), 0);
             await badge.click();
             await page.locator('.tn-badge').waitFor();
-            await chooser.selectOption('fr');
+            await selectLanguage(page, 'fr');
             assert.equal(await page.locator('.tn-badge-label').innerText(), translate('fr', 'blocksYou'));
-            await chooser.selectOption('auto');
+            await selectLanguage(page, 'auto');
             await badge.click();
             assert.equal(await page.locator('.tn-badge').count(), 0);
             await auto.click();
@@ -159,7 +188,7 @@ async function verify() {
          } else {
             await page.locator('article p').click();
          }
-         await page.locator('.tn-reply').waitFor({ timeout: 5000 });
+         await page.locator('.tn-reply').first().waitFor({ timeout: 5000 });
          assert.equal(await page.locator('.tn-drawer-layer').getAttribute('data-position'), side);
          const motion = await page.locator('#twitter-ninja-drawer').evaluate(drawer => {
             const style = getComputedStyle(drawer);
@@ -167,8 +196,32 @@ async function verify() {
          });
          assert.deepEqual(motion, [side === 'left' ? '-100%' : '100%', 'tn-slide-in', '0.3s']);
          assert.equal(await page.locator('.tn-drawer-title').innerText(), translate(locale, 'post'));
-         assert.equal(await page.locator('.tn-time').innerText(), new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }).format(-2, 'hour'));
+         assert.equal(await page.locator('.tn-time').first().innerText(), new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }).format(-2, 'hour'));
          if (locale === 'en') {
+            const nativeMore = (id: string) => page.locator(`.tn-more-host[data-post-id="${id}"]`);
+            const fixture = page.locator('main');
+            await nativeMore('100').scrollIntoViewIfNeeded();
+            await nativeMore('100').locator('[data-testid="caret"]').waitFor({ timeout: 5000 });
+            assert.equal(await fixture.getAttribute('data-menu-clicks'), null);
+            await nativeMore('100').locator('[data-testid="caret"]').click();
+            assert.equal(await fixture.getAttribute('data-menu-clicks'), '100;');
+            await nativeMore('101').scrollIntoViewIfNeeded();
+            await nativeMore('102').scrollIntoViewIfNeeded();
+            assert.equal(await fixture.getAttribute('data-menu-fetches'), null);
+            await nativeMore('101').locator('button').click();
+            await page.waitForFunction(() => document.querySelector('main')?.dataset.menuFetches === '101;');
+            assert.ok(await nativeMore('101').getByRole('menuitem', { name: translate(locale, 'loadingPostActions') }).isDisabled());
+            assert.equal(await nativeMore('101').getByRole('menuitem', { name: /@reply_fixture/ }).getAttribute('href'), '/reply_fixture');
+            await page.keyboard.press('Escape');
+            await nativeMore('102').locator('button').click();
+            await page.waitForFunction(() => document.querySelector('main')?.dataset.menuFetches === '101;102;');
+            await fixture.dispatchEvent('release-menu');
+            await page.waitForFunction(() => document.querySelector('main')?.dataset.menuFetches === '101;102;99;');
+            await fixture.dispatchEvent('release-menu');
+            await page.waitForFunction(() => document.querySelector('main')?.dataset.menuClicks === '100;102;');
+            await nativeMore('101').locator('[data-testid="caret"]').click();
+            assert.equal(await fixture.getAttribute('data-menu-clicks'), '100;102;101;');
+            assert.equal(await fixture.getAttribute('data-menu-fetches'), '101;102;99;');
             const widths = await page.locator('.tn-drawer-content').evaluate(content => {
                const initial = content.clientWidth;
                const filler = document.createElement('div');
@@ -183,16 +236,27 @@ async function verify() {
             assert.ok(widths.overflowing);
             assert.equal(widths.full, widths.initial);
             await page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') }).click();
+            const reveal = page.getByRole('switch', { name: new RegExp(translate(locale, 'showBlockedMutedReplies')) });
+            const initialReads = detailReads;
+            assert.equal(await reveal.getAttribute('aria-checked'), 'false');
+            await reveal.click();
+            assert.equal(await page.locator('.tn-reply').count(), 4);
+            assert.equal(await page.locator('.tn-reply').filter({ hasText: 'muted reply' }).count(), 1);
+            const redLock = page.locator('.tn-reply').filter({ hasText: 'blocked reply' }).locator('.tn-quick-block[aria-pressed="true"] svg');
+            assert.equal(await redLock.evaluate(icon => getComputedStyle(icon).stroke), 'rgb(244, 33, 46)');
+            await reveal.click();
+            assert.equal(await page.locator('.tn-reply').count(), 2);
+            assert.equal(detailReads, initialReads);
             const quickSwitch = page.getByRole('switch', { name: translate(locale, 'quickBlock') });
-            assert.equal(await page.locator('.tn-quick-block').count(), 1);
+            assert.equal(await page.locator('.tn-quick-block').count(), 2);
             await quickSwitch.click();
             assert.equal(await page.locator('.tn-quick-block').count(), 0);
             await quickSwitch.click();
-            assert.equal(await page.locator('.tn-quick-block').count(), 1);
-            await page.getByRole('combobox').selectOption('fr');
+            assert.equal(await page.locator('.tn-quick-block').count(), 2);
+            await selectLanguage(page, 'fr');
             assert.equal(await page.locator('.tn-drawer-title').innerText(), translate('fr', 'post'));
-            assert.equal(await page.locator('.tn-reply [data-tone="like"]').getAttribute('aria-label'), translate('fr', 'like'));
-            await page.getByRole('combobox').selectOption('auto');
+            assert.equal(await page.locator('.tn-reply [data-tone="like"]').first().getAttribute('aria-label'), translate('fr', 'like'));
+            await selectLanguage(page, 'auto');
             await page.evaluate(() => { document.documentElement.lang = 'ja'; });
             await page.getByRole('button', { name: translate('ja', 'settings'), exact: true }).waitFor();
             assert.equal(await page.locator('.tn-drawer-title').innerText(), translate('ja', 'post'));
@@ -200,6 +264,8 @@ async function verify() {
             const drawerSwitch = page.getByRole('switch', { name: new RegExp(translate(locale, 'drawer')) });
             await drawerSwitch.click();
             await page.locator('#twitter-ninja-drawer').waitFor({ state: 'detached' });
+            entries.pop();
+            await reveal.click();
             assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden');
             await drawerSwitch.click();
             await page.locator('.tn-panel-close').click();

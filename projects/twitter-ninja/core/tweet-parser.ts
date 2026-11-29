@@ -25,6 +25,7 @@ export interface ParsedTweet extends TweetAuthor {
    id: string;
    authorId: string;
    authorBlocked: boolean;
+   authorMuted: boolean;
    text: string;
    createdAt: string;
    likes: number;
@@ -127,6 +128,7 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
    if (!tweet?.rest_id) return null;
 
    const legacy = tweet.legacy ?? {};
+   const author = tweet.core?.user_results?.result;
    const user = pickUser(tweet);
    const quoted = unwrapTweetResult(tweet.quoted_status_result?.result);
    const quoteId = quoted?.rest_id ?? legacy.quoted_status_id_str;
@@ -134,7 +136,8 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
    return {
       id: String(tweet.rest_id),
       authorId: String(tweet.core?.user_results?.result?.rest_id ?? legacy.user_id_str ?? ''),
-      authorBlocked: Boolean(tweet.core?.user_results?.result?.relationship_perspectives?.blocking ?? tweet.core?.user_results?.result?.legacy?.blocking),
+      authorBlocked: (author?.relationship_perspectives?.blocking ?? author?.legacy?.blocking) === true,
+      authorMuted: (author?.relationship_perspectives?.muting ?? author?.legacy?.muting) === true,
       ...user,
       quote: /^\d+$/.test(String(quoteId))
          ? { id: String(quoteId), ...pickUser(quoted), text: pickText(quoted) }
