@@ -1,4 +1,11 @@
+import { verifyAndRelease } from '../platform/x/runtime-live-entry';
+
 declare const __webpack_hash__: string;
+
+const page = (typeof unsafeWindow === 'undefined' ? window : unsafeWindow) as Window & {
+   __tnVerifyArchitecture?: typeof verifyAndRelease;
+};
+page.__tnVerifyArchitecture = verifyAndRelease;
 
 const running = __webpack_hash__;
 const key = 'twitter-ninja:dev-reload';
