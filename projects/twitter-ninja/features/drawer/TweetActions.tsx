@@ -3,14 +3,12 @@
  * 抽屉里的原帖与每条回复共用同一套按钮，状态与 X 的 GraphQL mutation 对齐。
  */
 
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { reaxper } from 'reaxes-react';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { activateNative, useNativeActions } from './native-actions';
-import { twitterAPI } from '../../services/api.service';
-import { useOptimisticAction } from './optimistic-action';
 import { RepostMenu } from './RepostMenu';
 
 const formatCount = (value: number): string => {
@@ -47,33 +45,11 @@ interface TweetActionsProps {
 
 export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsProps) => {
    const native = useNativeActions(tweet.id);
-   const replyLike = useOptimisticAction('like', tweet.id, tweet.favorited);
-   const liked = native?.like ? native.liked : replyLike.active;
+   const liked = native?.like ? native.liked : tweet.favorited;
    const likes = Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited));
-   const [retweeted, setRetweeted] = useState(tweet.retweeted);
-   const [retweets, setRetweets] = useState(tweet.retweetCount);
-   const replyBookmark = useOptimisticAction('bookmark', tweet.id, tweet.bookmarked);
-   const bookmarked = native?.bookmark ? native.bookmarked : replyBookmark.active;
-   const retweetBusy = useRef(false);
-
-   const toggleRetweet = async (): Promise<void> => {
-      if (retweetBusy.current) return;
-      retweetBusy.current = true;
-      const next = !retweeted;
-      setRetweeted(next);
-      setRetweets(value => Math.max(0, value + (next ? 1 : -1)));
-      try {
-         const result = await twitterAPI.setRetweet(tweet.id, next);
-         if (!result.ok) throw new Error(result.error);
-         if (next) showToast(t('reposted'), `@${tweet.handle}`);
-      } catch (error) {
-         setRetweeted(!next);
-         setRetweets(retweets);
-         showToast(t('failed', { action: t('repost') }), String(error));
-      } finally {
-         retweetBusy.current = false;
-      }
-   };
+   const bookmarked = native?.bookmark ? native.bookmarked : tweet.bookmarked;
+   const permalink = `https://x.com/i/web/status/${tweet.id}`;
+   const openPost = () => window.open(permalink, '_blank', 'noopener,noreferrer');
 
    const share = async (): Promise<void> => {
       const url = `https://x.com/${tweet.handle}/status/${tweet.id}`;
@@ -101,11 +77,11 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
          </a>
 
-         <RepostMenu id={tweet.id} handle={tweet.handle} active={retweeted} onRepost={toggleRetweet}>
+         <RepostMenu id={tweet.id} handle={tweet.handle} active={tweet.retweeted} onRepost={openPost}>
             <span className="tn-action-ring">
                <Icon name="retweet" />
             </span>
-            {retweets > 0 && <span className="tn-action-count">{formatCount(retweets)}</span>}
+            {tweet.retweetCount > 0 && <span className="tn-action-count">{formatCount(tweet.retweetCount)}</span>}
          </RepostMenu>
 
          <button
@@ -115,7 +91,8 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             data-active={liked ? 'true' : 'false'}
             aria-label={t('like')}
             aria-pressed={liked}
-            onClick={() => native?.like ? activateNative(native.like, tweet.id) : replyLike.toggle()}
+            title={native?.like ? t('like') : t('onX')}
+            onClick={() => native?.like ? activateNative(native.like, tweet.id) : openPost()}
          >
             <span className="tn-action-ring">
                <Icon name={liked ? 'liked' : 'like'} />
@@ -139,12 +116,12 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             type="button"
             className="tn-action"
             data-tone="bookmark"
-            data-action-source={native?.bookmark ? 'native-button' : 'x-web-client'}
+            data-action-source={native?.bookmark ? 'native-button' : 'permalink'}
             data-active={bookmarked ? 'true' : 'false'}
             aria-label={t('bookmark')}
-            title={t('bookmark')}
+            title={native?.bookmark ? t('bookmark') : t('onX')}
             aria-pressed={bookmarked}
-            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : replyBookmark.toggle()}
+            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : openPost()}
          >
             <span className="tn-action-ring">
                <Icon name={bookmarked ? 'bookmarked' : 'bookmark'} />

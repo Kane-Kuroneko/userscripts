@@ -341,7 +341,6 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
             {!loading && error && (
                <div className="tn-replies-state tn-replies-error">
                   <span>{error}</span>
-                  <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>{t('retry')}</button>
                </div>
             )}
             {!loading && !error && !visibleReplies.length && (!search || search.store.started && !search.store.loading && !search.store.error && !search.store.cursor) && (

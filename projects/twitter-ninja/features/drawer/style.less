@@ -347,6 +347,19 @@
    color: var(--tn-muted);
 }
 
+.tn-actions[data-compact="true"] {
+   justify-content: flex-start;
+}
+
+.tn-actions[data-compact="true"] > :not(:nth-last-child(-n + 2)) {
+   flex: 1 1 0;
+   min-width: 0;
+}
+
+.tn-actions[data-compact="true"] > :nth-last-child(-n + 2) {
+   flex: 0 0 auto;
+}
+
 .tn-action {
    display: inline-flex;
    align-items: center;
@@ -595,18 +608,6 @@
 
 .tn-replies-error {
    color: var(--tn-danger);
-   justify-content: space-between;
-}
-
-.tn-replies-error button {
-   padding: 6px 14px;
-   border: 1px solid currentColor;
-   border-radius: 999px;
-   background: transparent;
-   color: inherit;
-   font-size: 13px;
-   font-weight: 700;
-   cursor: pointer;
 }
 
 .tn-spinner {
