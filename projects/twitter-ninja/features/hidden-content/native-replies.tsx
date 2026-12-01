@@ -3,7 +3,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { reaxper } from 'reaxes-react';
 import { createPage, type DrawerPage } from '../drawer/page';
 import { blockActions, xActionError } from '../../platform/x/block-actions';
-import { pageContext, pageModules } from '../../platform/x/page-runtime';
+import { runtime } from '../../platform/x/page-bridge';
+import { moduleFromCatalog, scriptDispatch } from '../../platform/x/runtime-catalog';
 import { mergeReplies, useReplySearch } from './search-replies';
 import { t } from '../../i18n';
 
@@ -33,15 +34,16 @@ const Controller = reaxper(({ page, list }: { page: DrawerPage; list: List }) =>
    const label = action ? t(reason ? 'retry' : 'more') : '';
    useEffect(() => {
       let active = true;
-      const load = pageModules();
-      const react: typeof React = load(174394);
-      const entities = load(140401).A;
-      const { store } = pageContext();
+      const found = runtime();
+      const react = moduleFromCatalog(found.load, found.catalog.react, 'React') as typeof React;
+      const entities = moduleFromCatalog(found.load, found.catalog.entities, 'entity actions') as NativeEntities;
+      const replyCell = moduleFromCatalog(found.load, found.catalog.replyCell, 'reply cell') as { a6: (props: Record<string, unknown>) => React.ReactElement };
+      const { store } = found;
       const pairs = targets ? targets.split(',').map(pair => pair.split(':')) : [];
       const original = list._getList;
       let installed: List['_getList'] | undefined;
       const mount = async () => {
-         if (pairs.length && !failed) await store.dispatch(entities.fetchManyIfNeeded(pairs.map(([id]) => id)));
+         if (pairs.length && !failed) await scriptDispatch(store, entities.fetchManyIfNeeded(pairs.map(([id]) => id)));
          if (!active) return;
          let previous: any[];
          let merged: any[];
@@ -61,7 +63,7 @@ const Controller = reaxper(({ page, list }: { page: DrawerPage; list: List }) =>
                const start = Math.max(first, parentIndex) + 1;
                const at = merged.findIndex((row, index) => index >= start && (row.id === '$footer' || (/^\d+$/.test(idOf(row)) && BigInt(idOf(row)) < BigInt(id))));
                const index = current >= 0 ? current : at < 0 ? merged.length : at;
-               merged.splice(index, current >= 0 ? 1 : 0, new Cell(`tn-${id}`, { content: { id } }, () => react.createElement(load(902873).a6, {
+               merged.splice(index, current >= 0 ? 1 : 0, new Cell(`tn-${id}`, { content: { id } }, () => react.createElement(replyCell.a6, {
                   tweetId: id, focalTweetId: focal, displayBlocked: true, withActions: true, withInlineMedia: true, withMuteConversation: true,
                }), true, merged[index]?.sortIndex ?? '0'));
             }
@@ -87,7 +89,8 @@ const expanded = new WeakSet<List>();
 
 function foldDiscover(list: List) {
    const original = list._getList;
-   const react: typeof React = pageModules()(174394);
+   const found = runtime();
+   const react = moduleFromCatalog(found.load, found.catalog.react, 'React') as typeof React;
    let previous: any[] | undefined;
    let result: any[];
    list._getList = (...args) => {
@@ -106,6 +109,11 @@ function foldDiscover(list: List) {
    };
    list.forceUpdate();
    return () => { list._getList = original; list.forceUpdate(); };
+}
+
+interface NativeEntities {
+   fetchManyIfNeeded: (ids: string[]) => unknown;
+   selectHydrated: (state: unknown, id: string) => unknown;
 }
 
 export function installNativeReplies(collapse: boolean, reveal: boolean) {

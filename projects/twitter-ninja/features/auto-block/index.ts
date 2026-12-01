@@ -4,6 +4,7 @@
  */
 
 import { twitterAPI } from '../../services/api.service';
+import { setUserBlocked } from '../../platform/x/block-actions';
 import { reaxel_Settings } from '../../state/settings';
 import { aiEvaluator } from '../../services/ai-evaluator.service';
 import { t } from '../../i18n';
@@ -75,7 +76,7 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
       return;
    }
 
-   const success = await twitterAPI.blockUser(profile.userId);
+   const success = await setUserBlocked(profile.userId, true, active);
    if (success) {
       reaxel_Settings.addToBlockList(profile.userId);
       cell.setAttribute(MARK, 'blocked');

@@ -1,9 +1,16 @@
 import type React from 'react';
 import type { Root } from 'react-dom/client';
 import { getCurrentUserId } from './auth';
-import { pageModules, pageContext } from './page-runtime';
+import { pageContext } from './page-runtime';
+import { moduleFromCatalog, scriptDispatch } from './runtime-catalog';
+import { runtime } from './page-bridge';
 
 const pending = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+interface EntityModule {
+   selectHydrated: (state: unknown, id: string) => { id_str?: string; user?: { id_str?: string }; conversation_id_str?: string; in_reply_to_status_id_str?: string; community_id_str?: string; hasModeratedReplies?: boolean } | undefined;
+   fetchOneIfNeeded: (id: string) => unknown;
+}
 
 function loadOnce(store: object, key: string, fetch: () => unknown) {
    const requests = pending.get(store) ?? new Map<string, Promise<unknown>>();
@@ -17,8 +24,9 @@ function loadOnce(store: object, key: string, fetch: () => unknown) {
 }
 
 export function isPostMenuCached(id: string, authorId: string) {
-   const { store } = pageContext();
-   const entities = pageModules()(140401).A;
+   const found = runtime();
+   const { store } = found;
+   const entities = moduleFromCatalog(found.load, found.catalog.entities, 'entity actions') as EntityModule;
    const state = store.getState();
    const tweet = entities.selectHydrated(state, id);
    const rootId = tweet?.conversation_id_str;
@@ -26,14 +34,21 @@ export function isPostMenuCached(id: string, authorId: string) {
 }
 
 export async function mountPostMenu(host: HTMLElement, id: string, authorId: string, focal: boolean, signal: AbortSignal, onReady: (button: HTMLButtonElement) => void, onError: (reason?: unknown) => void) {
-   const load = pageModules();
-   const react: typeof React = load(174394);
-   const renderer: { createRoot(node: HTMLElement, options: object): Root } = load(267288);
-   const Menu = load(432623).A;
-   const entities = load(140401).A;
-   const { providers, store } = pageContext();
+   const found = runtime();
+   const load = found.load;
+   const react = moduleFromCatalog(load, found.catalog.react, 'React') as typeof React;
+   const renderer = moduleFromCatalog(load, found.catalog.renderer, 'React renderer') as { createRoot(node: HTMLElement, options: object): Root };
+   const Menu = moduleFromCatalog(load, found.catalog.menu, 'post menu') as React.ComponentType<Record<string, unknown>>;
+   const entities = moduleFromCatalog(load, found.catalog.entities, 'entity actions') as EntityModule;
+   const pinned = found.catalog.pinned ? moduleFromCatalog(load, found.catalog.pinned, 'pinned selector') as { bo?: (state: unknown, id: string) => unknown } : undefined;
+   const activeCreator = found.catalog.activeCreator ? moduleFromCatalog(load, found.catalog.activeCreator, 'creator selector') as { Fm?: (state: unknown) => unknown } : undefined;
+   const nsfw = found.catalog.nsfw ? moduleFromCatalog(load, found.catalog.nsfw, 'safety selector') as { eN?: (state: unknown) => unknown } : undefined;
+   const communityAuthority = found.catalog.communityAuthority ? moduleFromCatalog(load, found.catalog.communityAuthority, 'community authority') as { Y9?: (role: unknown) => unknown } : undefined;
+   const communityRole = found.catalog.communityRole ? moduleFromCatalog(load, found.catalog.communityRole, 'community role') as { hz?: (state: unknown, tweet: unknown) => { role?: unknown } | undefined } : undefined;
+   const { providers } = pageContext();
+   const store = found.store;
    const viewer = getCurrentUserId();
-   const ensure = (key: string) => loadOnce(store, `${viewer}:${key}`, () => store.dispatch(entities.fetchOneIfNeeded(key)));
+   const ensure = (key: string) => loadOnce(store, `${viewer}:${key}`, () => scriptDispatch(store, entities.fetchOneIfNeeded(key)));
    if (!entities.selectHydrated(store.getState(), id)?.user?.id_str) await ensure(id);
    if (signal.aborted) return;
    const tweet = entities.selectHydrated(store.getState(), id);
@@ -51,8 +66,8 @@ export async function mountPostMenu(host: HTMLElement, id: string, authorId: str
          tweet: current, withMuteConversation: true, withViewHiddenReplies: focal || !!current.hasModeratedReplies,
          withHideReply: !!viewer && entities.selectHydrated(state, rootId)?.user?.id_str === viewer,
          withAddContentDisclosure: ownPost, withChangeConversationControls: ownPost,
-         isPinned: load(553842).bo(state, id), isActiveCreator: load(704098).Fm(state), isNsfwUser: load(314896).eN(state),
-         withCommunityModerationAuthority: load(880611).Y9(load(730518).hz(state, current)?.role),
+         isPinned: pinned?.bo?.(state, id), isActiveCreator: activeCreator?.Fm?.(state), isNsfwUser: nsfw?.eN?.(state),
+         withCommunityModerationAuthority: communityAuthority?.Y9?.(communityRole?.hz?.(state, current)?.role),
       });
    };
    let tree: React.ReactElement = react.createElement(NativeMenu);
