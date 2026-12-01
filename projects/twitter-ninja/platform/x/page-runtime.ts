@@ -19,21 +19,33 @@ interface Owner {
    return?: Owner;
 }
 
+interface Store {
+   getState: () => unknown;
+   dispatch: (action: unknown) => unknown;
+   subscribe: (listener: () => void) => () => void;
+}
+
 export function pageContext() {
-   const source = document.querySelector('#react-root main') ?? document.querySelector('main');
+   const source = document.querySelector('#react-root main') ?? document.querySelector('main') ?? document.querySelector('[data-tn-runtime-root]');
    const key = source && Object.keys(source).find(name => name.startsWith('__reactFiber$'));
    let owner: Owner | undefined = source && key ? Reflect.get(source, key) : undefined;
    const providers = new Map<React.Provider<unknown>, unknown>();
-   let store;
+   const stores: Store[] = [];
    while (owner) {
       const type = owner.type;
       if (type?.$$typeof === Symbol.for('react.context') && type.Provider && !providers.has(type.Provider)) {
          const value = owner.memoizedProps?.value;
          providers.set(type.Provider, value);
-         if (!store && typeof value?.store?.getState === 'function') store = value.store;
+         const candidate = value?.store;
+         if (
+            typeof candidate?.getState === 'function'
+            && typeof candidate?.dispatch === 'function'
+            && typeof candidate?.subscribe === 'function'
+            && !stores.includes(candidate)
+         ) stores.push(candidate);
       }
       owner = owner.return;
    }
-   if (!store) throw Error('X page context unavailable');
-   return { providers, store };
+   if (!stores.length) throw Error('X page context unavailable');
+   return { providers, stores, store: stores[0] };
 }
