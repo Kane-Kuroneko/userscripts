@@ -50,7 +50,7 @@ async function verify() {
                : { __typename: 'TimelineTweet', tweet_results: { result } } } };
          });
          await context.route('**/*', async route => {
-            if (route.request().url().includes('/fixture/SearchTimeline?')) {
+            if (route.request().url().includes('/i/api/graphql/fixture-search/SearchTimeline?')) {
                searchReads++;
                const vars = JSON.parse(new URL(route.request().url()).searchParams.get('variables')!);
                assert.equal(optInBlocking, false);
@@ -82,7 +82,7 @@ async function verify() {
          await page.exposeFunction('recordMenu', (label: string) => menus.push(label));
          await page.addInitScript('window.GM = {getValue: async key => localStorage.getItem(key), setValue: async (key, value) => localStorage.setItem(key, value), registerMenuCommand: label => window.recordMenu(label)}');
          await page.goto('https://x.com/home');
-         if (locale === 'en') await page.evaluate(installBlockFixture);
+         if (locale === 'en') await page.evaluate(installBlockFixture as unknown as () => void);
          const sources = runtimeDependencies.map(({ name, file }) => resolve('projects/twitter-ninja/node_modules', name, file));
          sources.push(resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js'));
          await page.addScriptTag({ content: `(function(define, module, exports) {\n${sources.map(path => readFileSync(path, 'utf8')).join('\n;\n')}\n}).call(window);` });
@@ -173,6 +173,7 @@ async function verify() {
             await auto.click();
          }
          const side = locale === 'ja' ? 'right' : 'left';
+         if (locale !== 'en') await page.evaluate(installBlockFixture as unknown as (mountUi: boolean) => void, false);
          await page.emulateMedia({ reducedMotion: locale === 'ko' ? 'reduce' : 'no-preference' });
          await page.getByRole('button', { name: translate(locale, side), exact: true }).click();
          await page.getByRole('button', { name: translate(locale, 'close'), exact: true }).click();
@@ -336,22 +337,10 @@ async function verify() {
                }
             });
             const postWrites: string[] = [];
-            const postOperations = /\/(CreateBookmark|DeleteBookmark|CreateRetweet|DeleteRetweet)$/;
-            const receipts: Record<string, object> = {
-               CreateBookmark: { tweet_bookmark_put: 'Done' }, DeleteBookmark: { tweet_bookmark_delete: 'Done' },
-               CreateRetweet: { create_retweet: { retweet_results: { result: {} } } }, DeleteRetweet: { unretweet: { source_tweet_results: { result: {} } } },
-            };
-            let missingReceipt = true;
-            let releaseBookmark!: () => void;
-            const delayedBookmark = new Promise<void>(resolve => { releaseBookmark = resolve; });
-            await page.route(postOperations, async route => {
-               const { variables, queryId } = route.request().postDataJSON();
-               const [, requestId, operation] = new URL(route.request().url()).pathname.match(/\/graphql\/([^/]+)\/(\w+)$/)!;
-               assert.equal(requestId, queryId);
-               assert.deepEqual(Object.keys(variables), [operation === 'DeleteRetweet' ? 'source_tweet_id' : 'tweet_id']);
-               postWrites.push(`${operation}:${variables.source_tweet_id || variables.tweet_id}`);
-               if (missingReceipt) await delayedBookmark;
-               return route.fulfill({ json: { data: missingReceipt ? {} : receipts[operation] } });
+            await context.route('**/i/web/status/*', route => route.fulfill({ contentType: 'text/html', body: 'Official post fixture' }));
+            await context.route(/\/(?:UnfavoriteTweet|FavoriteTweet|CreateBookmark|DeleteBookmark|CreateRetweet|DeleteRetweet)$/, route => {
+               postWrites.push(route.request().url());
+               return route.abort();
             });
             for (const tone of ['like', 'bookmark']) {
                const button = page.locator(`.tn-focal-footer [data-tone="${tone}"]`);
@@ -368,19 +357,11 @@ async function verify() {
                assert.equal(await button.getAttribute('aria-pressed'), 'false');
             }
             const bookmark = page.locator('.tn-reply [data-tone="bookmark"]');
-            const outlineBookmark = await bookmark.locator('path').getAttribute('d');
-            await Promise.all([page.waitForRequest(postOperations), bookmark.click()]);
-            assert.equal(await bookmark.getAttribute('aria-pressed'), 'true');
-            assert.notEqual(await bookmark.locator('path').getAttribute('d'), outlineBookmark);
-            releaseBookmark();
-            await page.locator('.tn-toast').filter({ hasText: 'Unconfirmed fixture response' }).waitFor();
-            assert.equal(await bookmark.getAttribute('aria-pressed'), 'false');
-            assert.equal(await bookmark.locator('path').getAttribute('d'), outlineBookmark);
-            missingReceipt = false;
-            for (const pressed of ['true', 'false']) {
-               await Promise.all([page.waitForResponse(postOperations), bookmark.click()]);
-               await page.waitForFunction(expected => document.querySelector('.tn-reply [data-tone="bookmark"]')?.getAttribute('aria-pressed') === expected, pressed);
-               assert.equal(await bookmark.getAttribute('aria-pressed'), pressed);
+            for (const control of [bookmark, page.locator('.tn-reply [data-tone="like"]')]) {
+               const [post] = await Promise.all([context.waitForEvent('page'), control.click()]);
+               await post.waitForURL('**/i/web/status/101');
+               await post.close();
+               assert.equal(await control.getAttribute('aria-pressed'), 'false');
             }
             for (const [selector, id] of [['.tn-reply', '101'], ['.tn-focal-footer', '100']]) {
                const button = page.locator(`${selector} [data-tone="retweet"]`);
@@ -393,13 +374,12 @@ async function verify() {
                await draft.waitForURL(`**/status/${id}#tn-quote`);
                await draft.close();
                assert.equal(postWrites.length, before);
-               for (const pressed of ['true', 'false']) {
-                  await button.click();
-                  await Promise.all([page.waitForResponse(postOperations), page.getByRole('menuitem', { name: pressed === 'true' ? 'Repost' : 'Undo repost', exact: true }).click()]);
-                  assert.equal(await button.getAttribute('aria-pressed'), pressed);
-               }
+               await button.click();
+               const [post] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: /^Repost/ }).click()]);
+               await post.waitForURL(`**/i/web/status/${id}`);
+               await post.close();
             }
-            assert.deepEqual(postWrites, ['CreateBookmark:101', 'CreateBookmark:101', 'DeleteBookmark:101', 'CreateRetweet:101', 'DeleteRetweet:101', 'CreateRetweet:100', 'DeleteRetweet:100']);
+            assert.deepEqual(postWrites, []);
             assert.equal(context.pages().length, 1);
             assert.equal(page.url(), 'https://x.com/home');
             for (const [selector, id] of [['.tn-graft [data-tone="grok"]', '100'], ['.tn-reply [data-tone="grok"]', '101']]) {
@@ -408,42 +388,6 @@ async function verify() {
                assert.equal(new URL(popup.url()).searchParams.get('text'), `Analyze this post: https://x.com/i/web/status/${id}`);
                await popup.close();
             }
-            const like = page.locator('.tn-reply [data-tone="like"]');
-            const icon = like.locator('path');
-            const outline = await icon.getAttribute('d');
-            const positions = () => page.locator('.tn-reply .tn-action-ring').evaluateAll(rings => rings.map(ring => ring.getBoundingClientRect().left));
-            const initialPositions = await positions();
-            await page.route('**/FavoriteTweet', route => route.fulfill({ json: { data: {} } }));
-            await page.route('**/UnfavoriteTweet', route => route.fulfill({ json: { errors: [{ message: 'fixture failure' }] } }));
-            const finishAction = async (name: string) => {
-               await Promise.all([page.waitForResponse(`**/${name}`), like.click()]);
-            };
-            await finishAction('FavoriteTweet');
-            assert.deepEqual(await positions(), initialPositions);
-            assert.equal(await like.getAttribute('aria-pressed'), 'true');
-            assert.equal(await like.innerText(), '1');
-            assert.notEqual(await icon.getAttribute('d'), outline);
-            assert.equal(await like.evaluate(button => getComputedStyle(button).color), 'rgb(249, 24, 128)');
-            await finishAction('UnfavoriteTweet');
-            await page.locator('.tn-toast').filter({ hasText: 'fixture failure' }).waitFor();
-            assert.equal(await like.innerText(), '1');
-            assert.equal(await like.getAttribute('aria-pressed'), 'true');
-            await page.route('**/UnfavoriteTweet', route => route.fulfill({ json: { data: {} } }));
-            await finishAction('UnfavoriteTweet');
-            assert.equal(await icon.getAttribute('d'), outline);
-            assert.equal(await like.getAttribute('aria-pressed'), 'false');
-            let releaseLike!: () => void;
-            const delayed = new Promise<void>(resolve => { releaseLike = resolve; });
-            await page.route('**/FavoriteTweet', async route => { await delayed; await route.fulfill({ json: { data: {} } }); });
-            await Promise.all([page.waitForRequest('**/FavoriteTweet'), like.click()]);
-            for (const pressed of ['false', 'true', 'false']) {
-               await like.click();
-               assert.equal(await like.getAttribute('aria-pressed'), pressed);
-            }
-            const reconciled = page.waitForResponse('**/UnfavoriteTweet');
-            releaseLike();
-            await reconciled;
-            assert.equal(await like.innerText(), '');
             let following = false;
             const writes: string[] = [];
             let releaseRelationship!: () => void;

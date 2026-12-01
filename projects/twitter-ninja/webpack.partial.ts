@@ -82,6 +82,10 @@ const conf: Configuration = {
    ]
 };
 
+if (process.env.NODE_ENV === 'production') {
+   conf.optimization = { ...(conf.optimization ?? {}), minimize: true };
+}
+
 
 import webpack from 'webpack';
 import { UserscriptPlugin } from 'webpack-userscript';
