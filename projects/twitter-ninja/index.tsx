@@ -4,7 +4,7 @@ import { observePageLanguage, t } from './i18n';
 
 import './style.less';
 
-import { installGraphqlHarvester } from './platform/x/graphql';
+import { installPageHook } from './platform/x/page-bridge';
 import { reaxel_SettingsPanel } from './features/settings/reaxel';
 import { reaxel_Settings } from './state/settings';
 import { Drawer } from './features/drawer';
@@ -25,7 +25,7 @@ window.addEventListener(
    true,
 );
 
-installGraphqlHarvester();
+installPageHook();
 installRelationshipObserver();
 installDetailBlockNavigation();
 
