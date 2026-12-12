@@ -52,11 +52,13 @@
    animation: tn-fade-in 0.16s ease-out;
 }
 
+#twitter-ninja-root { --tn-drawer-size: min(600px, 100vw); }
+
 #twitter-ninja-drawer {
    position: absolute;
    top: 0;
    bottom: 0;
-   width: 600px;
+   width: var(--tn-drawer-size);
    max-width: 100%;
    display: flex;
    flex-direction: column;

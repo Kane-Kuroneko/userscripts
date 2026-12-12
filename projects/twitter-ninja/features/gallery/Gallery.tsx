@@ -1,11 +1,12 @@
 /**
- * 全屏轮播。主图可以按住拖动，松手或甩动切换；底部是全部缩略图。
- * Esc 只关画廊。下载走原图和最高码率 mp4。
+ * 轮播贴在抽屉旁边。按住图片拖动切换；点图片四周的空白同时关掉轮播和抽屉。
+ * Esc 只关轮播。原图在新标签打开。
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, Maximize2, Minimize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, SquareArrowOutUpRight, X } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
+import { reaxel_Drawer } from '../drawer/reaxel';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { imageBlob, saveSlides } from './download';
@@ -20,29 +21,31 @@ export const Gallery = reaxper(() => {
    const [offset, setOffset] = useState(0);
    const [width, setWidth] = useState(0);
    const [dragging, setDragging] = useState(false);
-   const [zoomed, setZoomed] = useState(false);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
    const stageRef = useRef<HTMLDivElement>(null);
    const thumbsRef = useRef<HTMLDivElement>(null);
    const drag = useRef({ active: false, x: 0, t: 0, locked: false });
    const settleFrame = useRef(0);
+   const skipClick = useRef(false);
    const seen = useRef(token);
    if (seen.current !== token) {
       seen.current = token;
       setIndex(start);
       setOffset(0);
       setDragging(false);
-      setZoomed(false);
    }
 
    const safeIndex = slides.length ? Math.min(index, slides.length - 1) : 0;
    const slide = slides[safeIndex];
    const go = useCallback((next: number) => {
-      setZoomed(false);
       setDragging(false);
       setOffset(0);
       setIndex(Math.max(0, Math.min(slides.length - 1, next)));
    }, [slides.length]);
+   const closeBoth = () => {
+      gallery.close();
+      reaxel_Drawer.close();
+   };
 
    useLayoutEffect(() => {
       const stage = stageRef.current;
@@ -87,7 +90,6 @@ export const Gallery = reaxper(() => {
       settleFrame.current = window.requestAnimationFrame(() => {
          settleFrame.current = window.requestAnimationFrame(() => {
             setOffset(0);
-            setZoomed(false);
             setIndex(next);
          });
       });
@@ -95,13 +97,13 @@ export const Gallery = reaxper(() => {
 
    const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
       window.cancelAnimationFrame(settleFrame.current);
-      if (zoomed || event.button !== 0) return;
-      if (!(event.target instanceof Element) || event.target.closest('button, a, video, input')) return;
+      if (event.button !== 0) return;
+      if (!(event.target instanceof Element) || !event.target.closest('.tn-gallery-frame img')) return;
       drag.current = { active: true, x: event.clientX, t: performance.now(), locked: false };
       event.currentTarget.setPointerCapture(event.pointerId);
    };
    const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!drag.current.active || zoomed) return;
+      if (!drag.current.active) return;
       const raw = event.clientX - drag.current.x;
       if (!drag.current.locked) {
          if (Math.abs(raw) < 8) return;
@@ -114,8 +116,19 @@ export const Gallery = reaxper(() => {
       if (!drag.current.active) return;
       const raw = event.clientX - drag.current.x;
       const elapsed = performance.now() - drag.current.t;
+      skipClick.current = drag.current.locked;
       drag.current.active = false;
       finishDrag(raw, elapsed);
+   };
+   const onStageClick = (event: React.MouseEvent<HTMLDivElement>) => {
+      if (skipClick.current) {
+         skipClick.current = false;
+         return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest('button, a, img, video')) return;
+      if (!target.closest('.tn-gallery-frame')) return;
+      closeBoth();
    };
 
    const save = async (indexes: number[]) => {
@@ -128,6 +141,10 @@ export const Gallery = reaxper(() => {
       } finally {
          setSaving(null);
       }
+   };
+   const openOriginal = () => {
+      if (!slide || !canSave(slide)) return;
+      window.open(slide.downloadUrl, '_blank', 'noopener,noreferrer');
    };
    const copyImage = async () => {
       if (!slide) return;
@@ -149,7 +166,7 @@ export const Gallery = reaxper(() => {
             <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={gallery.close}><X size={20} /></button>
             <div className="tn-gallery-count" aria-live="polite">{safeIndex + 1} / {slides.length}</div>
             <div className="tn-gallery-tools">
-               {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-pressed={zoomed} aria-label={zoomed ? t('fit') : t('actualSize')} onClick={() => setZoomed(value => !value)}>{zoomed ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}
+               <button type="button" className="tn-gallery-icon" aria-label={t('openOriginal')} disabled={!canSave(slide)} onClick={openOriginal}><SquareArrowOutUpRight size={18} /></button>
                {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-label={t('copyImage')} disabled={!canSave(slide) || saving !== null} onClick={() => void copyImage()}><Copy size={18} /></button>}
                <button type="button" className="tn-gallery-text" disabled={!canSave(slide) || saving !== null} onClick={() => void save([safeIndex])}><Download size={16} />{saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download')}</button>
                {savable.length > 1 && <button type="button" className="tn-gallery-text" disabled={saving !== null} onClick={() => void save(savable)}>{t('downloadAll')}</button>}
@@ -158,7 +175,7 @@ export const Gallery = reaxper(() => {
          <div
             className="tn-gallery-stage"
             ref={stageRef}
-            data-zoomed={zoomed}
+            onClick={onStageClick}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -177,7 +194,7 @@ export const Gallery = reaxper(() => {
                }}
             >
                {slides.map((item, itemIndex) => (
-                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} zoomed={zoomed && itemIndex === safeIndex} current={itemIndex === safeIndex} />
+                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} />
                ))}
             </div>
          </div>
@@ -203,17 +220,14 @@ export const Gallery = reaxper(() => {
    );
 });
 
-const SlideView = ({ slide, width, zoomed, current }: { slide: GallerySlide; width: number; zoomed: boolean; current: boolean }) => (
-   <div className="tn-gallery-slide" data-zoomed={zoomed} style={{ width: width || '100%' }}>
-      {slide.kind === 'photo' || !canSave(slide) ? (
-         <img
-            src={zoomed ? slide.downloadUrl || slide.full || slide.thumb : slide.full || slide.thumb}
-            alt={slide.alt}
-            draggable={false}
-            style={zoomed ? { width: slide.width > 0 ? slide.width : '160%', maxWidth: 'none', maxHeight: 'none' } : undefined}
-         />
-      ) : (
-         <video src={slide.full} poster={slide.thumb || undefined} controls playsInline loop={slide.kind === 'gif'} muted={slide.kind === 'gif'} autoPlay={current && slide.kind === 'gif'} preload="metadata" />
-      )}
+const SlideView = ({ slide, width, current }: { slide: GallerySlide; width: number; current: boolean }) => (
+   <div className="tn-gallery-slide" style={{ width: width || '100%' }}>
+      <div className="tn-gallery-frame">
+         {slide.kind === 'photo' || !canSave(slide) ? (
+            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} />
+         ) : (
+            <video src={slide.full} poster={slide.thumb || undefined} controls playsInline loop={slide.kind === 'gif'} muted={slide.kind === 'gif'} autoPlay={current && slide.kind === 'gif'} preload="metadata" />
+         )}
+      </div>
    </div>
 );

@@ -99,8 +99,7 @@ export const messages = {
    imageCopied: ['Image copied', '图片已复制', '画像をコピーしました', '이미지를 복사했습니다', 'Imagen copiada', 'Image copiée', 'Bild kopiert', 'Imagem copiada'],
    previousMedia: ['Previous', '上一张', '前へ', '이전', 'Anterior', 'Précédent', 'Zurück', 'Anterior'],
    nextMedia: ['Next', '下一张', '次へ', '다음', 'Siguiente', 'Suivant', 'Weiter', 'Próxima'],
-   actualSize: ['Actual size', '原始尺寸', '原寸', '원본 크기', 'Tamaño real', 'Taille réelle', 'Originalgröße', 'Tamanho original'],
-   fit: ['Fit', '适合窗口', '画面に合わせる', '화면에 맞추기', 'Ajustar', 'Ajuster', 'Einpassen', 'Ajustar'],
+   openOriginal: ['Open original', '打开原图', '元のファイルを開く', '원본 열기', 'Abrir original', 'Ouvrir l’original', 'Original öffnen', 'Abrir original'],
    signIn: ['Sign in to X first', '请先登录 X', '先に X にログインしてください', '먼저 X에 로그인하세요', 'Inicia sesión en X', 'Connectez-vous à X', 'Zuerst bei X anmelden', 'Entre no X primeiro'],
 } as const satisfies Record<string, Row>;
 

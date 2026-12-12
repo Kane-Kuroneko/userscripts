@@ -1,6 +1,9 @@
 .tn-gallery {
    position: fixed;
-   inset: 0;
+   top: 0;
+   bottom: 0;
+   left: 0;
+   right: 0;
    z-index: 100000;
    display: flex;
    flex-direction: column;
@@ -10,7 +13,9 @@
    user-select: none;
 }
 
-#layers > #twitter-ninja-root .tn-gallery { z-index: 100000; }
+#twitter-ninja-root:has(.tn-drawer-layer[data-position="right"][data-open="true"]) .tn-gallery { right: var(--tn-drawer-size); }
+#twitter-ninja-root:has(.tn-drawer-layer[data-position="left"][data-open="true"]) .tn-gallery { left: var(--tn-drawer-size); }
+#layers > #twitter-ninja-root .tn-gallery { z-index: 1; }
 
 .tn-gallery-bar {
    display: flex;
@@ -62,19 +67,14 @@
 .tn-gallery-icon:disabled,
 .tn-gallery-text:disabled,
 .tn-gallery-nav:disabled { opacity: .35; cursor: default; }
-.tn-gallery-icon[aria-pressed="true"] { background: #fff; color: #000; }
 
 .tn-gallery-stage {
    position: relative;
    flex: 1 1 auto;
    min-height: 0;
    overflow: hidden;
-   cursor: grab;
    touch-action: none;
 }
-
-.tn-gallery[data-dragging="true"] .tn-gallery-stage { cursor: grabbing; }
-.tn-gallery-stage[data-zoomed="true"] { cursor: auto; touch-action: auto; }
 
 .tn-gallery-track {
    display: flex;
@@ -84,28 +84,40 @@
 }
 
 .tn-gallery-slide {
-   display: grid;
+   position: relative;
    flex: 0 0 auto;
-   place-items: center;
    height: 100%;
    overflow: hidden;
 }
 
-.tn-gallery-slide[data-zoomed="true"] {
-   display: block;
-   overflow: auto;
-   text-align: center;
+.tn-gallery-frame {
+   position: absolute;
+   inset: 0;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   min-width: 0;
+   min-height: 0;
+   overflow: hidden;
 }
 
-.tn-gallery-slide img,
-.tn-gallery-slide video {
+.tn-gallery-frame img,
+.tn-gallery-frame video {
+   position: absolute;
+   top: 50%;
+   left: 50%;
+   display: block;
+   width: auto;
+   height: auto;
    max-width: 100%;
    max-height: 100%;
    object-fit: contain;
-   pointer-events: none;
+   transform: translate(-50%, -50%);
 }
 
-.tn-gallery-slide video { pointer-events: auto; background: #000; }
+.tn-gallery-frame img { cursor: grab; }
+.tn-gallery[data-dragging="true"] .tn-gallery-frame img { cursor: grabbing; }
+.tn-gallery-frame video { background: #000; }
 
 .tn-gallery-nav {
    position: absolute;
