@@ -64,6 +64,8 @@ const conf: Configuration = {
                'x.com',
                'twitter.com',
                'api.x.com',
+               'pbs.twimg.com',
+               'video.twimg.com',
                '127.0.0.1',
             ],
             require: runtimeDependencies.map(asset => asset.url),

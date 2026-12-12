@@ -38,7 +38,6 @@ async function verify() {
          let detailReads = 0;
          let searchReads = 0;
          let optInBlocking = true;
-         let rejectFilterWrite = true;
          const restrictionCases = ['blocked reply', 'muted reply', 'tombstone', 'unavailable'].map((text, index) => {
             const tweet = { rest_id: String(201 + index), core: { user_results: { result: {
                rest_id: String(701 + index), core: { screen_name: `restricted_${index}` },
@@ -61,13 +60,7 @@ async function verify() {
                const entries = vars.rawQuery !== 'conversation_id:100' ? [] : vars.cursor ? [hit('205', '100', true), hit('206', '99', true), hit('207', '100', false)] : [hit('207', '100', false), { content: { cursorType: 'Bottom', value: 'next' } }];
                return route.fulfill({ json: { search_by_raw_query: { search_timeline: { timeline: { instructions: [{ entries }] } } } } });
             }
-            if (route.request().url().endsWith('/42/search/searchSafetyReadonly')) return route.fulfill({ json: { optInFiltering: true, optInBlocking } });
-            if (route.request().url().endsWith('/42/search/searchSafety')) {
-               assert.deepEqual(route.request().postDataJSON(), { optInFiltering: true, optInBlocking: false });
-               if (!rejectFilterWrite) optInBlocking = false;
-               return route.fulfill({ status: rejectFilterWrite ? 403 : 200, json: {} });
-            }
-            if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><p>fixture</p></article></body></html>` });
+            if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><div data-testid="tweetText">fixture</div><div><button type="button">Show original</button></div><p>fixture</p></article></body></html>` });
             if (new URL(route.request().url()).pathname === '/i/grok') return route.fulfill({ contentType: 'text/html', body: 'Grok fixture' });
             if (/\/reply_fixture\/status\/\d+$/.test(new URL(route.request().url()).pathname)) return route.fulfill({ contentType: 'text/html', body: 'Quote fixture' });
             if (route.request().url().includes('/TweetDetail?')) {
@@ -266,14 +259,10 @@ async function verify() {
             assert.equal(widths.full, widths.initial);
             await page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') }).click();
             const reveal = page.getByRole('switch', { name: new RegExp(translate(locale, 'showBlockedMutedReplies')) });
-            const disableFilter = page.getByRole('button', { name: translate(locale, 'disableFilter') });
-            await disableFilter.waitFor();
+            assert.equal(await page.locator('.tn-filter-info a').getAttribute('href'), '/settings/search');
             assert.ok(await reveal.isDisabled());
-            await disableFilter.click();
-            await page.locator('.tn-filter-info').getByRole('button', { name: translate(locale, 'retry') }).click();
-            assert.ok(await reveal.isDisabled());
-            rejectFilterWrite = false;
-            await disableFilter.click();
+            optInBlocking = false;
+            await page.locator('main').evaluate(main => main.dispatchEvent(new CustomEvent('fixture-search-setting', { detail: false })));
             await page.locator('.tn-filter-info').waitFor({ state: 'detached' });
             assert.ok(await reveal.isEnabled());
             const initialReads = detailReads;
@@ -356,13 +345,37 @@ async function verify() {
                await button.click();
                assert.equal(await button.getAttribute('aria-pressed'), 'false');
             }
-            const bookmark = page.locator('.tn-reply [data-tone="bookmark"]');
-            for (const control of [bookmark, page.locator('.tn-reply [data-tone="like"]')]) {
-               const [post] = await Promise.all([context.waitForEvent('page'), control.click()]);
-               await post.waitForURL('**/i/web/status/101');
-               await post.close();
-               assert.equal(await control.getAttribute('aria-pressed'), 'false');
+            for (const tone of ['bookmark', 'like'] as const) {
+               const control = page.locator(`.tn-reply [data-tone="${tone}"]`).first();
+               assert.equal(await control.getAttribute('data-action-source'), 'entity');
+               const pressed = (value: string) => page.waitForFunction(
+                  ([name, expected]) => document.querySelector(`.tn-reply [data-tone="${name}"]`)?.getAttribute('aria-pressed') === expected,
+                  [tone, value] as const,
+               );
+               await control.click();
+               await pressed('true');
+               await control.click();
+               await pressed('false');
             }
+            assert.equal(context.pages().length, 1);
+            await page.locator('body > article').evaluate(article => {
+               const button = [...article.querySelectorAll('button')].find(item => item.textContent === 'Show original');
+               button?.addEventListener('click', () => {
+                  const text = article.querySelector('[data-testid="tweetText"]');
+                  if (!text || !button) return;
+                  const showingOriginal = button.textContent === 'Show original';
+                  button.textContent = showingOriginal ? 'Translate post' : 'Show original';
+                  text.textContent = showingOriginal ? 'translated fixture' : 'fixture';
+               });
+            });
+            const graftTranslation = page.locator('.tn-graft [data-tn-translation]');
+            await graftTranslation.click();
+            await page.waitForFunction(() => document.querySelector('body > article [data-testid="tweetText"]')?.textContent === 'translated fixture');
+            assert.equal(await page.locator('.tn-graft [data-testid="tweetText"]').innerText(), 'translated fixture');
+            assert.equal(await graftTranslation.innerText(), 'Translate post');
+            await graftTranslation.click();
+            await page.waitForFunction(() => document.querySelector('.tn-graft [data-testid="tweetText"]')?.textContent === 'fixture');
+            assert.equal(context.pages().length, 1);
             for (const [selector, id] of [['.tn-reply', '101'], ['.tn-focal-footer', '100']]) {
                const button = page.locator(`${selector} [data-tone="retweet"]`);
                const before = postWrites.length;
@@ -520,7 +533,7 @@ async function verify() {
                const store = main.__reactFiber$fixture.memoizedProps.value.store;
                store.subscribe(() => {
                   const previous = detail.props;
-                  detail.props = {...previous, tweet:{...tweet,user:{...tweet.user,blocking:store.getState().get('456') === true}}};
+                  detail.props = {...previous, tweet:{...tweet,user:{...tweet.user,blocking:store.getState().users.get('456') === true}}};
                   detail.componentDidUpdate(previous);
                });
                const caret = article.querySelector('button');
@@ -542,6 +555,7 @@ async function verify() {
             await page.locator('main').evaluate(node => node.dispatchEvent(new CustomEvent('fixture-native-block', { detail: false })));
             await article.locator('.tn-badge[data-kind="blocked"]').waitFor({ state: 'detached' });
             nativeRestrictions = true;
+            await page.locator('main').evaluate(main => main.dispatchEvent(new CustomEvent('fixture-react-ready', { detail: false })));
             await page.evaluate(`(() => {
                const node = document.querySelector('main article:last-of-type');
                const column = document.createElement('div');
@@ -576,6 +590,10 @@ async function verify() {
                list.forceUpdate();
             })()`);
             const supplement = page.locator('[data-testid="primaryColumn"] [role="region"]');
+            await supplement.getByText('normal-200').waitFor();
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            assert.equal(await supplement.locator('[data-cell^="tn-"]').count(), 0);
+            await page.locator('main').evaluate(main => main.dispatchEvent(new CustomEvent('fixture-react-ready', { detail: true })));
             await supplement.getByText('row-201').waitFor();
             assert.ok(await supplement.getByText('row-202').isVisible());
             assert.equal(await supplement.locator('details, summary').count(), 0);

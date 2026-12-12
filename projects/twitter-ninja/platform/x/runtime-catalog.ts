@@ -40,6 +40,7 @@ export interface Catalog {
    communityAuthority?: ModuleRef;
    communityRole?: ModuleRef;
    replyCell?: ModuleRef;
+   knownFollowers?: ModuleRef;
    ambiguous: string[];
    cacheSnapshot: Map<string, unknown>;
 }
@@ -130,6 +131,7 @@ export function scanCatalog(load: ModuleLoad): Catalog {
          if (isObject(value) && hasMethods(value, ['Y9'])) recordRole('communityAuthority', id, slot);
          if (isObject(value) && hasMethods(value, ['hz'])) recordRole('communityRole', id, slot);
          if (isReplyCell(value)) recordRole('replyCell', id, slot);
+         if (isKnownFollowersModule(value)) recordRole('knownFollowers', id, slot);
       }
       for (const [slot, value] of exportValues(exported)) {
          if (isConversationFactory(value)) recordRole('conversation', id, slot);
@@ -169,6 +171,7 @@ export function scanCatalog(load: ModuleLoad): Catalog {
       communityAuthority: optionalRef(roles.get('communityAuthority'), roleRefs),
       communityRole: optionalRef(roles.get('communityRole'), roleRefs),
       replyCell: optionalRef(roles.get('replyCell'), roleRefs),
+      knownFollowers: getRole('knownFollowers'),
       ambiguous,
       cacheSnapshot: new Map(Object.keys(cache).map(id => [id, cache[id]?.exports])),
    };
@@ -211,6 +214,17 @@ function isReplyCell(value: unknown) {
    try { source = Function.prototype.toString.call(field(value, 'a6')); }
    catch { return false; }
    return source.includes('displayBlocked') && source.includes('tweetId');
+}
+
+function isKnownFollowersModule(value: unknown) {
+   if (!isObject(value)) return false;
+   return Object.values(value).some(item => {
+      if (typeof item !== 'function') return false;
+      let source = '';
+      try { source = Function.prototype.toString.call(item); }
+      catch { return false; }
+      return source.includes('FETCH_KNOWN_FOLLOWERS') && source.includes('fetchFollowersYouFollow');
+   });
 }
 
 export function factoryFromCatalog(load: ModuleLoad, catalog: Catalog) {

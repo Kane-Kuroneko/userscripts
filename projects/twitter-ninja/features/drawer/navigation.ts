@@ -1,3 +1,6 @@
+import { galleryClickTarget } from '../gallery/media';
+import { openGalleryFrom } from '../gallery/open';
+import { reaxel_Gallery } from '../gallery/reaxel';
 import { reaxel_Drawer } from './reaxel';
 import { articleId, closestQuote, quotedId, statusId } from './tweet-target';
 
@@ -5,7 +8,17 @@ export function installDrawerNavigation() {
    const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target;
-      if (!(target instanceof Element) || target.closest('#twitter-ninja-root, button, [role="button"], video, [data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="tweetPhoto"], [data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"]')) return;
+      if (!(target instanceof Element) || target.closest('#twitter-ninja-root')) return;
+      const media = galleryClickTarget(target);
+      if (media) {
+         const opened = openGalleryFrom(target);
+         if (!opened) return;
+         event.preventDefault();
+         event.stopPropagation();
+         reaxel_Drawer.open(opened.tweetId, opened.article ?? undefined, opened.quoteOf || undefined);
+         return;
+      }
+      if (control || target.closest('[data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"]')) return;
       if (window.getSelection()?.toString()) return;
       const article = target.closest('article');
       if (!article) return;
@@ -21,7 +34,7 @@ export function installDrawerNavigation() {
       reaxel_Drawer.open(id, !quote && id === parentId ? article : undefined, quote ? parentId : undefined);
    };
    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !reaxel_Drawer.store.depth || document.querySelector('.tn-panel-layer')) return;
+      if (event.key !== 'Escape' || !reaxel_Drawer.store.depth || document.querySelector('.tn-panel-layer') || reaxel_Gallery.store.opened) return;
       if (Array.from(document.querySelectorAll('#layers [role="menu"], #layers [aria-modal="true"], #layers [data-testid="sheetDialog"]')).some(node => !node.closest('#twitter-ninja-root'))) return;
       event.preventDefault();
       event.stopPropagation();
@@ -31,6 +44,7 @@ export function installDrawerNavigation() {
    const options = { capture: true, signal: controller.signal };
    document.addEventListener('click', onClick, options);
    document.addEventListener('keydown', onKey, options);
-   window.addEventListener('popstate', reaxel_Drawer.close, options);
+   const leavePage = () => { reaxel_Gallery.close(); reaxel_Drawer.close(); };
+   window.addEventListener('popstate', leavePage, options);
    return () => { controller.abort(); reaxel_Drawer.close(); };
 }

@@ -90,6 +90,17 @@ export const messages = {
    saved: ['Bookmark added', '已加入书签', 'ブックマークに追加しました', '북마크 추가됨', 'Guardado', 'Signet ajouté', 'Lesezeichen hinzugefügt', 'Salvo nos itens favoritos'],
    unsaved: ['Bookmark removed', '已移出书签', 'ブックマークを削除しました', '북마크 삭제됨', 'Eliminado de guardados', 'Signet supprimé', 'Lesezeichen entfernt', 'Removido dos itens salvos'],
    copied: ['Link copied', '链接已复制', 'リンクをコピーしました', '링크 복사됨', 'Enlace copiado', 'Lien copié', 'Link kopiert', 'Link copiado'],
+   gallery: ['Media', '媒体', 'メディア', '미디어', 'Multimedia', 'Média', 'Medien', 'Mídia'],
+   download: ['Download', '下载', 'ダウンロード', '다운로드', 'Descargar', 'Télécharger', 'Herunterladen', 'Baixar'],
+   downloadAll: ['Download all', '全部下载', 'すべて保存', '모두 저장', 'Descargar todo', 'Tout télécharger', 'Alle herunterladen', 'Baixar tudo'],
+   downloading: ['Downloading {n} of {total}', '正在下载 {n}/{total}', '{total} 件中 {n} 件を保存中', '{total}개 중 {n}개 저장 중', 'Descargando {n} de {total}', 'Téléchargement {n} sur {total}', '{n} von {total} wird geladen', 'Baixando {n} de {total}'],
+   savedFile: ['Saved', '已保存', '保存しました', '저장됨', 'Guardado', 'Enregistré', 'Gespeichert', 'Salvo'],
+   copyImage: ['Copy image', '复制图片', '画像をコピー', '이미지 복사', 'Copiar imagen', 'Copier l’image', 'Bild kopieren', 'Copiar imagem'],
+   imageCopied: ['Image copied', '图片已复制', '画像をコピーしました', '이미지를 복사했습니다', 'Imagen copiada', 'Image copiée', 'Bild kopiert', 'Imagem copiada'],
+   previousMedia: ['Previous', '上一张', '前へ', '이전', 'Anterior', 'Précédent', 'Zurück', 'Anterior'],
+   nextMedia: ['Next', '下一张', '次へ', '다음', 'Siguiente', 'Suivant', 'Weiter', 'Próxima'],
+   actualSize: ['Actual size', '原始尺寸', '原寸', '원본 크기', 'Tamaño real', 'Taille réelle', 'Originalgröße', 'Tamanho original'],
+   fit: ['Fit', '适合窗口', '画面に合わせる', '화면에 맞추기', 'Ajustar', 'Ajuster', 'Einpassen', 'Ajustar'],
    signIn: ['Sign in to X first', '请先登录 X', '先に X にログインしてください', '먼저 X에 로그인하세요', 'Inicia sesión en X', 'Connectez-vous à X', 'Zuerst bei X anmelden', 'Entre no X primeiro'],
 } as const satisfies Record<string, Row>;
 

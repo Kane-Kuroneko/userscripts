@@ -99,6 +99,17 @@ test('catalog cache is keyed by build id and module count', () => {
    assert.equal(changed.operations.get('SearchTimeline')?.queryId, 'changed');
 });
 
+test('known followers module is recognized from its action text', () => {
+   const catalog = scanCatalog(loadFrom({
+      9: { exports: {
+         fetch(id: string) { return `FETCH_KNOWN_FOLLOWERS ${id} fetchFollowersYouFollow`; },
+         list() { return 'profile_image_url_https'; },
+         count() { return 'knownFollowersCount'; },
+      } },
+   }));
+   assert.deepEqual(catalog.knownFollowers, { id: '9', slot: 'root' });
+});
+
 test('catalog records the actual export slot for user actions', () => {
    const users = { block() {}, unblock() {}, follow() {}, select() {}, fetchOneIfNeeded() {}, selectViewerUser() {} };
    const catalog = scanCatalog(loadFrom({ 41: { exports: { A: users } } }));

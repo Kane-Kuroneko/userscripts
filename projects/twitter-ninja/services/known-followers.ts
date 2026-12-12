@@ -1,45 +1,58 @@
-import { getCurrentUserId } from '../platform/x/auth';
-import { getPageClient } from '../platform/x/web-client';
+/**
+ * 共同关注走 X 的 FETCH_KNOWN_FOLLOWERS thunk。
+ * 导出函数名会随构建变化，只按函数体里的官方标记识别。
+ */
+
+import { runtime } from '../platform/x/page-bridge';
+import { moduleFromCatalog, scriptDispatch } from '../platform/x/runtime-catalog';
 
 export interface KnownFollowers {
    users: { name: string; avatar: string }[];
    total: number;
 }
 
-const cache = new Map<string, { expires: number; result: Promise<KnownFollowers | null> }>();
-
-interface Endpoint {
-   get(path: string, params: Record<string, string | boolean | number>, options: object): Promise<{
-      users?: { name?: string; profile_image_url_https?: string }[]; total_count?: number;
-   }>;
+interface UserRow {
+   name?: string;
+   profile_image_url_https?: string;
 }
 
-export function getKnownFollowers(userId: string): Promise<KnownFollowers | null> {
-   if (!/^\d+$/.test(userId)) return Promise.resolve(null);
-   const key = `${getCurrentUserId()}:${userId}`;
-   const cached = cache.get(key);
-   if (cached && cached.expires > Date.now()) return cached.result;
-   const client = getPageClient<Endpoint>('get');
-   if (!client) return Promise.resolve(null);
-   const result = client.get('friends/following/list', {
-      include_profile_interstitial_type: 1, include_blocking: 1, include_blocked_by: 1, include_followed_by: 1,
-      include_want_retweets: 1, include_mute_edge: 1, include_can_dm: 1, include_can_media_tag: 1,
-      include_ext_is_blue_verified: 1, include_ext_verified_type: 1, include_ext_profile_image_shape: 1,
-      skip_status: 1, cursor: -1, user_id: userId, count: 3, with_total_count: true,
-   }, {})
-      .then(data => {
-         if (!Array.isArray(data?.users) || typeof data.total_count !== 'number') throw Error('Missing follower context');
-         const users: KnownFollowers['users'] = [];
-         for (const user of data.users.slice(0, 3)) {
-            if (!user?.name || !user.profile_image_url_https) continue;
-            users.push({ name: user.name, avatar: user.profile_image_url_https });
-         }
-         return { users, total: Math.max(0, data.total_count - (data.users.length - users.length)) };
-      }).catch(() => {
-         cache.delete(key);
-         return null;
-      });
-   cache.set(key, { expires: Date.now() + 300_000, result });
-   if (cache.size > 100) cache.delete(cache.keys().next().value!);
-   return result;
+function sourceOf(fn: Function) {
+   try { return Function.prototype.toString.call(fn); }
+   catch { return ''; }
+}
+
+function knownActions() {
+   const found = runtime();
+   if (!found.catalog.knownFollowers || found.catalog.ambiguous.includes('knownFollowers')) throw Error('X known followers unavailable');
+   const bag = moduleFromCatalog(found.load, found.catalog.knownFollowers, 'known followers');
+   if (!bag || typeof bag !== 'object') throw Error('X known followers unavailable');
+   const fns = Object.values(bag as Record<string, unknown>).filter((item): item is Function => typeof item === 'function');
+   const fetch = fns.find(fn => {
+      const source = sourceOf(fn);
+      return source.includes('FETCH_KNOWN_FOLLOWERS') && source.includes('fetchFollowersYouFollow');
+   });
+   const list = fns.find(fn => fn !== fetch && sourceOf(fn).includes('profile_image_url_https'));
+   const count = fns.find(fn => fn !== fetch && fn !== list && sourceOf(fn).includes('knownFollowersCount'));
+   if (!fetch || !list || !count) throw Error('X known followers unavailable');
+   return { store: found.store, fetch, list, count };
+}
+
+export async function getKnownFollowers(userId: string): Promise<KnownFollowers | null> {
+   if (!/^\d+$/.test(userId)) return null;
+   try {
+      const { store, fetch, list, count } = knownActions();
+      await scriptDispatch(store, fetch(userId));
+      const total = count(store.getState(), userId);
+      const rows = list(store.getState(), userId) as UserRow[] | undefined;
+      if (typeof total !== 'number' || total <= 0 || !Array.isArray(rows)) return null;
+      const users: KnownFollowers['users'] = [];
+      for (const user of rows) {
+         if (!user?.name || !user.profile_image_url_https) continue;
+         users.push({ name: user.name, avatar: user.profile_image_url_https });
+         if (users.length === 3) break;
+      }
+      return users.length ? { users, total } : null;
+   } catch {
+      return null;
+   }
 }

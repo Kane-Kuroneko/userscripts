@@ -7,6 +7,7 @@ import { createReaxable } from 'reaxes';
 import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
 import { bindGraftAuthors } from './Author';
+import { bindGraftTranslation } from './graft-translation';
 import { closestQuote } from './tweet-target';
 import { t } from '../../i18n';
 
@@ -35,7 +36,7 @@ const cloneArticle = (article: HTMLElement) => {
    clone.removeAttribute('id');
    clone.removeAttribute('tabindex');
    clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-   /* 克隆后的按钮没有 React 事件，留着只会误导用户；操作栏统一由 TweetActions 承担 */
+   /* 操作栏的 React 监听不会跟着克隆走，整组交给 TweetActions。翻译按钮留着，稍后绑回官方按钮。 */
    clone.querySelectorAll('[role="group"]').forEach(group => {
       if (group.querySelector('[data-testid="reply"], [data-testid="like"], [data-testid="retweet"]')) {
          group.remove();
@@ -68,6 +69,7 @@ const cloneArticle = (article: HTMLElement) => {
    }
    if (caret && grok) grok.remove();
    if (anchor) anchor.replaceWith(tools);
+   bindGraftTranslation(article, clone);
    wrapper.appendChild(clone);
    return { element: wrapper, tools: anchor ? tools : null, bio: name ? bio : null, initialBio };
 };

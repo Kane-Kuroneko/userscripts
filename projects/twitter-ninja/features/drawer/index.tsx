@@ -1,11 +1,13 @@
 /**
  * 抽屉视图
- * 原帖保留 X 的真实 DOM（媒体、引用卡、富文本），操作栏由 React 接管；
+ * 原帖保留 X 的真实 DOM（媒体、引用卡、富文本）。克隆没有 React 监听：
+ * 操作栏、引用、链接和翻译按钮由抽屉接管，翻译点击转回官方按钮。
  * 回复区用解析后的数据渲染等价富文本，避免克隆不存在的节点。
  */
 
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { Maximize2 } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from './reaxel';
 import type { DrawerPage } from './page';
@@ -15,13 +17,18 @@ import { reaxel_SettingsPanel } from '../settings/reaxel';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
+import { activateGraftTranslation } from './graft-translation';
 import { openPostInGrok } from './grok';
+import { showToast } from '../../services/toast.service';
 import { AuthorAvatar, AuthorName } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
 import { ItemTools } from './ItemTools';
 import { blockActions } from '../../platform/x/block-actions';
 import { mergeReplies, SearchStatus, useReplySearch } from '../hidden-content/search-replies';
 import { language, t } from '../../i18n';
+import { galleryClickTarget, slidesFromParsed } from '../gallery/media';
+import { openGalleryFrom } from '../gallery/open';
+import { reaxel_Gallery } from '../gallery/reaxel';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -77,23 +84,39 @@ const RichText = ({ text }: { text: string }) => {
    );
 };
 
-const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
+const MediaStrip = ({ media, tweetId }: { media: TweetMedia[]; tweetId: string }) => {
    if (media.length === 0) return null;
+   const visible = media.slice(0, 4);
+   const slides = slidesFromParsed(visible);
+   const open = (index: number) => { if (slides.length) reaxel_Gallery.open(slides, index, tweetId); };
    return (
-      <div className="tn-media" data-count={Math.min(media.length, 4)}>
-         {media.slice(0, 4).map((item, index) =>
+      <div className="tn-media" data-count={Math.min(visible.length, 4)}>
+         {visible.map((item, index) =>
             item.kind === 'photo' ? (
-               <img
-                  key={`${item.url}-${index}`}
-                  src={item.url}
-                  alt=""
-                  loading="lazy"
-                  style={media.length === 1 && item.width > 0 && item.height > 0
-                     ? { aspectRatio: `${item.width} / ${item.height}` }
-                     : undefined}
-               />
+               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('gallery')} onClick={event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  open(index);
+               }}>
+                  <img
+                     src={item.url}
+                     alt=""
+                     draggable={false}
+                     loading="lazy"
+                     style={visible.length === 1 && item.width > 0 && item.height > 0
+                        ? { aspectRatio: `${item.width} / ${item.height}` }
+                        : undefined}
+                  />
+               </button>
             ) : (
-               <video key={`${item.url}-${index}`} src={item.url} poster={item.poster} controls preload="none" />
+               <div key={`${item.url}-${index}`} className="tn-media-frame">
+                  <video src={item.url} poster={item.poster} controls preload="none" />
+                  <button type="button" className="tn-media-expand" aria-label={t('gallery')} onClick={event => {
+                     event.preventDefault();
+                     event.stopPropagation();
+                     open(index);
+                  }}><Maximize2 size={16} /></button>
+               </div>
             ),
          )}
       </div>
@@ -128,7 +151,7 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet | null }) => (
       </header>
       {tweet && <>
       <RichText text={tweet.text} />
-      <MediaStrip media={tweet.media} />
+      <MediaStrip media={tweet.media} tweetId={tweet.id} />
       <QuoteCard quote={tweet.quote} /></>}
    </article>
 );
@@ -158,7 +181,7 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
             <ItemTools tweet={reply} />
          </header>
          <RichText text={reply.text} />
-         <MediaStrip media={reply.media} />
+         <MediaStrip media={reply.media} tweetId={reply.id} />
          <QuoteCard quote={reply.quote} />
          <TweetActions tweet={reply} compact />
       </div>
@@ -194,7 +217,21 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
       if (target.closest('.tn-item-tools')) return;
       if (target.closest('a[data-tn-profile]')) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
-      if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
+      const media = galleryClickTarget(target);
+      if (media) {
+         event.preventDefault();
+         event.stopPropagation();
+         openGalleryFrom(target);
+         return;
+      }
+
+      const translation = target.closest('[data-tn-translation]');
+      if (translation) {
+         event.preventDefault();
+         event.stopPropagation();
+         if (!activateGraftTranslation(translation)) showToast(t('unavailable'));
+         return;
+      }
 
       const box = closestQuote(target);
       if (target.closest('button[aria-label*="grok" i], [role="button"][aria-label*="grok" i]')) {

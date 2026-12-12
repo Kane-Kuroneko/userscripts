@@ -1,6 +1,6 @@
 /**
  * 关注关系徽章
- * 关系数据来自 UserByScreenName 的 legacy 字段，单次请求同时拿到资料与关系。
+ * 关系数据来自 X 用户实体，不自己发 GraphQL。
  * 徽章必须与 @handle 处在同一横向 flex 行内，不能塞进 handle 的纵向包装层。
  */
 

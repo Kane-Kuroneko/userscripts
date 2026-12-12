@@ -333,6 +333,37 @@
    background: var(--tn-hint);
 }
 
+.tn-media-hit {
+   display: block;
+   width: 100%;
+   margin: 0;
+   padding: 0;
+   border: 0;
+   background: transparent;
+   cursor: zoom-in;
+}
+
+.tn-media-frame { position: relative; }
+
+.tn-media-expand {
+   position: absolute;
+   z-index: 1;
+   inset-block-start: 8px;
+   inset-inline-end: 8px;
+   display: grid;
+   width: 32px;
+   height: 32px;
+   place-items: center;
+   border: 0;
+   border-radius: 50%;
+   background: rgba(15, 20, 25, .65);
+   color: #fff;
+   cursor: pointer;
+}
+
+.tn-drawer-graft [data-testid="tweetPhoto"],
+.tn-drawer-graft [data-testid="videoPlayer"] { cursor: zoom-in; }
+
 .tn-focal-footer {
    padding: 2px 16px 10px;
    border-bottom: 1px solid var(--tn-border);

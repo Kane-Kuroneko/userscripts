@@ -1,14 +1,16 @@
 /**
  * 推文操作栏
- * 抽屉里的原帖与每条回复共用同一套按钮，状态与 X 的 GraphQL mutation 对齐。
+ * 抽屉里的原帖与每条回复共用同一套按钮。
+ * 原页还有官方按钮时点击它；没有时派发 X 推文实体的 like / bookmark。
  */
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { reaxper } from 'reaxes-react';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { activateNative, useNativeActions } from './native-actions';
+import { postActions, readPost, togglePostAction, type PostAction } from '../../platform/x/post-actions';
 import { RepostMenu } from './RepostMenu';
 
 const formatCount = (value: number): string => {
@@ -43,13 +45,53 @@ interface TweetActionsProps {
    compact?: boolean;
 }
 
+const postSnapshots = new Map<string, ReturnType<typeof readPost>>();
+const samePost = (prev: ReturnType<typeof readPost>, next: ReturnType<typeof readPost>) =>
+   prev?.favorited === next?.favorited && prev?.bookmarked === next?.bookmarked && prev?.favoriteCount === next?.favoriteCount && (prev === undefined) === (next === undefined);
+
+const usePostState = (id: string) => useSyncExternalStore(subscribePost, () => {
+   const next = readPost(id);
+   const prev = postSnapshots.get(id);
+   if ((prev !== undefined && samePost(prev, next)) || (prev === undefined && next === undefined)) return prev;
+   postSnapshots.set(id, next);
+   return next;
+});
+
+const postListeners = new Set<() => void>();
+let unsubscribePost: (() => void) | undefined;
+
+const subscribePost = (listener: () => void) => {
+   postListeners.add(listener);
+   if (!unsubscribePost) {
+      try { unsubscribePost = postActionsSubscribe(); }
+      catch { unsubscribePost = () => undefined; }
+   }
+   return () => {
+      postListeners.delete(listener);
+      if (postListeners.size) return;
+      unsubscribePost?.();
+      unsubscribePost = undefined;
+      postSnapshots.clear();
+   };
+};
+
+const postActionsSubscribe = () => postActions().subscribe(() => postListeners.forEach(notify => notify()));
+
 export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsProps) => {
    const native = useNativeActions(tweet.id);
-   const liked = native?.like ? native.liked : tweet.favorited;
-   const likes = Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited));
-   const bookmarked = native?.bookmark ? native.bookmarked : tweet.bookmarked;
+   const entity = usePostState(tweet.id);
+   const liked = native?.like ? native.liked : entity ? entity.favorited : tweet.favorited;
+   const likes = native?.like || !entity || entity.favoriteCount === undefined
+      ? Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited))
+      : Math.max(0, entity.favoriteCount);
+   const bookmarked = native?.bookmark ? native.bookmarked : entity ? entity.bookmarked : tweet.bookmarked;
    const permalink = `https://x.com/i/web/status/${tweet.id}`;
    const openPost = () => window.open(permalink, '_blank', 'noopener,noreferrer');
+   const toggle = (action: PostAction) => {
+      void togglePostAction(tweet.id, action).catch(error => {
+         showToast(t('failed', { action: t(action) }), error instanceof Error ? error.message : '');
+      });
+   };
 
    const share = async (): Promise<void> => {
       const url = `https://x.com/${tweet.handle}/status/${tweet.id}`;
@@ -91,8 +133,9 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             data-active={liked ? 'true' : 'false'}
             aria-label={t('like')}
             aria-pressed={liked}
-            title={native?.like ? t('like') : t('onX')}
-            onClick={() => native?.like ? activateNative(native.like, tweet.id) : openPost()}
+            data-action-source={native?.like ? 'native-button' : 'entity'}
+            title={t('like')}
+            onClick={() => native?.like ? activateNative(native.like, tweet.id) : toggle('like')}
          >
             <span className="tn-action-ring">
                <Icon name={liked ? 'liked' : 'like'} />
@@ -116,12 +159,12 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             type="button"
             className="tn-action"
             data-tone="bookmark"
-            data-action-source={native?.bookmark ? 'native-button' : 'permalink'}
+            data-action-source={native?.bookmark ? 'native-button' : 'entity'}
             data-active={bookmarked ? 'true' : 'false'}
             aria-label={t('bookmark')}
-            title={native?.bookmark ? t('bookmark') : t('onX')}
+            title={t('bookmark')}
             aria-pressed={bookmarked}
-            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : openPost()}
+            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : toggle('bookmark')}
          >
             <span className="tn-action-ring">
                <Icon name={bookmarked ? 'bookmarked' : 'bookmark'} />

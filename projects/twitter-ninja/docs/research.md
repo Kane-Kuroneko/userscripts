@@ -13,13 +13,15 @@
 
 ## 收藏、转发与更多菜单
 
-- 同帖原生收藏按钮存在时优先使用。未挂载的回复可能没有原生组件所需的实体；脚本自行发送收藏请求曾返回 404，具体传输差异未确定。[操作适配器](../platform/x/post-actions.ts)复用页面客户端，集中校验收藏的 `Done` 回执，以及普通转发、撤销转发各自的结果字段。失败不自动重发。
-- **验证边界**：编译后的收藏适配器对非帖主回复完成真实收藏与撤销，独立原生详情页核对过结果。普通转发、撤销和失败回滚有模拟回归；未以公开转发作为实机证据。
+- 2026-12-02 对照构建 `main.ada5a435d2606b2aa.js`：点赞按钮的 DOM `onClick` 只是通用按压包装，真正的写入在推文实体模块的 `like` / `unlike`。该 thunk 先按 `favorited` 做乐观更新，再由 `withEndpoint().like` 调用 `FavoriteTweet`；失败走 redux-optimist 回滚。`bookmark` / `unbookmark` 同结构。实体不在 store 时 `canPerformAction` 读不到帖子，必须先 `fetchOneIfNeeded`。脚本派发这两个 thunk，不自己组请求。以前自行发送收藏请求出现过 404。
+- 同帖原生按钮仍优先：`button.click()` 会带上时间线组件里的推广曝光参数，实体 thunk 只有 id。按钮卸掉后才派发实体动作。普通转发仍打开原帖，不走 `retweet`。
+- **验证边界**：冒烟测试里，没有原生按钮的回复点赞和收藏只改实体桩，不打开新标签，也不命中 FavoriteTweet 路由。真机尚未在登录会话里点完一次点赞再撤销。
+- 自动翻译控件不在主包里。英文文案在 `i18n/en`（`Show original`、`Translate post`、`Translated from …`）。克隆节点没有监听；抽屉把该按钮的点击转给仍连接的官方按钮，再把官方正文同步回来。官方按钮已经卸掉时不调用 `fetchTranslation`，那是 strato 网络接口。
 - [更多菜单](../platform/x/post-menu.ts)使用网页自身的 React、上下文和推文实体。Tampermonkey 沙箱的 `window` 可能没有页面模块注册表。打开前核对推文 ID 和作者 ID，避免误用其他帖子的菜单。该构建的加载器为 `432623`、推文实体为 `140401`。
 - [快捷拉黑](../platform/x/block-actions.ts)与原生菜单使用同一用户实体模块 `41738`。已安装脚本实测：在 `/home` 抽屉快捷拉黑后，原生菜单显示对应作者的 Unblock；在菜单确认解除后，快捷按钮恢复。另开原生资料页显示 Follow。整个往返未发评论。
 
 ## 关注与悬浮资料卡
 
-- 旧的 `friendships/show` 路径出现过 403。`UserByScreenName` 可同时返回作者 ID、简介与关系。原生关注按钮变化通过用户 ID 与 handle 对齐徽章；关注回执字段缺失时需要区分「未关注」和「未知」。
-- [共同关注者](../services/known-followers.ts)借用页面客户端读取 `friends/following/list`，请求最多三人及总人数。缺姓名或头像的结果不展示；超过三人时列前两名及其余人数。整行进入 `/<handle>/followers_you_follow`。实机对照样本显示两张头像和 “Followed by Max For AI and AJ”。
+- 悬浮卡的资料来自用户实体 `fetchOneByScreenNameIfNeeded` 和 `selectByScreenName`。关注、取消关注、撤回申请分别派发 `follow(id, {})`、`unfollow`、`cancelPendingFollow`。当前构建 `main.ada5a435d2606b2aa.js` 里，`follow` 先看实体的 `protected`：普通账号走 `_unprotectedFollow` 并把 `following` 设为 true，受保护账号走 `_protectedFollow` 并写入 `follow_request_sent`。脚本不自己发 `UserByScreenName`，也不 POST `friendships/create.json`。`following` 不是布尔值时记为未知。原生关注按钮变化仍用用户 ID 与 handle 对齐徽章。
+- [共同关注者](../services/known-followers.ts)派发带 `FETCH_KNOWN_FOLLOWERS` 和 `fetchFollowersYouFollow` 的官方 thunk，再读它选出的姓名、头像和人数。缺姓名或头像的结果不展示；超过三人时列前两名及其余人数。整行进入 `/<handle>/followers_you_follow`。实机对照样本显示两张头像和 “Followed by Max For AI and AJ”。
 - 原生 Profile Summary 在 X 内嵌面板打开；抽屉版在新标签打开 Grok，以保留当前阅读位置。悬浮卡关注/取消关注的一次点击和失败回滚已有模拟验证，不能据此认定真实账号写入成功。

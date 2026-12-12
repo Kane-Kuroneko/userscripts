@@ -8,6 +8,7 @@ import { installPageHook } from './platform/x/page-bridge';
 import { reaxel_SettingsPanel } from './features/settings/reaxel';
 import { reaxel_Settings } from './state/settings';
 import { Drawer } from './features/drawer';
+import { Gallery } from './features/gallery/Gallery';
 import { openRequestedQuote } from './features/drawer/quote-compose';
 import { SettingsPanel } from './features/settings/SettingsPanel';
 import { installFeatures } from './app/features';
@@ -47,6 +48,7 @@ const mountReactUI = (): void => {
       <>
          <SettingsPanel />
          <Drawer />
+         <Gallery />
       </>,
    );
 };
