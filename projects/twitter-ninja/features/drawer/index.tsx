@@ -7,7 +7,6 @@
 
 import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Maximize2 } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from './reaxel';
 import type { DrawerPage } from './page';
@@ -26,9 +25,10 @@ import { ItemTools } from './ItemTools';
 import { blockActions } from '../../platform/x/block-actions';
 import { mergeReplies, SearchStatus, useReplySearch } from '../hidden-content/search-replies';
 import { language, t } from '../../i18n';
-import { galleryClickTarget, slidesFromParsed } from '../gallery/media';
+import { galleryClickTarget, officialMediaControl, slidesFromParsed } from '../gallery/media';
 import { openGalleryFrom } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
+import { continuationTime } from '../gallery/playback';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -109,14 +109,18 @@ const MediaStrip = ({ media, tweetId }: { media: TweetMedia[]; tweetId: string }
                   />
                </button>
             ) : (
-               <div key={`${item.url}-${index}`} className="tn-media-frame">
-                  <video src={item.url} poster={item.poster} controls preload="none" />
-                  <button type="button" className="tn-media-expand" aria-label={t('gallery')} onClick={event => {
-                     event.preventDefault();
-                     event.stopPropagation();
-                     open(index);
-                  }}><Maximize2 size={16} /></button>
-               </div>
+               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('play')} onClick={event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const video = event.currentTarget.querySelector('video');
+                  const at = video instanceof HTMLVideoElement ? continuationTime(video.currentTime, video.duration) : 0;
+                  if (video instanceof HTMLVideoElement) video.pause();
+                  if (slides.length) reaxel_Gallery.open(slides, index, tweetId, at);
+               }}>
+                  {item.poster
+                     ? <img src={item.poster} alt="" draggable={false} />
+                     : <video src={item.url} poster={item.poster} muted playsInline preload="metadata" />}
+               </button>
             ),
          )}
       </div>
@@ -216,6 +220,7 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
       if (!target || typeof target.closest !== 'function') return;
       if (target.closest('.tn-item-tools')) return;
       if (target.closest('a[data-tn-profile]')) return;
+      if (officialMediaControl(target)) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
       const media = galleryClickTarget(target);
       if (media) {

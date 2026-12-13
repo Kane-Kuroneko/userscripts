@@ -19,12 +19,23 @@ export interface GallerySlide {
 
 export const MEDIA_QUERY = '[data-testid="tweetPhoto"], [data-testid="videoPlayer"], [data-testid="videoComponent"]';
 
-/** 图片上的敏感内容按钮留给官方；播放器内部的点击改走画廊。 */
+const MEDIA_CONTROL = 'button, [role="button"], [role="slider"], input';
+
+/** 官方播放器的按钮、进度和音量留给官方。包住整个视频的外层链接不算控件。 */
+export function officialMediaControl(target: Element): boolean {
+   const media = target.closest(MEDIA_QUERY);
+   if (!media) return false;
+   const control = target.closest(MEDIA_CONTROL);
+   if (!control || !media.contains(control) || control.querySelector('video')) return false;
+   const kind = media.getAttribute('data-testid');
+   return kind === 'tweetPhoto' || kind === 'videoPlayer' || kind === 'videoComponent';
+}
+
+/** 图片上的敏感内容按钮和视频控件留给官方；点视频画面本身才进画廊。 */
 export function galleryClickTarget(target: Element): Element | null {
    const media = target.closest(MEDIA_QUERY);
    if (media) {
-      const control = target.closest('button, [role="button"]');
-      if (media.getAttribute('data-testid') === 'tweetPhoto' && control && media.contains(control)) return null;
+      if (officialMediaControl(target)) return null;
       return media;
    }
    const image = target.closest('img');
@@ -74,7 +85,7 @@ export function canSave(slide: GallerySlide): boolean {
 }
 
 export function meaningfulAlt(value: string): string {
-   const text = value.replace(/\s+/g, ' ').trim();
+   const text = value.replace(/\s+/g, ' ').trim().replace(/\bembedded video\b/gi, ' ').replace(/\s+/g, ' ').trim();
    return text && !GENERIC_ALT.test(text) ? text : '';
 }
 
@@ -151,11 +162,50 @@ export function slidesFromParsed(media: readonly TweetMedia[]): GallerySlide[] {
    });
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+   return value !== null && typeof value === 'object' ? value as Record<string, unknown> : null;
+}
+
+/** 转推的外层帖子经常没有 mp4，媒体在被转发的那条上。 */
+function visibleTweet(value: unknown, depth = 0): Record<string, unknown> | null {
+   const record = asRecord(value);
+   if (!record || depth > 5) return null;
+   const tweet = record.__typename === 'TweetWithVisibilityResults' ? asRecord(record.tweet) : null;
+   if (tweet) return visibleTweet(tweet, depth + 1);
+   const result = asRecord(record.result);
+   return result && result !== record ? visibleTweet(result, depth + 1) : record;
+}
+
+function statusMedia(record: Record<string, unknown>): RawMedia[] | null {
+   const legacy = asRecord(record.legacy);
+   return mediaList(record.extended_entities) ?? mediaList(legacy?.extended_entities) ?? mediaList(record.entities) ?? mediaList(legacy?.entities);
+}
+
+function hasMp4(groups: RawMedia[] | null): boolean {
+   return !!groups?.some(item => (item.type === 'video' || item.type === 'animated_gif')
+      && (item.video_info?.variants ?? []).some(variant => variant.content_type === 'video/mp4' && typeof variant.url === 'string' && /^https?:\/\//i.test(variant.url)));
+}
+
+export function nestedStatusId(tweet: unknown): string {
+   const record = visibleTweet(tweet);
+   if (!record) return '';
+   const legacy = asRecord(record.legacy);
+   const direct = record.retweeted_status_id_str ?? legacy?.retweeted_status_id_str;
+   if (typeof direct === 'string' && /^\d+$/.test(direct)) return direct;
+   const nested = visibleTweet(record.retweeted_status_result ?? legacy?.retweeted_status);
+   if (!nested || nested === record) return '';
+   const id = nested.rest_id ?? nested.id_str ?? asRecord(nested.legacy)?.id_str;
+   return typeof id === 'string' && /^\d+$/.test(id) ? id : '';
+}
+
 export function slidesFromEntity(tweet: unknown): GallerySlide[] {
-   if (!tweet || typeof tweet !== 'object') return [];
-   const record = tweet as Record<string, unknown>;
-   const legacy = record.legacy && typeof record.legacy === 'object' ? record.legacy as Record<string, unknown> : undefined;
-   const groups = mediaList(record.extended_entities) ?? mediaList(legacy?.extended_entities) ?? mediaList(record.entities) ?? mediaList(legacy?.entities);
+   const record = visibleTweet(tweet);
+   if (!record) return [];
+   const legacy = asRecord(record.legacy);
+   const nested = visibleTweet(record.retweeted_status_result ?? legacy?.retweeted_status);
+   const own = statusMedia(record);
+   const inner = nested && nested !== record ? statusMedia(nested) : null;
+   const groups = hasMp4(own) ? own : inner ?? own;
    if (!groups) return [];
    return groups.flatMap(slideFromRaw);
 }
@@ -265,10 +315,13 @@ function ownedMedia(scope: Element): Element[] {
 
 function isContentPhoto(img: HTMLImageElement): boolean {
    const src = img.currentSrc || img.getAttribute('src') || '';
-   if (!src.includes('pbs.twimg.com') || !src.includes('/media/')) return false;
+   if (!src.includes('pbs.twimg.com') || src.includes('/profile_images/') || src.includes('/profile_banners/')) return false;
+   const thumb = src.includes('/media/') || src.includes('_video_thumb/') || src.includes('/tweet_video');
+   if (!thumb) return false;
    const anchor = img.closest('a[href]');
-   if (!anchor) return true;
-   return mediaOrdinal(anchor.getAttribute('href') ?? '') > 0;
+   if (!anchor) return src.includes('_video_thumb/') || src.includes('/tweet_video');
+   const href = anchor.getAttribute('href') ?? '';
+   return mediaOrdinal(href) > 0 || /\/status\/\d+/.test(href);
 }
 
 function imageKey(img: HTMLImageElement): string {
@@ -282,17 +335,26 @@ function imageKey(img: HTMLImageElement): string {
    }
 }
 
+function imageKind(img: HTMLImageElement, raw: string): GalleryKind {
+   const href = img.closest('a[href]')?.getAttribute('href') ?? '';
+   if (raw.includes('/tweet_video')) return 'gif';
+   if (raw.includes('_video_thumb/') || /\/video\/\d+/.test(href)) return 'video';
+   return 'photo';
+}
+
 function slideFromImage(img: HTMLImageElement | null): GallerySlide[] {
    const raw = img ? largestImageUrl(img) : '';
-   if (!raw) return [];
+   if (!raw || !img) return [];
+   const kind = imageKind(img, raw);
+   const still = kind === 'photo';
    return [{
-      kind: 'photo',
+      kind,
       thumb: photoUrl(raw, 'small'),
-      full: photoUrl(raw, 'large'),
-      downloadUrl: photoUrl(raw, 'orig'),
-      width: img?.naturalWidth ?? 0,
-      height: img?.naturalHeight ?? 0,
-      alt: meaningfulAlt(img?.alt ?? ''),
+      full: still ? photoUrl(raw, 'large') : '',
+      downloadUrl: still ? photoUrl(raw, 'orig') : '',
+      width: img.naturalWidth ?? 0,
+      height: img.naturalHeight ?? 0,
+      alt: meaningfulAlt(img.alt ?? ''),
    }];
 }
 

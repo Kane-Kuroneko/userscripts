@@ -1,6 +1,6 @@
 /**
- * 轮播贴在抽屉旁边。按住图片拖动切换；点图片四周的空白同时关掉轮播和抽屉。
- * Esc 只关轮播。原图在新标签打开。
+ * 轮播贴在抽屉旁边。按住图片拖动切换；视频是播放控件，不能拖。
+ * 点图片四周的空白同时关掉轮播和抽屉。Esc 只关轮播。原图在新标签打开。
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -11,17 +11,30 @@ import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { imageBlob, saveSlides } from './download';
 import { canSave, resistEdge, settleDrag, type GallerySlide } from './media';
+import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
 import './style.less';
 
 export const Gallery = reaxper(() => {
    const gallery = reaxel_Gallery;
-   const { opened, slides, start, tweetId, token } = gallery.store;
+   const { opened, slides, start, tweetId, token, resumeAt } = gallery.store;
    const [index, setIndex] = useState(start);
    const [offset, setOffset] = useState(0);
    const [width, setWidth] = useState(0);
    const [dragging, setDragging] = useState(false);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
+   useEffect(() => {
+      if (!opened) return;
+      const foreign = (node: EventTarget | null): node is HTMLVideoElement => node instanceof HTMLVideoElement && !node.closest('.tn-player');
+      const stop = (event: Event) => { if (foreign(event.target)) event.target.pause(); };
+      document.querySelectorAll('video').forEach(video => { if (foreign(video)) video.pause(); });
+      document.addEventListener('play', stop, true);
+      document.addEventListener('playing', stop, true);
+      return () => {
+         document.removeEventListener('play', stop, true);
+         document.removeEventListener('playing', stop, true);
+      };
+   }, [opened]);
    const stageRef = useRef<HTMLDivElement>(null);
    const thumbsRef = useRef<HTMLDivElement>(null);
    const drag = useRef({ active: false, x: 0, t: 0, locked: false });
@@ -98,7 +111,8 @@ export const Gallery = reaxper(() => {
    const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
       window.cancelAnimationFrame(settleFrame.current);
       if (event.button !== 0) return;
-      if (!(event.target instanceof Element) || !event.target.closest('.tn-gallery-frame img')) return;
+      const image = event.target instanceof Element ? event.target.closest('.tn-gallery-frame img') : null;
+      if (!image || image.closest('.tn-player')) return;
       drag.current = { active: true, x: event.clientX, t: performance.now(), locked: false };
       event.currentTarget.setPointerCapture(event.pointerId);
    };
@@ -126,7 +140,7 @@ export const Gallery = reaxper(() => {
          return;
       }
       const target = event.target;
-      if (!(target instanceof Element) || target.closest('button, a, img, video')) return;
+      if (!(target instanceof Element) || target.closest('button, a, img, video, .tn-player')) return;
       if (!target.closest('.tn-gallery-frame')) return;
       closeBoth();
    };
@@ -194,7 +208,7 @@ export const Gallery = reaxper(() => {
                }}
             >
                {slides.map((item, itemIndex) => (
-                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} />
+                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} startAt={itemIndex === start ? resumeAt : 0} />
                ))}
             </div>
          </div>
@@ -220,13 +234,13 @@ export const Gallery = reaxper(() => {
    );
 });
 
-const SlideView = ({ slide, width, current }: { slide: GallerySlide; width: number; current: boolean }) => (
+const SlideView = ({ slide, width, current, startAt }: { slide: GallerySlide; width: number; current: boolean; startAt: number }) => (
    <div className="tn-gallery-slide" style={{ width: width || '100%' }}>
       <div className="tn-gallery-frame">
-         {slide.kind === 'photo' || !canSave(slide) ? (
+         {slide.kind === 'photo' ? (
             <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} />
          ) : (
-            <video src={slide.full} poster={slide.thumb || undefined} controls playsInline loop={slide.kind === 'gif'} muted={slide.kind === 'gif'} autoPlay={current && slide.kind === 'gif'} preload="metadata" />
+            <GalleryPlayer slide={slide} active={current} startAt={startAt} />
          )}
       </div>
    </div>

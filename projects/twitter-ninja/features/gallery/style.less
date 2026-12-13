@@ -115,9 +115,146 @@
    transform: translate(-50%, -50%);
 }
 
-.tn-gallery-frame img { cursor: grab; }
-.tn-gallery[data-dragging="true"] .tn-gallery-frame img { cursor: grabbing; }
-.tn-gallery-frame video { background: #000; }
+.tn-gallery-frame > img { cursor: grab; }
+.tn-gallery[data-dragging="true"] .tn-gallery-frame > img { cursor: grabbing; }
+
+.tn-player {
+   position: absolute;
+   inset: 0;
+   background: #000;
+}
+
+/* 盖过 .tn-gallery-frame video 的居中缩放，否则未加载元数据时尺寸是 0，控制条不会出现。 */
+.tn-player .tn-player-video {
+   inset: 0;
+   width: 100%;
+   height: 100%;
+   max-width: none;
+   max-height: none;
+   transform: none;
+   background: #000;
+   cursor: default;
+}
+
+.tn-player-chrome {
+   position: absolute;
+   inset: 0;
+   pointer-events: none;
+}
+
+.tn-player-play,
+.tn-player-bar { pointer-events: auto; }
+
+.tn-player-play {
+   position: absolute;
+   top: 50%;
+   left: 50%;
+   display: grid;
+   width: 64px;
+   height: 64px;
+   place-items: center;
+   border: 0;
+   border-radius: 50%;
+   background: rgba(15, 20, 25, .65);
+   color: #fff;
+   transform: translate(-50%, -50%);
+   cursor: pointer;
+}
+
+.tn-player-bar {
+   position: absolute;
+   right: 0;
+   bottom: 0;
+   left: 0;
+   display: flex;
+   flex-direction: column;
+   gap: 4px;
+   padding: 28px 8px 8px;
+   background: linear-gradient(transparent, rgba(0, 0, 0, .72));
+   color: #fff;
+}
+
+.tn-player-row {
+   display: flex;
+   align-items: center;
+   gap: 4px;
+}
+
+.tn-player-icon {
+   display: grid;
+   width: 32px;
+   height: 32px;
+   place-items: center;
+   border: 0;
+   border-radius: 50%;
+   background: transparent;
+   color: inherit;
+   cursor: pointer;
+}
+
+.tn-player-icon:hover,
+.tn-player-play:hover { background: rgba(255, 255, 255, .16); }
+
+.tn-player-time {
+   min-width: 4.5em;
+   font-size: 12px;
+   font-variant-numeric: tabular-nums;
+}
+
+.tn-player-seek,
+.tn-player-volume input {
+   accent-color: #fff;
+   cursor: pointer;
+}
+
+.tn-player-seek { width: 100%; }
+
+.tn-player-volume {
+   display: flex;
+   align-items: center;
+   width: 72px;
+}
+
+.tn-player-volume input { width: 100%; }
+
+.tn-player-sr {
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   overflow: hidden;
+   clip: rect(0 0 0 0);
+}
+
+.tn-player-settings { position: relative; }
+
+.tn-player-rates {
+   position: absolute;
+   right: 0;
+   bottom: 36px;
+   display: flex;
+   flex-direction: column;
+   min-width: 88px;
+   padding: 4px;
+   border-radius: 12px;
+   background: rgba(15, 20, 25, .92);
+}
+
+.tn-player-rates button {
+   border: 0;
+   border-radius: 8px;
+   background: transparent;
+   color: inherit;
+   padding: 6px 10px;
+   text-align: start;
+   cursor: pointer;
+}
+
+.tn-player-rates button[aria-checked="true"],
+.tn-player-rates button:hover { background: rgba(255, 255, 255, .16); }
+
+.tn-player:fullscreen {
+   background: #000;
+}
 
 .tn-gallery-nav {
    position: absolute;

@@ -8,10 +8,11 @@ export const reaxel_Gallery = reaxel(() => {
       start: 0,
       tweetId: '',
       token: 0,
+      resumeAt: 0,
    });
    let sequence = 0;
 
-   const open = (slides: readonly GallerySlide[], start: number, tweetId = '') => {
+   const open = (slides: readonly GallerySlide[], start: number, tweetId = '', resumeAt = 0) => {
       const next = slides.filter(slide => slide.full || slide.thumb || slide.downloadUrl);
       if (!next.length) return 0;
       sequence += 1;
@@ -21,6 +22,7 @@ export const reaxel_Gallery = reaxel(() => {
          start: Math.min(Math.max(0, start), next.length - 1),
          tweetId,
          token: sequence,
+         resumeAt: Number.isFinite(resumeAt) && resumeAt > 0 ? resumeAt : 0,
       });
       return sequence;
    };
@@ -30,7 +32,7 @@ export const reaxel_Gallery = reaxel(() => {
    };
    const close = () => {
       if (!store.opened) return;
-      setState({ opened: false, slides: [], start: 0, tweetId: '' });
+      setState({ opened: false, slides: [], start: 0, tweetId: '', resumeAt: 0 });
    };
    return { store, open, replace, close };
 });

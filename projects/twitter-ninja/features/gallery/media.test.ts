@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
    canSave,
    fileName,
+   meaningfulAlt,
    mediaOrdinal,
    mergeSlides,
+   nestedStatusId,
    photoUrl,
    resistEdge,
    settleDrag,
@@ -78,4 +80,42 @@ test('video enrichment replaces a blob preview without dropping photo order', ()
    assert.equal(merged[1].alt, 'clip');
    assert.equal(merged[1].thumb, 'https://pbs.twimg.com/cover.jpg');
    assert.equal(mergeSlides(current, [])[1].downloadUrl, '');
+});
+
+test('generic player labels are not shown as captions', () => {
+   assert.equal(meaningfulAlt('Embedded video'), '');
+   assert.equal(meaningfulAlt('Embedded video Embedded video'), '');
+   assert.equal(meaningfulAlt('Embedded video of the launch'), 'of the launch');
+   assert.equal(meaningfulAlt('a cat on the roof'), 'a cat on the roof');
+});
+
+test('a repost uses the inner video file when the outer post has none', () => {
+   const slides = slidesFromEntity({
+      legacy: { full_text: 'RT @ada: clip', retweeted_status_id_str: '99' },
+      retweeted_status_result: {
+         result: {
+            __typename: 'TweetWithVisibilityResults',
+            tweet: {
+               rest_id: '99',
+               legacy: {
+                  extended_entities: {
+                     media: [{
+                        type: 'video',
+                        media_url_https: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/Cover.jpg',
+                        video_info: { variants: [
+                           { content_type: 'application/x-mpegURL', url: 'https://video.twimg.com/clip.m3u8' },
+                           { content_type: 'video/mp4', bitrate: 832000, url: 'https://video.twimg.com/repost.mp4' },
+                        ] },
+                     }],
+                  },
+               },
+            },
+         },
+      },
+   });
+   assert.equal(slides.length, 1);
+   assert.equal(slides[0].kind, 'video');
+   assert.equal(slides[0].downloadUrl, 'https://video.twimg.com/repost.mp4');
+   assert.equal(nestedStatusId({ legacy: { retweeted_status_id_str: '99' } }), '99');
+   assert.equal(nestedStatusId({ legacy: { extended_entities: { media: [] } } }), '');
 });

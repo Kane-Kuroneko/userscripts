@@ -1,4 +1,4 @@
-import { galleryClickTarget } from '../gallery/media';
+import { galleryClickTarget, officialMediaControl } from '../gallery/media';
 import { openGalleryFrom } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
 import { reaxel_Drawer } from './reaxel';
@@ -18,7 +18,7 @@ export function installDrawerNavigation() {
          reaxel_Drawer.open(opened.tweetId, opened.article ?? undefined, opened.quoteOf || undefined);
          return;
       }
-      if (control || target.closest('[data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"]')) return;
+      if (officialMediaControl(target) || target.closest('[data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="like"], [data-testid="bookmark"], [data-testid="caret"]')) return;
       if (window.getSelection()?.toString()) return;
       const article = target.closest('article');
       if (!article) return;

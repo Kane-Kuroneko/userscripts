@@ -7,6 +7,7 @@ import { useSelect } from 'react-select-search';
 import { reaxel_SettingsPanel } from './reaxel';
 import { reaxper } from 'reaxes-react';
 import { canRevealReplies, checkSearchFilter, reaxel_Settings, searchGate, TwitterNinjaSettings } from '../../state/settings';
+import { reaxel_VideoAutoplay } from '../../platform/x/video-autoplay';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
@@ -105,10 +106,28 @@ const LanguageSelect = reaxper(() => {
    </div>;
 });
 
+const VideoAutoplayToggle = reaxper(() => {
+   const autoplay = reaxel_VideoAutoplay.store;
+   if (autoplay.status === 'missing') return null;
+   const on = autoplay.value !== 'Off';
+   const hint = autoplay.value === 'Off' ? t('videoAutoplayOff') : autoplay.value === 'WiFiOnly' ? t('videoAutoplayWifi') : t('videoAutoplayOn');
+   return <ToggleRow
+      label={t('videoAutoplay')}
+      hint={autoplay.status === 'ready' ? hint : undefined}
+      disabled={autoplay.status !== 'ready'}
+      checked={autoplay.status === 'ready' && on}
+      onChange={next => { void reaxel_VideoAutoplay.choose(next ? 'Always' : 'Off'); }}
+   />;
+});
+
 export const SettingsPanel = reaxper(() => {
    const settings = reaxel_Settings.store;
    const panel = reaxel_SettingsPanel;
-   React.useLayoutEffect(() => { if (panel.store.opened) void checkSearchFilter(); }, [panel.store.opened]);
+   React.useLayoutEffect(() => {
+      if (!panel.store.opened) return;
+      void checkSearchFilter();
+      void reaxel_VideoAutoplay.load();
+   }, [panel.store.opened]);
 
    const set = <K extends keyof TwitterNinjaSettings>(key: K, value: TwitterNinjaSettings[K]): void => {
       reaxel_Settings.update({ [key]: value } as Partial<TwitterNinjaSettings>);
@@ -168,6 +187,7 @@ export const SettingsPanel = reaxper(() => {
                   checked={settings.enableDrawerView}
                   onChange={next => set('enableDrawerView', next)}
                />
+               <VideoAutoplayToggle />
                <ToggleRow
                   label={t('hidden')}
                   hint={t('reveal')}

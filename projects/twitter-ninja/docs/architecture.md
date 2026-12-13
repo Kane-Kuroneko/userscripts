@@ -13,7 +13,7 @@
 
 ## 从时间线点击到抽屉
 
-1. [导航](../features/drawer/navigation.ts)先区分原生控件、引用和原帖。引用卡缺少永久链接时，用外层帖详情解析引用 ID。打开或逐层返回均不操作 X 的路由栈。点图片或视频不进入 `/photo`：脚本画廊用页面上的图和实体里的 mp4 播放、拖动切换并下载。画廊避开抽屉所占的一侧，图片按长边放进剩余画框并居中。点画框里图片四周的空白同时关闭画廊和抽屉。图片上的敏感内容按钮仍交给官方。Esc 只关画廊。
+1. [导航](../features/drawer/navigation.ts)先区分原生控件、引用和原帖。引用卡缺少永久链接时，用外层帖详情解析引用 ID。打开或逐层返回均不操作 X 的路由栈。点图片或视频画面不进入 `/photo`：脚本画廊用页面上的图和实体里已经有的 mp4 播放并下载，不请求 GraphQL，也不挂官方 `VideoPlayerEventsUI`。官方播放器的按钮、进度和音量仍交给官方，不打开画廊或抽屉。点进画廊时暂停帖内官方播放器，画廊开着时它们不会再自己播。转推读内层帖子里已经有的 mp4。图片按长边放进剩余画框并居中，可以拖动切换。视频使用对齐 `VideoPlayerDefaultUI` 的控件，不能拖动，倍速用速度表图标。说明文字丢掉 Embedded video。画廊避开抽屉所占的一侧。点画框里图片四周的空白同时关闭画廊和抽屉。图片上的敏感内容按钮仍交给官方。Esc 只关画廊。时间线是否自动播放沿用 X 数据用量的 `videoAutoplay`，设置里的开关读这个值，并用官方的 `updateDataUsageSettings` 写回。
 2. [抽屉栈](../features/drawer/reaxel.ts)持有各层[详情页](../features/drawer/page.ts)。有原帖 DOM 时克隆展示内容。`cloneNode` 不复制 React 监听：操作栏整组移除，改由 TweetActions 接管；引用、链接、展开、Grok 和作者工具由抽屉自己的点击处理；自动翻译按钮保留，点击转回时间线上仍挂载的官方按钮，官方正文更新后再写回克隆。视频、投票和卡片没有可转发的官方按钮，克隆后不能操作。无 DOM 时用 React 渲染解析结果。两条路径共用操作栏。返回时保留上一层滚动区，过期异步响应不得写入新页面。
 3. `TweetDetail` 同时解析普通条目和会话模块中的回复，过滤祖先帖与重复 ID。详情页检查分页游标是否推进，预取下一页；确认存在未显示的回复后才提供加载入口。
    开启屏蔽回复补查时，只适配当前 `conversation-<id>` 虚拟列表实例，保留原生评论的顺序和页尾占位。已有条目沿用原位置，缺失条目按父帖位置、帖子 ID 的时间顺序补入；搜索数据没有 X 的相关性排名。布局、行高测量和滚动由 X 负责。关闭设置或切换会话后恢复原列表方法。
@@ -24,7 +24,7 @@
 
 Twitter Ninja 的 Babel 转译目标为 Chrome 120、Firefox 121、Safari 17 及更新版本；此配置只作用于本项目源码。正式包启用压缩以满足 256 KiB 体积预算。开发服务写入 `build/dev/`，代理的 HTTP 地址保持不变；正式构建独占 `dist/`，发布校验通过后生成 `dist/publication/`。
 
-从仓库根目录执行 `npm run start:twitter-ninja`，安装 `http://127.0.0.1:12301/main.proxy.user.js`。仍由 webpack-userscript 生成 `@require` 代理；仅开发包通过 `GM.xmlHttpRequest` 从本机 `tn-build.json` 检查成功构建的哈希，不依赖 X 页面的 WebSocket 权限。可见页在哈希落后时刷新，同一目标最多重试五次。开发端诊断：页面的 `document.documentElement.dataset.tnDevBuild` 应与该 JSON 的 `hash` 相同。TM 的外部资源更新间隔需允许每次加载时更新；首次从旧包迁移可能需刷新两次，或更新一次本地外部资源。正式包不包含该检查。
+从仓库根目录执行 `npm run start:twitter-ninja`，安装 `http://127.0.0.1:12301/main.proxy.user.js`。仍由 webpack-userscript 生成 `@require` 代理；仅开发包通过 `GM.xmlHttpRequest` 从本机 `tn-build.json` 检查成功构建的哈希，不依赖 X 页面的 WebSocket 权限。可见且已经加载完的页面在哈希落后时刷新一次；同一次打开最多重试五次，正在刷新时不再排下一次，避免两次导航叠在一起把标签打崩。开发端诊断：页面的 `document.documentElement.dataset.tnDevBuild` 应与该 JSON 的 `hash` 相同。TM 的外部资源更新间隔需允许每次加载时更新；首次从旧包迁移可能需刷新两次，或更新一次本地外部资源。正式包不包含该检查。
 
 开发命令会在编译成功后接管固定 TCP 端口 `12301`：若已有服务监听，即使来自其他项目，也会终止其进程，等端口释放后再启动。请勿与其他需要保留的服务共享此端口。Windows 使用系统自带的 `netstat`；macOS/Linux 在端口被占用时需要 `lsof`。权限不足或端口未释放时会报错退出，不会切换到其他端口。
 
