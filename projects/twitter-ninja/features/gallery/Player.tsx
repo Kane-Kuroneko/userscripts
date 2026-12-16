@@ -44,6 +44,19 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    useEffect(() => {
       const video = videoRef.current;
       if (!video) return;
+      const onEnterPictureInPicture = () => setPip(true);
+      const onLeavePictureInPicture = () => setPip(false);
+      video.addEventListener('enterpictureinpicture', onEnterPictureInPicture);
+      video.addEventListener('leavepictureinpicture', onLeavePictureInPicture);
+      return () => {
+         video.removeEventListener('enterpictureinpicture', onEnterPictureInPicture);
+         video.removeEventListener('leavepictureinpicture', onLeavePictureInPicture);
+      };
+   }, [src]);
+
+   useEffect(() => {
+      const video = videoRef.current;
+      if (!video) return;
       if (!active) {
          video.pause();
          return;
@@ -187,8 +200,6 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
             onDurationChange={event => setDuration(event.currentTarget.duration)}
             onVolumeChange={event => { setMuted(event.currentTarget.muted); setVolume(event.currentTarget.volume); }}
             onRateChange={event => setRate(event.currentTarget.playbackRate)}
-            onEnterPictureInPicture={() => setPip(true)}
-            onLeavePictureInPicture={() => setPip(false)}
          /> : slide.thumb ? <img className="tn-player-video" src={slide.thumb} alt="" draggable={false} /> : null}
          {src && (
             <div className="tn-player-chrome">

@@ -84,6 +84,7 @@ jobs:
                  mkdir -p "$RUNNER_TEMP/published"
                  assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
                  for file in publication/*; do
+                    [[ -f "$file" ]] || continue
                     name=${file##*/}
                     if grep -Fxq "$name" <<< "$assets"; then
                        gh release download "$GITHUB_REF_NAME" --pattern "$name" --dir "$RUNNER_TEMP/published"
@@ -93,11 +94,11 @@ jobs:
                     fi
                  done
               else
-                 gh release create "$GITHUB_REF_NAME" publication/* --verify-tag --latest=false --title "Twitter Ninja $version" --notes-file publication/info.en.md
+                 gh release create "$GITHUB_REF_NAME" publication/*.md publication/*.html publication/*.js --verify-tag --latest=false --title "Twitter Ninja $version" --notes-file publication/info.en.md
               fi
-              cp publication/* "$RUNNER_TEMP/feed/"
+              cp -R publication/. "$RUNNER_TEMP/feed/"
               cd "$RUNNER_TEMP/feed"
-              git add twitter-ninja.user.js info.*.md info.zh-CN.html
+              git add twitter-ninja.user.js info.*.md info.zh-CN.html showcase/zh-CN/*.jpg showcase/en/*.jpg
               if ! git diff --cached --quiet; then
                  git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Twitter Ninja $version"
                  git push origin "HEAD:refs/heads/$branch"
