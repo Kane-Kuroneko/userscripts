@@ -70,6 +70,24 @@ article[data-testid="tweet"] .tn-signature {
    margin-block-end: 8px;
 }
 
+/* 引用卡头像原来只对齐一行姓名。简介插进来后，官方仍把小头像垂直居中，会悬在姓名和简介中间。
+   放大到和时间线头像一样的 40px，并贴住姓名行顶部。--tn-avatar-size 是放大前的边长。 */
+div:has(> [data-testid="Tweet-User-Avatar"]):has([data-tn-timeline-bio]) {
+   align-items: flex-start;
+
+   > [data-testid="Tweet-User-Avatar"] {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 40px;
+      margin-inline-end: 8px;
+
+      > div {
+         transform: scale(calc(40 / var(--tn-avatar-size)));
+         transform-origin: top left;
+      }
+   }
+}
+
 .tn-reveal {
    display: inline-flex;
    align-items: center;
