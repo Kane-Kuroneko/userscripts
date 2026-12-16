@@ -11,7 +11,7 @@ import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { activateNative, useNativeActions } from './native-actions';
-import { openOfficialReply } from './official-reply';
+import { openOfficialQuote, openOfficialReply } from './official-reply';
 import { watchPostedReply } from './posted-reply-watch';
 import { postActions, readPost, togglePostAction, type PostAction } from '../../platform/x/post-actions';
 import { RepostMenu } from './RepostMenu';
@@ -95,6 +95,9 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
       if (opened === 'opened') watchPostedReply(tweet.id);
       else if (opened === 'unavailable') showToast(t('failed', { action: t('reply') }));
    };
+   const quote = () => {
+      if (openOfficialQuote(tweet.id) === 'unavailable') showToast(t('failed', { action: t('quoteAction') }));
+   };
    const toggle = (action: PostAction) => {
       void togglePostAction(tweet.id, action).catch(error => {
          showToast(t('failed', { action: t(action) }), error instanceof Error ? error.message : '');
@@ -126,7 +129,7 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
          </button>
 
-         <RepostMenu id={tweet.id} handle={tweet.handle} active={tweet.retweeted} onRepost={openPost}>
+         <RepostMenu active={tweet.retweeted} onRepost={openPost} onQuote={quote}>
             <span className="tn-action-ring">
                <Icon name="retweet" />
             </span>

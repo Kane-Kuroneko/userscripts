@@ -383,9 +383,10 @@ async function verify() {
                await page.keyboard.press('Escape');
                assert.equal(await button.getAttribute('aria-expanded'), 'false');
                await button.click();
-               const [draft] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: 'Quote', exact: true }).click()]);
-               await draft.waitForURL(`**/status/${id}#tn-quote`);
-               await draft.close();
+               const pages = context.pages().length;
+               await page.getByRole('menuitem', { name: translate(locale, 'quoteAction'), exact: true }).click();
+               await page.locator('.tn-toast').filter({ hasText: translate(locale, 'failed', { action: translate(locale, 'quoteAction') }) }).waitFor();
+               assert.equal(context.pages().length, pages);
                assert.equal(postWrites.length, before);
                await button.click();
                const [post] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: /^Repost/ }).click()]);

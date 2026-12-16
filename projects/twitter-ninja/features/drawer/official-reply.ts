@@ -24,7 +24,7 @@ export interface StoredTweet {
 
 export interface ComposeLocation {
    pathname: '/compose/post';
-   state: { inReplyToStatusId: string; isSelfThreadReply: boolean };
+   state: { inReplyToStatusId: string; isSelfThreadReply: boolean } | { quotedStatus: StoredTweet };
 }
 
 export interface ComposeHistory {
@@ -73,6 +73,14 @@ export function replyComposeLocation(id: string, selfThread: boolean): ComposeLo
    return {
       pathname: '/compose/post',
       state: { inReplyToStatusId: id, isSelfThreadReply: selfThread },
+   };
+}
+
+/** 官方引用菜单把实体放进 state.quotedStatus。转推外壳改引用内层帖。 */
+export function quoteComposeLocation(status: StoredTweet): ComposeLocation {
+   return {
+      pathname: '/compose/post',
+      state: { quotedStatus: status.retweeted_status ?? status },
    };
 }
 
@@ -153,13 +161,10 @@ function storedTweet(id: string): StoredTweet | undefined {
 
 export type ReplyOpen = 'opened' | 'busy' | 'unavailable';
 
-export function openOfficialReply(tweet: ReplyTweet): ReplyOpen {
-   if (!/^\d+$/.test(tweet.id)) return 'unavailable';
+function pushCompose(next: ComposeLocation): ReplyOpen {
    if (pushing || location.pathname === '/compose/post') return 'busy';
    const history = pageComposeHistory();
    if (!history) return 'unavailable';
-   const target = replyTarget(tweet, storedTweet(tweet.id));
-   const next = replyComposeLocation(tweet.id, isSelfThreadReply(target, getCurrentUserId()));
    pushing = true;
    armComposeReturn(`${location.pathname}${location.search}`);
    try {
@@ -175,4 +180,18 @@ export function openOfficialReply(tweet: ReplyTweet): ReplyOpen {
       return 'unavailable';
    }
    return 'opened';
+}
+
+export function openOfficialReply(tweet: ReplyTweet): ReplyOpen {
+   if (!/^\d+$/.test(tweet.id)) return 'unavailable';
+   const target = replyTarget(tweet, storedTweet(tweet.id));
+   return pushCompose(replyComposeLocation(tweet.id, isSelfThreadReply(target, getCurrentUserId())));
+}
+
+export function openOfficialQuote(id: string): ReplyOpen {
+   if (!/^\d+$/.test(id)) return 'unavailable';
+   const stored = storedTweet(id);
+   const status = stored?.id_str === id || stored?.retweeted_status?.id_str === id ? stored : undefined;
+   if (!status) return 'unavailable';
+   return pushCompose(quoteComposeLocation(status));
 }

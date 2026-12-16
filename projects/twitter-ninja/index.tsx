@@ -9,7 +9,6 @@ import { reaxel_SettingsPanel } from './features/settings/reaxel';
 import { reaxel_Settings } from './state/settings';
 import { Drawer } from './features/drawer';
 import { Gallery } from './features/gallery/Gallery';
-import { openRequestedQuote } from './features/drawer/quote-compose';
 import { SettingsPanel } from './features/settings/SettingsPanel';
 import { installFeatures } from './app/features';
 import { installRelationshipObserver } from './services/relationship.service';
@@ -75,8 +74,6 @@ const registerMenuCommands = (): void => {
 const bootstrap = async (): Promise<void> => {
    await whenBodyReady();
    observePageLanguage();
-   openRequestedQuote();
-
    try {
       await reaxel_Settings.load();
    } catch (error) {

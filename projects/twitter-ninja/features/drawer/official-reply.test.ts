@@ -6,6 +6,7 @@ import {
    findComposeHistory,
    isComposeHistory,
    isSelfThreadReply,
+   quoteComposeLocation,
    replyComposeLocation,
    replyTarget,
    resetComposeGuard,
@@ -17,6 +18,19 @@ const history = (pathname: string): ComposeHistory => ({
    replace() {},
    goBackThroughModals() {},
    location: { pathname },
+});
+
+test('a quote opens the official composer with the hydrated status', () => {
+   const status = { id_str: '2133154332795088920' };
+   assert.deepEqual(quoteComposeLocation(status), {
+      pathname: '/compose/post',
+      state: { quotedStatus: status },
+   });
+   const inner = { id_str: '9' };
+   assert.deepEqual(quoteComposeLocation({ id_str: '5', retweeted_status: inner }), {
+      pathname: '/compose/post',
+      state: { quotedStatus: inner },
+   });
 });
 
 test('a reply opens the official composer for that status id', () => {

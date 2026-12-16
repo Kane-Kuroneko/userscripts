@@ -1,17 +1,15 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { reaxper } from 'reaxes-react';
-import { quoteHref } from './quote-compose';
 
 interface Props {
-   id: string;
-   handle: string;
    active: boolean;
    onRepost: () => void;
+   onQuote: () => void;
    children: React.ReactNode;
 }
 
-export const RepostMenu = reaxper(({ id, handle, active, onRepost, children }: Props) => {
+export const RepostMenu = reaxper(({ active, onRepost, onQuote, children }: Props) => {
    const [placement, setPlacement] = useState<'above' | 'below' | null>(null);
    const root = useRef<HTMLDivElement>(null);
    const trigger = useRef<HTMLButtonElement>(null);
@@ -53,7 +51,7 @@ export const RepostMenu = reaxper(({ id, handle, active, onRepost, children }: P
             items[document.activeElement === items[0] ? 1 : 0].focus();
          }}>
          <button ref={first} type="button" role="menuitem" onClick={() => { dismiss(); onRepost(); }}>{t(active ? 'undoRepost' : 'repost')} · {t('onX')}</button>
-         <a role="menuitem" href={quoteHref(id, handle)} target="_blank" rel="noopener noreferrer" onClick={dismiss}>{t('quoteAction')}</a>
+         <button type="button" role="menuitem" onClick={() => { dismiss(); onQuote(); }}>{t('quoteAction')}</button>
       </div>}
    </div>;
 });
