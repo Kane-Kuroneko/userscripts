@@ -1,6 +1,7 @@
 import { galleryClickTarget, officialMediaControl } from '../gallery/media';
 import { openGalleryFrom } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
+import { consumeComposeReturn } from './official-reply';
 import { reaxel_Drawer } from './reaxel';
 import { articleId, closestQuote, quotedId, statusId } from './tweet-target';
 
@@ -44,7 +45,11 @@ export function installDrawerNavigation() {
    const options = { capture: true, signal: controller.signal };
    document.addEventListener('click', onClick, options);
    document.addEventListener('keydown', onKey, options);
-   const leavePage = () => { reaxel_Gallery.close(); reaxel_Drawer.close(); };
+   const leavePage = () => {
+      if (consumeComposeReturn(`${location.pathname}${location.search}`)) return;
+      reaxel_Gallery.close();
+      reaxel_Drawer.close();
+   };
    window.addEventListener('popstate', leavePage, options);
    return () => { controller.abort(); reaxel_Drawer.close(); };
 }

@@ -2,6 +2,7 @@
  * 推文操作栏
  * 抽屉里的原帖与每条回复共用同一套按钮。
  * 原页还有官方按钮时点击它；没有时派发 X 推文实体的 like / bookmark。
+ * 回复打开当前页的官方编辑框，不代为发布。
  */
 
 import React, { useSyncExternalStore } from 'react';
@@ -10,6 +11,7 @@ import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { activateNative, useNativeActions } from './native-actions';
+import { openOfficialReply } from './official-reply';
 import { postActions, readPost, togglePostAction, type PostAction } from '../../platform/x/post-actions';
 import { RepostMenu } from './RepostMenu';
 
@@ -87,6 +89,9 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
    const bookmarked = native?.bookmark ? native.bookmarked : entity ? entity.bookmarked : tweet.bookmarked;
    const permalink = `https://x.com/i/web/status/${tweet.id}`;
    const openPost = () => window.open(permalink, '_blank', 'noopener,noreferrer');
+   const reply = () => {
+      if (openOfficialReply(tweet) === 'unavailable') showToast(t('failed', { action: t('reply') }));
+   };
    const toggle = (action: PostAction) => {
       void togglePostAction(tweet.id, action).catch(error => {
          showToast(t('failed', { action: t(action) }), error instanceof Error ? error.message : '');
@@ -105,19 +110,18 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
 
    return (
       <div className="tn-actions" data-compact={compact ? 'true' : 'false'}>
-         <a
-            href={`https://x.com/intent/tweet?in_reply_to=${encodeURIComponent(tweet.id)}`}
-            target="_blank"
-            rel="noopener noreferrer"
+         <button
+            type="button"
             className="tn-action"
             aria-label={t('reply')}
-            title={`${t('reply')} · X`}
+            title={t('reply')}
+            onClick={reply}
          >
             <span className="tn-action-ring">
                <Icon name="reply" />
             </span>
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
-         </a>
+         </button>
 
          <RepostMenu id={tweet.id} handle={tweet.handle} active={tweet.retweeted} onRepost={openPost}>
             <span className="tn-action-ring">

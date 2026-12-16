@@ -9,7 +9,8 @@
 - 2026-11-29 检查 X 网页代码时确认，`TimelineTombstone` 可以通过 `tombstonedTweet.tweet_results` 携带帖子实体。原生回复组件另有 `displayBlocked` 判断，默认会隐藏非焦点的已拉黑作者帖子。抽屉和原生详情页补充区读取当前会话返回的实体，按作者关系筛选。只含提示或缺席的条目没有可展示的正文。
 
 - `TweetDetail` 的单条回复位于 `entry.content.itemContent`，会话模块的回复位于 `entry.content.items[].item.itemContent`。只处理第一种会漏掉整段讨论。分页除了 `Bottom` 也可能给出 `ShowMoreThreads`；拿到游标不代表还有新回复。
-- 单独复制展示 DOM 会丢失 React 事件。直接打开带 `attachment_url` 的编辑地址曾得到空编辑器。引用转发因此在新标签打开目标帖，核对帖子 ID 后选择原生 Quote；回复使用官方编辑框，脚本不点击发布。
+- 单独复制展示 DOM 会丢失 React 事件。直接打开带 `attachment_url` 的编辑地址曾得到空编辑器。引用转发因此在新标签打开目标帖，核对帖子 ID 后选择原生 Quote。
+- 2026-12-17 在 Chrome Beta 登录会话核对回复入口：页面 history 带 `goBackThroughModals`。`push({ pathname: '/compose/post', state: { inReplyToStatusId, isSelfThreadReply: false } })` 打开官方编辑框，发布按钮是 Reply，横幅指向该 id 的作者。屏幕上的 `2132676600835473890` 预览为 TZUYU 那条；不在屏幕上的 `2131684490506580020` 预览为阿姆斯特丹照片那条。编辑框在缺少实体时自己调用 `fetchTweetIfNeeded`。关闭编辑框没有发帖。`history.push` 会补上 `fromApp` 和 `previousPath`。自线程判断为：解开转推后作者是当前用户，且带 `self_thread`，或这条本身不是回复。脚本只做这次 push，不调用发帖 thunk，不代点发布。已登录页面的 iframe 会被 `X-Frame-Options: deny` 拦住。
 
 ## 收藏、转发与更多菜单
 
