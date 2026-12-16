@@ -6,6 +6,7 @@
 import { createReaxable } from 'reaxes';
 import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
+import { placePostedReplies } from './posted-reply';
 import { bindGraftAuthors } from './Author';
 import { bindGraftTranslation } from './graft-translation';
 import { closestQuote } from './tweet-target';
@@ -89,7 +90,25 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
       error: '',
    });
    const seenCursors = new Set<string>();
+   const postedReplies: ParsedReply[] = [];
+   let disposed = false;
    let buffered: TweetDetailResult | null = null;
+
+   const withPosted = (replies: ParsedReply[]) => {
+      const merged = placePostedReplies(postedReplies, replies, store.focal?.id || store.tweetId);
+      const counts = new Map(store.replies.map(reply => [reply.id, reply.replyCount]));
+      if (store.focal) counts.set(store.focal.id, store.focal.replyCount);
+      return merged.map(reply => {
+         const previous = counts.get(reply.id);
+         return previous === undefined ? reply : { ...reply, replyCount: Math.max(reply.replyCount, previous) };
+      });
+   };
+
+   const keptFocal = (incoming: ParsedTweet | null) => {
+      if (!incoming) return store.focal;
+      if (!store.focal || store.focal.id !== incoming.id) return incoming;
+      return { ...incoming, replyCount: Math.max(incoming.replyCount, store.focal.replyCount) };
+   };
 
    const loadPage = async (tweetId: string, cursor: string): Promise<void> => {
       const token = (requestToken += 1);
@@ -121,8 +140,8 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
       if (cursor) seenCursors.add(cursor);
 
       setState({
-         focal: result.focal ?? store.focal,
-         replies: nextReplies,
+         focal: keptFocal(result.focal ?? store.focal),
+         replies: withPosted(nextReplies),
          cursor: cursorAdvanced ? nextCursor : '',
          hasMore: false,
          loading: false,
@@ -177,8 +196,16 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
       await loadPage(store.tweetId, '');
    };
 
+   const prependReply = (reply: ParsedReply, parentId: string) => {
+      if (disposed || postedReplies.some(item => item.id === reply.id)) return;
+      postedReplies.push(reply);
+      const focal = store.focal?.id === parentId ? { ...store.focal, replyCount: store.focal.replyCount + 1 } : store.focal;
+      const replies = withPosted(store.replies).map(item => item.id === parentId ? { ...item, replyCount: item.replyCount + 1 } : item);
+      setState({ focal, replies });
+   };
+
    void reload();
-   return { store, graft, slots, loadMore, reload, dispose: () => { requestToken++; } };
+   return { store, graft, slots, loadMore, reload, prependReply, dispose: () => { disposed = true; requestToken++; } };
 };
 
 export type DrawerPage = ReturnType<typeof createPage>;

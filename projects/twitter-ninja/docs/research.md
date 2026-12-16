@@ -11,6 +11,7 @@
 - `TweetDetail` 的单条回复位于 `entry.content.itemContent`，会话模块的回复位于 `entry.content.items[].item.itemContent`。只处理第一种会漏掉整段讨论。分页除了 `Bottom` 也可能给出 `ShowMoreThreads`；拿到游标不代表还有新回复。
 - 单独复制展示 DOM 会丢失 React 事件。直接打开带 `attachment_url` 的编辑地址曾得到空编辑器。引用转发因此在新标签打开目标帖，核对帖子 ID 后选择原生 Quote。
 - 2026-12-17 在 Chrome Beta 登录会话核对回复入口：页面 history 带 `goBackThroughModals`。`push({ pathname: '/compose/post', state: { inReplyToStatusId, isSelfThreadReply: false } })` 打开官方编辑框，发布按钮是 Reply，横幅指向该 id 的作者。屏幕上的 `2132676600835473890` 预览为 TZUYU 那条；不在屏幕上的 `2131684490506580020` 预览为阿姆斯特丹照片那条。编辑框在缺少实体时自己调用 `fetchTweetIfNeeded`。关闭编辑框没有发帖。`history.push` 会补上 `fromApp` 和 `previousPath`。自线程判断为：解开转推后作者是当前用户，且带 `self_thread`，或这条本身不是回复。脚本只做这次 push，不调用发帖 thunk，不代点发布。已登录页面的 iframe 会被 `X-Frame-Options: deny` 拦住。
+- 同日核对发送成功后的官方路径，未实际发帖。编辑框 `_handleSendTweet` 成功后弹出指向新帖的提示，只在编辑已有帖子时 `history.replace`，随后关闭编辑框。它不重拉 `TweetDetail`，也不把新回复写入 `urt['conversation-<焦点 id>']` 的 injections。实体模块的 `addTweet` 只更新 `entities.tweets.entities`。相关性排序常常不收录刚发出的回复，重拉还会打乱现有顺序。抽屉因此只读实体表，在本地按父帖插入。
 
 ## 收藏、转发与更多菜单
 

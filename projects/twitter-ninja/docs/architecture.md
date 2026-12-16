@@ -14,7 +14,17 @@
 ## 从时间线点击到抽屉
 
 1. [导航](../features/drawer/navigation.ts)先区分原生控件、引用和原帖。引用卡缺少永久链接时，用外层帖详情解析引用 ID。打开或逐层返回均不操作 X 的路由栈。点图片或视频画面不进入 `/photo`：脚本画廊用页面上的图和实体里已经有的 mp4 播放并下载，不请求 GraphQL，也不挂官方 `VideoPlayerEventsUI`。官方播放器的按钮、进度和音量仍交给官方，不打开画廊或抽屉。点进画廊时暂停帖内官方播放器，画廊开着时它们不会再自己播。转推读内层帖子里已经有的 mp4。图片按长边放进剩余画框并居中，可以拖动切换。视频使用对齐 `VideoPlayerDefaultUI` 的控件，不能拖动，倍速用速度表图标。打开后自动播放；已经在播的从当前进度续播，刚开头或快结束则从头。拖动进度条时画面同步，正在播放则不暂停。说明文字丢掉 Embedded video。画廊避开抽屉所占的一侧。点画框里图片四周的空白同时关闭画廊和抽屉。图片上的敏感内容按钮仍交给官方。Esc 只关画廊。时间线是否自动播放沿用 X 数据用量的 `videoAutoplay`，设置里的开关读这个值，并用官方的 `updateDataUsageSettings` 写回。
-2. [抽屉栈](../features/drawer/reaxel.ts)持有各层[详情页](../features/drawer/page.ts)。有原帖 DOM 时克隆展示内容。`cloneNode` 不复制 React 监听：操作栏整组移除，改由 TweetActions 接管；引用、链接、展开、Grok 和作者工具由抽屉自己的点击处理；自动翻译按钮保留，点击转回时间线上仍挂载的官方按钮，官方正文更新后再写回克隆。视频、投票和卡片没有可转发的官方按钮，克隆后不能操作。无 DOM 时用 React 渲染解析结果。两条路径共用操作栏。回复调用页面上带 `goBackThroughModals` 的 `history.push`，打开官方 `/compose/post`，状态只带这条帖子的 id 和是否延续自己的帖子串。编辑、上传和发布留在 X 的编辑框里。这次压入的记录在 `popstate` 回到原路径时不关闭抽屉。返回时保留上一层滚动区，过期异步响应不得写入新页面。
+2. [抽屉栈](../features/drawer/reaxel.ts)持有各层[详情页](../features/drawer/page.ts)。有原帖 DOM 时克隆展示内容。`cloneNode` 不复制 React 监听：操作栏整组移除，改由 TweetActions 接管；引用、链接、展开、Grok 和作者工具由抽屉自己的点击处理；自动翻译按钮保留，点击转回时间线上仍挂载的官方按钮，官方正文更新后再写回克隆。视频、投票和卡片没有可转发的官方按钮，克隆后不能操作。无 DOM 时用 React 渲染解析结果。两条路径共用操作栏。回复调用页面上带 `goBackThroughModals` 的 `history.push`，打开官方 `/compose/post`，状态只带这条帖子的 id 和是否延续自己的帖子串。编辑、上传和发布留在 X 的编辑框里。这次压入的记录在 `popstate` 回到原路径时不关闭抽屉。发送成功后的插入见下一节。返回时保留上一层滚动区，过期异步响应不得写入新页面。
+
+## 刚发出的回复怎么插入
+
+官方发送成功后只把新帖写入 `entities.tweets`，不重拉 `TweetDetail`，也不把新回复写进 `urt` 会话。抽屉因此在本地插入，不重新请求整段会话。
+
+1. [TweetActions](../features/drawer/TweetActions.tsx)只在 `openOfficialReply` 返回 `opened` 后调用 [watchPostedReply](../features/drawer/posted-reply-watch.ts)。`official-reply` 不引用这段监听，避免节点测试在加载语言包时碰到 `document`。
+2. 监听订阅页面 store，对比 `entities.tweets.entities` 的新增 id。只收下当前账号发出、`in_reply_to` 是本次点击的那条或其后刚被收下的回复、且雪花时间不早于打开编辑框前 15 秒的帖。编辑框关闭后再留 1.5 秒，最长 120 秒，真正离开页面时停止。
+3. [抽屉栈](../features/drawer/reaxel.ts)的 `prependPosted` 从栈顶往下找：这一层的 `tweetId`、主帖 id，或已列出的某条评论 id，等于本次点击的那条。抽屉正在关闭时不写入。页面已释放时晚到的插入作废。
+4. 详情页把收下的回复留在 `postedReplies`。[placePostedReplies](../features/drawer/posted-reply.ts)按 id 从旧到新插入，使后发出的更靠近被回复的那条。`inReplyToId` 等于这一层主帖 id（`focal.id`，没有主帖时用 `tweetId`）时，`depth` 为 0 并放在列表最前。父评论已在列表中时，`depth` 为 1，插在该行的下一行。父评论既不是主帖也不在列表中时，`depth` 为 1 并附在末尾。样式只缩进 `data-depth="1"`。
+5. 插入时给被回复的那一行回复数加一；回复的是主帖则给主帖加一。之后 `TweetDetail` 合并仍走 `placePostedReplies`，回复数取已有值和接口值中较大的一个，避免新回复被翻页冲掉或计数回退。新行用评论区里指向 `/i/web/status/<id>` 的链接滚进视野。
 3. `TweetDetail` 同时解析普通条目和会话模块中的回复，过滤祖先帖与重复 ID。详情页检查分页游标是否推进，预取下一页；确认存在未显示的回复后才提供加载入口。
    开启屏蔽回复补查时，只适配当前 `conversation-<id>` 虚拟列表实例，保留原生评论的顺序和页尾占位。已有条目沿用原位置，缺失条目按父帖位置、帖子 ID 的时间顺序补入；搜索数据没有 X 的相关性排名。布局、行高测量和滚动由 X 负责。关闭设置或切换会话后恢复原列表方法。
 4. [点赞与收藏](../features/drawer/native-actions.ts)在用户点击时核对原页帖 ID。原页仍挂着该帖的 X 按钮时点击该按钮，状态从按钮读取。按钮已卸载时，[帖子动作](../platform/x/post-actions.ts)派发 X 推文实体的 `like` / `unlike` 或 `bookmark` / `unbookmark`；实体不在 store 里时先走官方 `fetchOneIfNeeded`。脚本不拼 GraphQL，也不为点赞或收藏新开标签。失败由 X 的乐观更新回滚。转发仍交由用户在原帖操作。快捷拉黑直接订阅 X 用户实体的 `blocking`；GM 中的本地名单只供设置和自动拉黑使用。

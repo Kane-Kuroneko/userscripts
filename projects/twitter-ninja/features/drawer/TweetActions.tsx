@@ -12,6 +12,7 @@ import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { activateNative, useNativeActions } from './native-actions';
 import { openOfficialReply } from './official-reply';
+import { watchPostedReply } from './posted-reply-watch';
 import { postActions, readPost, togglePostAction, type PostAction } from '../../platform/x/post-actions';
 import { RepostMenu } from './RepostMenu';
 
@@ -90,7 +91,9 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
    const permalink = `https://x.com/i/web/status/${tweet.id}`;
    const openPost = () => window.open(permalink, '_blank', 'noopener,noreferrer');
    const reply = () => {
-      if (openOfficialReply(tweet) === 'unavailable') showToast(t('failed', { action: t('reply') }));
+      const opened = openOfficialReply(tweet);
+      if (opened === 'opened') watchPostedReply(tweet.id);
+      else if (opened === 'unavailable') showToast(t('failed', { action: t('reply') }));
    };
    const toggle = (action: PostAction) => {
       void togglePostAction(tweet.id, action).catch(error => {
