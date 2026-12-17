@@ -9,6 +9,7 @@ on:
 
 jobs:
    parse-and-build:
+      concurrency: userscripts-latest-release
       runs-on: ubuntu-latest
       
       steps:
@@ -90,35 +91,23 @@ jobs:
                  exit 1
               fi
 
+         - name: Keep Twitter Ninja's Greasy Fork downloads available on the shared latest release
+           env:
+              GH_TOKEN: ${{ github.token }}
+           run: |
+              gh release download --dir twitter-ninja --pattern twitter-ninja.user.js --pattern 'info.*.html' --pattern 'info.*.md'
+              for file in twitter-ninja.user.js info.en.html info.zh-CN.html; do
+                 test -s "twitter-ninja/$file"
+              done
+
          - name: Create GitHub Release
            uses: softprops/action-gh-release@v2
            with:
               tag_name: ${{ steps.parse-tag.outputs.TAG_NAME }}
               name: ${{ steps.parse-tag.outputs.PROJECT_NAME }} ${{ steps.parse-tag.outputs.VERSION }}
               body: ${{ steps.release-info.outputs.release_notes }}
-              files: projects/${{ steps.parse-tag.outputs.PROJECT_NAME }}/dist/**
+              files: |
+                 projects/${{ steps.parse-tag.outputs.PROJECT_NAME }}/dist/**
+                 twitter-ninja/*
               draft: false
               prerelease: false
-
-         - name: Trigger GreasyFork Webhook
-           if: success()
-           env:
-              GREASYFORK_WEBHOOK_URL: ${{ secrets.GREASYFORK_WEBHOOK_URL }}
-           run: |
-              if [ -z "$GREASYFORK_WEBHOOK_URL" ]; then
-                 echo "⚠️  GREASYFORK_WEBHOOK_URL secret 未配置，跳过 webhook 触发"
-                 exit 0
-              fi
-              
-              echo "🚀 Triggering GreasyFork sync for ${{ steps.parse-tag.outputs.PROJECT_NAME }}..."
-              curl -f -X POST \
-                -H "Content-Type: application/json" \
-                --data '{
-                  "action": "published",
-                  "project": "${{ steps.parse-tag.outputs.PROJECT_NAME }}",
-                  "version": "${{ steps.parse-tag.outputs.VERSION }}",
-                  "tag": "${{ steps.parse-tag.outputs.TAG_NAME }}",
-                  "release_url": "${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.parse-tag.outputs.TAG_NAME }}"
-                }' \
-                "$GREASYFORK_WEBHOOK_URL"
-              echo "✅ GreasyFork webhook triggered successfully"
