@@ -612,9 +612,10 @@ async function verify() {
             })()`);
             const article = page.locator('main article').last();
             const quick = article.locator('.tn-quick-block');
-            await verifyFalcon(quick, '::after');
+            await verifyFalcon(quick, '::before');
             await quick.click();
             await verifyFalcon(article.locator('.tn-badge[data-kind=blocked]'), '::before');
+            await verifyFalcon(quick, '::before');
             await article.locator('.tn-badge[data-kind="blocked"]').waitFor();
             assert.equal(new URL(page.url()).pathname, '/fixture/status/100');
             await quick.click();

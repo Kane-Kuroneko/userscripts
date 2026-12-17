@@ -22,7 +22,7 @@
 }
 
 .tn-badge::before,
-.tn-quick-block::after,
+.tn-quick-block::before,
 .tn-save-pill::after,
 .tn-save-each::after,
 .tn-gallery-count::before,
@@ -49,14 +49,21 @@
    margin: 0;
 }
 
-.tn-quick-block { position: relative; }
-.tn-quick-block::after {
-   position: absolute;
-   bottom: 0;
-   inset-inline-end: 0;
-   width: 11px;
-   height: 11px;
+// Center the falcon inside the ban ring, or inside the body of the open lock.
+.tn-quick-block { padding: 0; }
+.tn-quick-block::before,
+.tn-quick-block > svg { grid-area: 1 / 1; }
+.tn-quick-block::before {
+   width: 14px;
+   height: 14px;
    margin: 0;
+   opacity: .48;
+}
+.tn-quick-block[aria-pressed='true']::before {
+   width: 9px;
+   height: 9px;
+   transform: translateY(4px);
+   opacity: .62;
 }
 
 .tn-save-pill::after { margin: 0; }
