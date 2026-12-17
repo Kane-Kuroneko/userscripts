@@ -320,11 +320,12 @@ async function verify() {
             assert.equal(widths.full, widths.initial);
             await page.locator('.tn-drawer-header').getByRole('button', { name: translate(locale, 'settings') }).click();
             const reveal = page.getByRole('switch', { name: new RegExp(translate(locale, 'showBlockedMutedReplies')) });
-            assert.equal(await page.locator('.tn-filter-info a').getAttribute('href'), '/settings/search');
+            const filterHint = page.getByRole('link', { name: translate(locale, 'searchFilterHint'), exact: true });
+            assert.equal(await filterHint.getAttribute('href'), '/settings/search');
             assert.ok(await reveal.isDisabled());
             optInBlocking = false;
             await page.locator('main').evaluate(main => main.dispatchEvent(new CustomEvent('fixture-search-setting', { detail: false })));
-            await page.locator('.tn-filter-info').waitFor({ state: 'detached' });
+            await filterHint.waitFor({ state: 'detached' });
             assert.ok(await reveal.isEnabled());
             const initialReads = detailReads;
             assert.equal(await reveal.getAttribute('aria-checked'), 'false');
