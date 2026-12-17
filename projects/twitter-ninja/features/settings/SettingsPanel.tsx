@@ -7,6 +7,7 @@ import { useSelect } from 'react-select-search';
 import { reaxel_SettingsPanel } from './reaxel';
 import { reaxper } from 'reaxes-react';
 import { canRevealReplies, checkSearchFilter, reaxel_Settings, searchGate, TwitterNinjaSettings } from '../../state/settings';
+import { downloadHistory } from '../media-save/history';
 import { reaxel_VideoAutoplay } from '../../platform/x/video-autoplay';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
@@ -224,6 +225,18 @@ export const SettingsPanel = reaxper(() => {
 
                </div>
                <div className="tn-panel-card">
+               <h3 className="tn-panel-group">{t('downloads')}</h3>
+               <ToggleRow
+                  label={t('rememberDownloads')}
+                  hint={t('rememberDownloadsHint')}
+                  checked={settings.rememberDownloads}
+                  onChange={next => set('rememberDownloads', next)}
+               />
+               <div className="tn-filter-info" role="status">
+                  <span>{t('downloadHistory', { n: downloadHistory.store.ids.length })}</span>
+                  <button type="button" onClick={() => { if (downloadHistory.store.ids.length && confirm(t('clearDownloadsConfirm'))) downloadHistory.clear(); }}>{t('clearDownloads')}</button>
+               </div>
+
                <h3 className="tn-panel-group">{t('automation')}</h3>
                <ToggleRow
                   label={t('autoBlock')}

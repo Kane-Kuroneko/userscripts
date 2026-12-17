@@ -10,7 +10,8 @@ import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from '../drawer/reaxel';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
-import { imageBlob, saveSlides } from './download';
+import { saveMedia } from '../media-save/save';
+import { imageBlob } from './download';
 import { canSave, resistEdge, settleDrag, type GallerySlide } from './media';
 import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
@@ -148,7 +149,7 @@ export const Gallery = reaxper(() => {
    const save = async (indexes: number[]) => {
       setSaving({ done: 1, total: indexes.length });
       try {
-         await saveSlides(slides, tweetId, indexes, (done, total) => setSaving({ done, total }));
+         await saveMedia({ tweetId, slides }, indexes, (done, total) => setSaving({ done, total }));
          showToast(t('savedFile'));
       } catch {
          showToast(t('failed', { action: t('download') }));

@@ -45,7 +45,7 @@ export function installMediaSave() {
          const root = mount?.root ?? createRoot(host);
          const target = scope;
          mounts.set(box, { host, root, tweetId, place, hint, positioned });
-         root.render(<MediaSave hint={hint} place={place} source={() => loadScopeSlides(target)} />);
+         root.render(<MediaSave hint={hint} place={place} preview={() => collectSlides(target)} source={() => loadScopeSlides(target)} />);
       }
       for (const [box, mount] of mounts) {
          if (live.has(box) && box.isConnected && mount.host.isConnected) continue;

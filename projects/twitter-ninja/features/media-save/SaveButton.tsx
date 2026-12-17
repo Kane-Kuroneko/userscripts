@@ -5,20 +5,27 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download } from 'lucide-react';
+import { Check, Download } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { t } from '../../i18n';
 import { showToast } from '../../services/toast.service';
-import { saveSlides } from '../gallery/download';
 import { canSave, type GallerySlide } from '../gallery/media';
 import { bindSaveAction } from './activate';
+import { downloadHistory } from './history';
+import { mediaIdentity } from './name';
 import { saveMode } from './plan';
+import { saveMedia } from './save';
 import type { SavePack } from './locate';
 import './style.less';
 
 const kindKey = (kind: GallerySlide['kind']): 'kindVideo' | 'kindGif' | 'kindPhoto' => kind === 'video' ? 'kindVideo' : kind === 'gif' ? 'kindGif' : 'kindPhoto';
 
-export const MediaSave = reaxper(({ hint, place, source }: { hint: number; place: 'top' | 'bottom'; source: () => Promise<SavePack> }) => {
+const recorded = (slide: GallerySlide, ids: readonly string[]) => {
+   const id = mediaIdentity(slide.downloadUrl) || mediaIdentity(slide.thumb) || mediaIdentity(slide.full);
+   return !!id && ids.includes(id);
+};
+
+export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: number; place: 'top' | 'bottom'; source: () => Promise<SavePack>; preview?: () => GallerySlide[] }) => {
    const root = useRef<HTMLDivElement>(null);
    const tray = useRef<HTMLDivElement>(null);
    const eat = useRef<((event: Event) => void) | null>(null);
@@ -88,7 +95,7 @@ export const MediaSave = reaxper(({ hint, place, source }: { hint: number; place
       }
       setSaving({ done: 1, total: jobs.length });
       try {
-         await saveSlides(current.slides, current.tweetId, jobs, (done, total) => setSaving({ done, total }));
+         await saveMedia(current, jobs, (done, total) => setSaving({ done, total }));
          showToast(t('savedFile'));
          setOpen(false);
       } catch {
@@ -121,15 +128,17 @@ export const MediaSave = reaxper(({ hint, place, source }: { hint: number; place
       }
    };
 
-   const slides = pack?.slides ?? [];
+   const recordedIds = downloadHistory.store.ids;
+   const slides = pack?.slides.length ? pack.slides : preview?.() ?? [];
+   const marked = slides.length > 0 && slides.every(slide => recorded(slide, recordedIds));
    const count = slides.length || hint;
-   const label = saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download');
+   const label = saving ? t('downloading', { n: saving.done, total: saving.total }) : marked ? t('downloaded') : t('download');
 
    return (
       <div className="tn-save" data-place={place} ref={root}>
-         <button type="button" className="tn-save-pill" aria-expanded={open} aria-label={label} disabled={busy || saving !== null} ref={node => bindSaveAction(node, () => void onPill())}>
-            <Download size={15} />
-            <span>{saving ? t('downloading', { n: saving.done, total: saving.total }) : count > 1 ? `${t('download')} ${count}` : t('download')}</span>
+         <button type="button" className="tn-save-pill" data-saved={marked && !saving ? 'true' : 'false'} aria-expanded={open} aria-label={label} disabled={busy || saving !== null} ref={node => bindSaveAction(node, () => void onPill())}>
+            {marked && !saving ? <Check size={15} /> : <Download size={15} />}
+            <span>{saving ? t('downloading', { n: saving.done, total: saving.total }) : marked ? t('downloaded') : count > 1 ? `${t('download')} ${count}` : t('download')}</span>
          </button>
          {open && anchor && createPortal(
             <div className="tn-save-tray" role="group" aria-label={t('download')} ref={tray} style={{ top: anchor.top, left: anchor.left, transform: place === 'bottom' ? 'translateY(-100%)' : undefined }}>
@@ -138,8 +147,9 @@ export const MediaSave = reaxper(({ hint, place, source }: { hint: number; place
                      key={`${slide.thumb || slide.downloadUrl}-${index}`}
                      type="button"
                      className="tn-save-tile"
+                     data-saved={recorded(slide, recordedIds) ? 'true' : 'false'}
                      disabled={!canSave(slide) || saving !== null}
-                     aria-label={t('saveItem', { kind: t(kindKey(slide.kind)), n: index + 1 })}
+                     aria-label={recorded(slide, recordedIds) ? `${t('downloaded')} ${t('saveItem', { kind: t(kindKey(slide.kind)), n: index + 1 })}` : t('saveItem', { kind: t(kindKey(slide.kind)), n: index + 1 })}
                      ref={node => bindSaveAction(node, () => { if (pack) void save([index], pack); })}
                   >
                      {slide.thumb ? <img src={slide.thumb} alt="" /> : <span>{t(kindKey(slide.kind))}</span>}

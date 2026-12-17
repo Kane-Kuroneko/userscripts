@@ -64,6 +64,8 @@ export interface TwitterNinjaSettings {
    collapseDiscover: boolean;
    showBlockedMutedReplies: boolean;
 
+   rememberDownloads: boolean;
+
    localBlockList: string[];
    requestDelay: number;
 }
@@ -90,6 +92,8 @@ export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
    collapseDiscover: true,
    showBlockedMutedReplies: false,
 
+   rememberDownloads: true,
+
    localBlockList: [],
    requestDelay: 1000,
 };
@@ -103,7 +107,13 @@ export const reaxel_Settings = reaxel(() => {
          const stored = await GM.getValue<string | null>(STORAGE_KEY, null);
          if (typeof stored === 'string' && stored.length > 0) {
             const parsed = JSON.parse(stored);
-            setState({ ...DEFAULT_SETTINGS, ...parsed, language: locales.includes(parsed?.language) ? parsed.language : 'auto' });
+            delete parsed.downloadFolder;
+            setState({
+               ...DEFAULT_SETTINGS,
+               ...parsed,
+               language: locales.includes(parsed?.language) ? parsed.language : 'auto',
+               rememberDownloads: parsed?.rememberDownloads !== false,
+            });
          }
       } catch (error) {
          console.error('[Twitter Ninja] 设置读取失败:', error);

@@ -6,10 +6,13 @@
 import { articleId, isQuoteCard, quotedId } from '../drawer/tweet-target';
 import { completeSlides, quotedIdFromStatus } from '../gallery/open';
 import { collectSlides, firstMediaStatusId, mediaCluster, type GallerySlide } from '../gallery/media';
+import type { MediaStamp } from './name';
+import { stampFromScope } from './stamp';
 
 export interface SavePack {
    tweetId: string;
    slides: GallerySlide[];
+   stamp?: MediaStamp;
 }
 
 export function saveScopeId(scope: Element): string {
@@ -25,7 +28,7 @@ export function savePlace(box: Element): 'top' | 'bottom' {
 export async function loadScopeSlides(scope: Element): Promise<SavePack> {
    const slides = collectSlides(scope);
    const tweetId = await resolveScopeId(scope);
-   return { tweetId, slides: await completeSlides(tweetId, slides) };
+   return { tweetId, slides: await completeSlides(tweetId, slides), stamp: stampFromScope(scope) };
 }
 
 async function resolveScopeId(scope: Element): Promise<string> {

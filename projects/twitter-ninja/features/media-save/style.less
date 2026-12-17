@@ -40,6 +40,7 @@
 }
 
 .tn-save-pill:hover { background: rgba(15, 20, 25, .9); }
+.tn-save-pill[data-saved='true'] { background: rgba(29, 155, 240, .88); }
 .tn-save-pill:disabled { opacity: .65; cursor: progress; }
 
 .tn-save-tray {
@@ -71,6 +72,7 @@
 
 .tn-save-tile img { width: 100%; height: 100%; object-fit: cover; }
 .tn-save-tile span { display: grid; width: 100%; height: 100%; place-items: center; font: 600 11px/1 system-ui, sans-serif; }
+.tn-save-tile[data-saved='true'] { box-shadow: inset 0 0 0 2px #1d9bf0; }
 .tn-save-tile:disabled { opacity: .4; cursor: default; }
 
 .tn-save-each {

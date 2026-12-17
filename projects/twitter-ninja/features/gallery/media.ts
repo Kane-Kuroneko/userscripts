@@ -92,10 +92,10 @@ export function meaningfulAlt(value: string): string {
 
 export function fileName(tweetId: string, index: number, url: string, kind: GalleryKind): string {
    const id = /^\d+$/.test(tweetId) ? tweetId : 'media';
-   return `x-${id}-${index + 1}.${extensionOf(url, kind)}`;
+   return `x-${id}-${index + 1}.${fileExtension(url, kind)}`;
 }
 
-function extensionOf(url: string, kind: GalleryKind): string {
+export function fileExtension(url: string, kind: GalleryKind): string {
    try {
       const parsed = new URL(url);
       const format = parsed.searchParams.get('format');

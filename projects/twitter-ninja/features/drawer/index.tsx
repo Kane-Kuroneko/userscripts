@@ -27,6 +27,7 @@ import { mergeReplies, SearchStatus, useReplySearch } from '../hidden-content/se
 import { language, t } from '../../i18n';
 import { galleryClickTarget, officialMediaControl, slidesFromParsed } from '../gallery/media';
 import { MediaSave } from '../media-save/SaveButton';
+import { stampFromParts } from '../media-save/stamp';
 import { openGalleryFrom } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
 import { continuationTime } from '../gallery/playback';
@@ -85,14 +86,15 @@ const RichText = ({ text }: { text: string }) => {
    );
 };
 
-const MediaStrip = ({ media, tweetId }: { media: TweetMedia[]; tweetId: string }) => {
+const MediaStrip = ({ media, tweet }: { media: TweetMedia[]; tweet: Pick<ParsedTweet, 'id' | 'name' | 'handle' | 'createdAt'> }) => {
    if (media.length === 0) return null;
    const visible = media.slice(0, 4);
    const slides = slidesFromParsed(visible);
-   const open = (index: number) => { if (slides.length) reaxel_Gallery.open(slides, index, tweetId); };
+   const stamp = stampFromParts(tweet.name, tweet.handle, tweet.createdAt);
+   const open = (index: number) => { if (slides.length) reaxel_Gallery.open(slides, index, tweet.id); };
    return (
       <div className="tn-media" data-count={Math.min(visible.length, 4)}>
-         <MediaSave hint={slides.length} place={visible.some(item => item.kind !== 'photo') ? 'top' : 'bottom'} source={async () => ({ tweetId, slides })} />
+         <MediaSave hint={slides.length} place={visible.some(item => item.kind !== 'photo') ? 'top' : 'bottom'} preview={() => slides} source={async () => ({ tweetId: tweet.id, slides, stamp })} />
          {visible.map((item, index) =>
             item.kind === 'photo' ? (
                <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('gallery')} onClick={event => {
@@ -117,7 +119,7 @@ const MediaStrip = ({ media, tweetId }: { media: TweetMedia[]; tweetId: string }
                   const video = event.currentTarget.querySelector('video');
                   const at = video instanceof HTMLVideoElement ? continuationTime(video.currentTime, video.duration) : 0;
                   if (video instanceof HTMLVideoElement) video.pause();
-                  if (slides.length) reaxel_Gallery.open(slides, index, tweetId, at);
+                  if (slides.length) reaxel_Gallery.open(slides, index, tweet.id, at);
                }}>
                   {item.poster
                      ? <img src={item.poster} alt="" draggable={false} />
@@ -152,7 +154,7 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet | null }) => (
       </header>
       {tweet && <>
       <RichText text={tweet.text} />
-      <MediaStrip media={tweet.media} tweetId={tweet.id} />
+      <MediaStrip media={tweet.media} tweet={tweet} />
       <QuoteCard quote={tweet.quote} /></>}
    </article>
 );
@@ -175,7 +177,7 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
             <ItemTools tweet={reply} />
          </header>
          <RichText text={reply.text} />
-         <MediaStrip media={reply.media} tweetId={reply.id} />
+         <MediaStrip media={reply.media} tweet={reply} />
          <QuoteCard quote={reply.quote} />
          <TweetActions tweet={reply} compact />
       </div>

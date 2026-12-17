@@ -4,19 +4,26 @@
 
 import { canSave, fileName, type GallerySlide } from './media';
 
+interface SaveOptions {
+   name?: (index: number, slide: GallerySlide) => string;
+   onSaved?: (index: number, slide: GallerySlide) => void;
+}
+
 export async function saveSlides(
    slides: readonly GallerySlide[],
    tweetId: string,
    indexes: readonly number[],
    onProgress?: (done: number, total: number) => void,
+   options: SaveOptions = {},
 ): Promise<void> {
    const jobs = indexes.map(index => ({ index, slide: slides[index] })).filter(job => job.slide && canSave(job.slide));
    if (!jobs.length) throw Error('Nothing to save');
    for (let position = 0; position < jobs.length; position += 1) {
       onProgress?.(position + 1, jobs.length);
       const job = jobs[position];
-      const blob = await fetchBlob(job.slide.downloadUrl);
-      saveBlob(blob, fileName(tweetId, job.index, job.slide.downloadUrl, job.slide.kind));
+      const filename = options.name?.(job.index, job.slide) || fileName(tweetId, job.index, job.slide.downloadUrl, job.slide.kind);
+      await saveFile(job.slide.downloadUrl, filename);
+      options.onSaved?.(job.index, job.slide);
       if (position < jobs.length - 1) await wait(180);
    }
 }
@@ -46,6 +53,10 @@ async function fetchBlob(url: string): Promise<Blob> {
    if (response.status < 200 || response.status >= 300) throw Error(String(response.status || 'download failed'));
    if (!(response.response instanceof Blob) || response.response.size === 0) throw Error('Empty file');
    return response.response;
+}
+
+async function saveFile(url: string, filename: string) {
+   saveBlob(await fetchBlob(url), filename);
 }
 
 function saveBlob(blob: Blob, filename: string) {
