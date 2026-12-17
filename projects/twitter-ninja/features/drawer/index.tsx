@@ -208,6 +208,13 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
       if (!target || typeof target.closest !== 'function') return;
       if (target.closest('.tn-item-tools')) return;
       if (target.closest('a[data-tn-profile]')) return;
+      const deadPlay = target.closest('[data-testid="playButton"]');
+      if (deadPlay) {
+         event.preventDefault();
+         event.stopPropagation();
+         openGalleryFrom(deadPlay);
+         return;
+      }
       if (officialMediaControl(target)) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
       const media = galleryClickTarget(target);

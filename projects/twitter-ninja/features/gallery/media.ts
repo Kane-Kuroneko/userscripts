@@ -335,17 +335,24 @@ function imageKey(img: HTMLImageElement): string {
    }
 }
 
-function imageKind(img: HTMLImageElement, raw: string): GalleryKind {
-   const href = img.closest('a[href]')?.getAttribute('href') ?? '';
-   if (raw.includes('/tweet_video')) return 'gif';
-   if (raw.includes('_video_thumb/') || /\/video\/\d+/.test(href)) return 'video';
+/** 未起播的封面经常是普通 /media/ 图片。有播放按钮时按视频处理，地址再从实体补。 */
+export function kindFromPoster(raw: string, href: string, controlLabel: string): GalleryKind {
+   if (raw.includes('/tweet_video') || /\bgif\b/i.test(controlLabel)) return 'gif';
+   if (raw.includes('_video_thumb/') || /\/video\/\d+/.test(href) || controlLabel.trim()) return 'video';
    return 'photo';
 }
 
-function slideFromImage(img: HTMLImageElement | null): GallerySlide[] {
+function playbackControlLabel(node: Element): string {
+   const button = node.querySelector('[data-testid="playButton"]')?.getAttribute('aria-label') ?? '';
+   const preview = node.querySelector('[data-testid="previewInterstitial"]')?.getAttribute('aria-label') ?? '';
+   return `${button} ${preview}`.trim();
+}
+
+function slideFromImage(img: HTMLImageElement | null, host: Element | null = null): GallerySlide[] {
    const raw = img ? largestImageUrl(img) : '';
    if (!raw || !img) return [];
-   const kind = imageKind(img, raw);
+   const href = img.closest('a[href]')?.getAttribute('href') ?? '';
+   const kind = kindFromPoster(raw, href, host ? playbackControlLabel(host) : '');
    const still = kind === 'photo';
    return [{
       kind,
@@ -360,7 +367,7 @@ function slideFromImage(img: HTMLImageElement | null): GallerySlide[] {
 
 function slideFromNode(node: Element): GallerySlide[] {
    if (node instanceof HTMLImageElement) return slideFromImage(node);
-   if (node.getAttribute('data-testid') === 'tweetPhoto') return slideFromImage(node.querySelector('img'));
+   if (node.getAttribute('data-testid') === 'tweetPhoto') return slideFromImage(node.querySelector('img'), node);
    const video = node instanceof HTMLVideoElement ? node : node.querySelector('video');
    const poster = video?.getAttribute('poster') || '';
    const source = [video?.currentSrc, video?.src, ...Array.from(video?.querySelectorAll('source') ?? []).map(item => item.src)]

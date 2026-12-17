@@ -10,6 +10,7 @@ import {
    photoUrl,
    resistEdge,
    settleDrag,
+   kindFromPoster,
    slidesFromEntity,
    tweetIdFromHref,
    type GallerySlide,
@@ -87,6 +88,16 @@ test('generic player labels are not shown as captions', () => {
    assert.equal(meaningfulAlt('Embedded video Embedded video'), '');
    assert.equal(meaningfulAlt('Embedded video of the launch'), 'of the launch');
    assert.equal(meaningfulAlt('a cat on the roof'), 'a cat on the roof');
+});
+
+test('an unplayed poster is a video when it has a play control, even on a plain media url', () => {
+   const poster = 'https://pbs.twimg.com/media/HZvDIodXgAAzLTz?format=jpg&name=medium';
+   assert.equal(kindFromPoster(poster, '', 'Play this video Embedded video'), 'video');
+   assert.equal(kindFromPoster(poster, '', ''), 'photo');
+   assert.equal(kindFromPoster('https://pbs.twimg.com/amplify_video_thumb/1/img/x.jpg', '', ''), 'video');
+   assert.equal(kindFromPoster('https://pbs.twimg.com/tweet_video_thumb/Gif.jpg', '', ''), 'gif');
+   assert.equal(kindFromPoster(poster, '', 'GIF'), 'gif');
+   assert.equal(kindFromPoster(poster, '/godmitzu/status/1/video/1', ''), 'video');
 });
 
 test('a repost uses the inner video file when the outer post has none', () => {
