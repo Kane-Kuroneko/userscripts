@@ -51,12 +51,18 @@ const chineseReadme = readListing('zh-CN');
 const englishReadme = readListing('en');
 writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 writeFileSync(join(out, 'info.en.html'), englishReadme);
-const showcase = englishReadme.match(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/)?.[0];
-assert.ok(showcase, 'English showcase missing');
+const showcaseRows = [...englishReadme.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);
+assert.equal(showcaseRows.length, 2, 'Expected two showcase rows');
+const showcase = showcaseRows.join('\n\n');
 for (const listing of [englishReadme, chineseReadme]) {
    assert.equal(listing.match(/<img /g)?.length, 4, 'Expected four linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
-   assert.equal(listing.match(/<\/a> <a [^>]+><img /g)?.length, 3, 'Showcase must wrap naturally');
+   const rows = [...listing.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);
+   assert.equal(rows.length, 2, 'Showcase must have two rows');
+   for (const row of rows) {
+      assert.equal(row.match(/<img /g)?.length, 2, 'Each showcase row must contain two previews');
+      assert.equal(row.match(/width="520"/g)?.length, 2, 'Showcase previews must use the larger size');
+   }
    const styles = [...listing.matchAll(/style="([^"]+)"/g)].map(([, value]) => value);
    assert.ok(styles.length >= 10, 'Expected restrained colors in listing details');
    for (const style of styles) {
