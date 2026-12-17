@@ -10,7 +10,12 @@ export function installDrawerNavigation() {
    const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target;
-      if (!(target instanceof Element) || target.closest('#twitter-ninja-root')) return;
+      if (!(target instanceof Element)) return;
+      if (target.closest('.tn-save, .tn-save-tray')) {
+         event.preventDefault();
+         return;
+      }
+      if (target.closest('#twitter-ninja-root')) return;
       const media = galleryClickTarget(target);
       if (media) {
          const opened = openGalleryFrom(target, true);

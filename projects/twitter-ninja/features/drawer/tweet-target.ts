@@ -5,7 +5,7 @@ export const keepsTimelineClick = (target: Element): boolean => {
    const button = target.closest('button, [role="button"]');
    const text = (button?.getAttribute('aria-label') || button?.textContent || '').replace(/\s+/g, ' ').trim();
    if (text === 'Show original' || text === 'Translate post' || text === 'Show translation' || text === 'Hide translated post' || text.startsWith('Translated from ')) return true;
-   return !!target.closest('.tn-timeline-block, .tn-quick-block, [data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="unretweet"], [data-testid="like"], [data-testid="unlike"], [data-testid="bookmark"], [data-testid="removeBookmark"], [data-testid="caret"]');
+   return !!target.closest('.tn-save, .tn-save-tray, .tn-timeline-block, .tn-quick-block, [data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="unretweet"], [data-testid="like"], [data-testid="unlike"], [data-testid="bookmark"], [data-testid="removeBookmark"], [data-testid="caret"]');
 };
 
 export const closestQuote = (target: Element): HTMLElement | null => {
@@ -13,6 +13,29 @@ export const closestQuote = (target: Element): HTMLElement | null => {
    if (!box || box.closest('[data-testid="card.wrapper"]')) return null;
    return box.matches('[data-testid="quoteTweet"], a[href]') || box.querySelector('time, [data-testid="Tweet-User-Avatar"]') ? box : null;
 };
+
+const quoteCardSelector = '[data-testid="quoteTweet"], div[role="link"]';
+
+/** 引用卡。时间线上经常是 div[role=link]，没有 quoteTweet，也没有指向被引用帖的链接。 */
+export function isQuoteCard(node: Element): node is HTMLElement {
+   if (!(node instanceof HTMLElement) || node.closest('[data-testid="card.wrapper"]')) return false;
+   if (node.getAttribute('data-testid') === 'quoteTweet') return true;
+   if (node.tagName !== 'DIV' || node.getAttribute('role') !== 'link') return false;
+   const article = node.closest('article');
+   if (!article || node === article || !node.querySelector('time, [data-testid="tweetText"]')) return false;
+   return Array.from(article.querySelectorAll('time')).some(time => !node.contains(time));
+}
+
+export function quoteCardOf(node: Element): HTMLElement | null {
+   let current: Element | null = node;
+   while (current) {
+      const box: Element | null = current.closest(quoteCardSelector);
+      if (!box) return null;
+      if (isQuoteCard(box)) return box;
+      current = box.parentElement;
+   }
+   return null;
+}
 
 export const statusId = (anchor: Element | null): string => {
    const href = anchor?.getAttribute('href');

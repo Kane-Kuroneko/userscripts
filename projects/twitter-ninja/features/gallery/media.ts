@@ -4,6 +4,7 @@
  */
 
 import type { TweetMedia } from '../../core/tweet-parser';
+import { quoteCardOf } from '../drawer/tweet-target';
 
 export type GalleryKind = 'photo' | 'video' | 'gif';
 
@@ -198,6 +199,20 @@ export function nestedStatusId(tweet: unknown): string {
    return typeof id === 'string' && /^\d+$/.test(id) ? id : '';
 }
 
+/** 被引用的那条帖。引用卡上常常没有链接，id 在外层帖的实体里。 */
+export function quotedStatusId(tweet: unknown): string {
+   const record = visibleTweet(tweet);
+   if (!record) return '';
+   const legacy = asRecord(record.legacy);
+   const own = record.rest_id ?? record.id_str ?? legacy?.id_str;
+   const direct = record.quoted_status_id_str ?? legacy?.quoted_status_id_str;
+   if (typeof direct === 'string' && /^\d+$/.test(direct) && direct !== own) return direct;
+   const quoted = visibleTweet(record.quoted_status_result ?? record.quoted_status ?? legacy?.quoted_status_result ?? legacy?.quoted_status);
+   if (!quoted || quoted === record) return '';
+   const id = quoted.rest_id ?? quoted.id_str ?? asRecord(quoted.legacy)?.id_str;
+   return typeof id === 'string' && /^\d+$/.test(id) && id !== own ? id : '';
+}
+
 export function slidesFromEntity(tweet: unknown): GallerySlide[] {
    const record = visibleTweet(tweet);
    if (!record) return [];
@@ -276,6 +291,34 @@ export function collectSlides(scope: Element): GallerySlide[] {
    return ownedMedia(scope).flatMap(slideFromNode);
 }
 
+/** 媒体链接上的帖子号。转推时这是内层帖，不是外层转发。 */
+export function firstMediaStatusId(scope: Element): string {
+   for (const node of ownedMedia(scope)) {
+      const id = tweetIdFromHref(node.closest('a[href]')?.getAttribute('href') ?? '');
+      if (id) return id;
+   }
+   return '';
+}
+
+/** 包住这一侧全部媒体、又不包正文和操作栏的那一层。保存按钮挂在这里。 */
+export function mediaCluster(scope: Element): HTMLElement | null {
+   const nodes = ownedMedia(scope).filter((node): node is HTMLElement => node instanceof HTMLElement);
+   if (!nodes.length) return null;
+   const text = Array.from(scope.querySelectorAll('[data-testid="tweetText"]')).find(node => belongsToScope(node, scope));
+   let box: HTMLElement = nodes[0];
+   let cursor = nodes[0].parentElement;
+   while (cursor && cursor !== scope) {
+      if (!nodes.every(node => cursor!.contains(node))) {
+         cursor = cursor.parentElement;
+         continue;
+      }
+      if ((text && cursor.contains(text)) || cursor.querySelector('[role="group"]')) break;
+      box = cursor;
+      cursor = cursor.parentElement;
+   }
+   return box;
+}
+
 export function indexInScope(scope: Element, target: Element): number {
    const nodes = ownedMedia(scope);
    const hit = target.closest(MEDIA_QUERY) ?? target.closest('img');
@@ -295,7 +338,7 @@ function hasPlayableMedia(node: Element): boolean {
 }
 
 function belongsToScope(node: Element, scope: Element): boolean {
-   const quote = node.closest('[data-testid="quoteTweet"]');
+   const quote = quoteCardOf(node);
    return !quote || quote === scope || !scope.contains(quote);
 }
 

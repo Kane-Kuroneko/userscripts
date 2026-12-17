@@ -26,6 +26,7 @@ import { blockActions } from '../../platform/x/block-actions';
 import { mergeReplies, SearchStatus, useReplySearch } from '../hidden-content/search-replies';
 import { language, t } from '../../i18n';
 import { galleryClickTarget, officialMediaControl, slidesFromParsed } from '../gallery/media';
+import { MediaSave } from '../media-save/SaveButton';
 import { openGalleryFrom } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
 import { continuationTime } from '../gallery/playback';
@@ -91,6 +92,7 @@ const MediaStrip = ({ media, tweetId }: { media: TweetMedia[]; tweetId: string }
    const open = (index: number) => { if (slides.length) reaxel_Gallery.open(slides, index, tweetId); };
    return (
       <div className="tn-media" data-count={Math.min(visible.length, 4)}>
+         <MediaSave hint={slides.length} place={visible.some(item => item.kind !== 'photo') ? 'top' : 'bottom'} source={async () => ({ tweetId, slides })} />
          {visible.map((item, index) =>
             item.kind === 'photo' ? (
                <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('gallery')} onClick={event => {
@@ -206,7 +208,7 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('.tn-item-tools')) return;
+      if (target.closest('.tn-item-tools, .tn-save')) return;
       if (target.closest('a[data-tn-profile]')) return;
       const deadPlay = target.closest('[data-testid="playButton"]');
       if (deadPlay) {

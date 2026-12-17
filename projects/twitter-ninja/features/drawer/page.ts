@@ -30,7 +30,7 @@ const cloneArticle = (article: HTMLElement) => {
    const clone = article.cloneNode(true) as HTMLElement;
    const outer = (selector: string) => Array.from(clone.querySelectorAll<HTMLElement>(selector)).find(node => !closestQuote(node));
    const initialBio = outer('[data-tn-timeline-bio]')?.textContent ?? '';
-   clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal, .tn-timeline-block').forEach(node => node.remove());
+   clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal, .tn-timeline-block, .tn-save-host').forEach(node => node.remove());
    for (const mark of ['data-tn-badge', 'data-tn-signature', 'data-tn-hidden']) {
       clone.querySelectorAll(`[${mark}]`).forEach(node => node.removeAttribute(mark));
    }

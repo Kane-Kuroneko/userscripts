@@ -7,6 +7,7 @@ import {
    mediaOrdinal,
    mergeSlides,
    nestedStatusId,
+   quotedStatusId,
    photoUrl,
    resistEdge,
    settleDrag,
@@ -129,4 +130,15 @@ test('a repost uses the inner video file when the outer post has none', () => {
    assert.equal(slides[0].downloadUrl, 'https://video.twimg.com/repost.mp4');
    assert.equal(nestedStatusId({ legacy: { retweeted_status_id_str: '99' } }), '99');
    assert.equal(nestedStatusId({ legacy: { extended_entities: { media: [] } } }), '');
+});
+
+test('a quote keeps the quoted status id from either shape', () => {
+   assert.equal(quotedStatusId({ id_str: '10', quoted_status_id_str: '20', quoted_status: { id_str: '20' } }), '20');
+   assert.equal(quotedStatusId({
+      rest_id: '10',
+      legacy: { quoted_status_id_str: '20' },
+      quoted_status_result: { result: { __typename: 'TweetWithVisibilityResults', tweet: { rest_id: '20' } } },
+   }), '20');
+   assert.equal(quotedStatusId({ id_str: '10', quoted_status_id_str: '10' }), '');
+   assert.equal(quotedStatusId({ legacy: { full_text: 'no quote' } }), '');
 });

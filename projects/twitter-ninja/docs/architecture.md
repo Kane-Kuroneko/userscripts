@@ -14,6 +14,9 @@
 ## 从时间线点击到抽屉
 
 1. [导航](../features/drawer/navigation.ts)先区分原生控件、引用和原帖。引用卡缺少永久链接时，用外层帖详情解析引用 ID。打开或逐层返回均不操作 X 的路由栈。点图片或视频画面不进入 `/photo`：脚本画廊用页面上的图和实体里已经有的 mp4 播放并下载，不请求 GraphQL，也不挂官方 `VideoPlayerEventsUI`。官方播放器的按钮、进度和音量仍交给官方，不打开画廊或抽屉。点进画廊时暂停帖内官方播放器，画廊开着时它们不会再自己播。转推读内层帖子里已经有的 mp4。图片按长边放进剩余画框并居中，可以拖动切换。视频使用对齐 `VideoPlayerDefaultUI` 的控件，不能拖动，倍速用速度表图标。打开后自动播放；已经在播的从当前进度续播，刚开头或快结束则从头。拖动进度条时画面同步，正在播放则不暂停。说明文字丢掉 Embedded video。画廊避开抽屉所占的一侧。沉浸式给画廊加上 `data-immersive`，藏起抽屉层并取消这一侧留白。从时间线点媒体时 `open` 记下 `dismissDrawer`，左上角关闭走抽屉的 `close`（画廊一并关掉）；从已打开的抽屉点媒体时只关画廊。抽屉自己的 `close` 也会关画廊。点画框里图片四周的空白同时关闭画廊和抽屉。图片上的敏感内容按钮仍交给官方。Esc 只关画廊。时间线是否自动播放沿用 X 数据用量的 `videoAutoplay`，设置里的开关读这个值，并用官方的 `updateDataUsageSettings` 写回。
+
+时间线和抽屉原帖的媒体组由 [保存按钮](../features/media-save/timeline.tsx) 挂上控件。点按钮不打开画廊。视频地址走画廊的 `completeSlides`：先读页面实体里已有的最高码率 mp4，没有再让官方 `fetchOneIfNeeded` 补这条帖子。多个文件逐个触发浏览器下载。引用卡是另一组，包括没有 `quoteTweet`、只有 `div[role=link]` 的卡片。卡片上没有永久链接时，用外层帖实体里的 quoted status 解析被引用的帖子号，再保存那条上的 mp4，不把外层帖的文件套到引用视频上。链接卡片没有 `tweetPhoto` / `videoPlayer`，不挂按钮。
+
 2. [抽屉栈](../features/drawer/reaxel.ts)持有各层[详情页](../features/drawer/page.ts)。有原帖 DOM 时克隆展示内容。`cloneNode` 不复制 React 监听：操作栏整组移除，改由 TweetActions 接管；引用、链接、展开、Grok 和作者工具由抽屉自己的点击处理；自动翻译按钮保留，点击转回时间线上仍挂载的官方按钮，官方正文更新后再写回克隆。视频、投票和卡片没有可转发的官方按钮，克隆后不能操作。未起播的封面播放按钮（`playButton`）因此改开画廊。封面即使是普通 `/media/` 图片，只要有播放按钮或 `previewInterstitial`，也按视频打开，mp4 从这条实体已有的 `video_info` 补上。进度、音量和敏感内容按钮仍不拦截。无 DOM 时用 React 渲染解析结果，作者栏与时间线一致：认证标、姓名、用户名、关注徽章和简介都来自这条 `TweetDetail` 里的用户对象（`core`、`profile_bio`、`is_blue_verified`、`verification.verified_type`、`relationship_perspectives`），徽章再对齐页面上刚发生的关注或拉黑。引用卡用同一栏。两条路径共用操作栏。回复调用页面上带 `goBackThroughModals` 的 `history.push`，打开官方 `/compose/post`，状态只带这条帖子的 id 和是否延续自己的帖子串。引用转发用同一次 push，状态是官方菜单里的整条 `quotedStatus`；转推外壳换成内层帖。编辑、上传和发布留在 X 的编辑框里。这次压入的记录在 `popstate` 回到原路径时不关闭抽屉。发送成功后的插入见下一节。返回时保留上一层滚动区，过期异步响应不得写入新页面。
 
 ## 刚发出的回复怎么插入

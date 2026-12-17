@@ -8,6 +8,7 @@ const pageHtml = `
    <a href="/fixture/status/100"><time>1h</time></a>
    <span class="tn-timeline-block"><button type="button" class="tn-quick-block"><svg id="block-icon"></svg></button></span>
    <div data-testid="tweetText" id="text">hello</div>
+   <div data-testid="tweetPhoto"><button type="button" class="tn-save" id="save"><span id="save-icon"></span></button></div>
    <button data-testid="like" id="like">like</button>
    <button data-testid="unlike" id="unlike">unlike</button>
    <button id="translate">Show original</button>
@@ -22,6 +23,7 @@ test('a timeline block click stays with the button instead of opening the drawer
          const keepsTimelineClick = (0, eval)(`(${source})`) as (target: Element) => boolean;
          return {
             icon: keepsTimelineClick(document.querySelector('#block-icon')!),
+            save: keepsTimelineClick(document.querySelector('#save-icon')!),
             button: keepsTimelineClick(document.querySelector('.tn-quick-block')!),
             text: keepsTimelineClick(document.querySelector('#text')!),
             like: keepsTimelineClick(document.querySelector('#like')!),
@@ -30,6 +32,7 @@ test('a timeline block click stays with the button instead of opening the drawer
          };
       }, keepsTimelineClick.toString());
       assert.equal(kept.icon, true);
+      assert.equal(kept.save, true);
       assert.equal(kept.button, true);
       assert.equal(kept.text, false);
       assert.equal(kept.like, true);
