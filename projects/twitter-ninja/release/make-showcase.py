@@ -74,7 +74,7 @@ def settings(src: str, chinese: bool, out: Path):
         arrow(d, (1320, 135), (1370, 330))
         callout(d, (70, 1430), "Panel position")
         arrow(d, (310, 1490), (620, 1435))
-    save_jpg(im, out / "01-drawer.jpg")
+    save_jpg(im, out / "settings.jpg")
 
 
 def gallery(src: str, chinese: bool, out: Path):

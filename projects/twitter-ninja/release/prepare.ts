@@ -54,7 +54,8 @@ for (const locale of locales) {
       : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n')
          + '\n\n## Showcase · 功能展示\n\n'
             + `![Sidebar reading / 侧栏阅读](${showcaseImageUrl(locale, '01-drawer.jpg')})\n\n`
-            + `![Media gallery / 媒体画廊](${showcaseImageUrl(locale, '02-gallery.jpg')})\n`;
+            + `![Media gallery / 媒体画廊](${showcaseImageUrl(locale, '02-gallery.jpg')})\n\n`
+            + `![Follow status, profile bio and quick block / 关注状态、用户简介与一键拉黑](${showcaseImageUrl(locale, '03-profile-actions.jpg')})\n`;
    writeFileSync(join(out, `info.${locale}.md`), body);
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
@@ -63,7 +64,7 @@ mkdirSync(showcase, { recursive: true });
 for (const set of ['zh-CN', 'en']) {
    const destination = join(showcase, set);
    mkdirSync(destination, { recursive: true });
-   for (const image of ['01-drawer.jpg', '02-gallery.jpg']) {
+   for (const image of ['01-drawer.jpg', '02-gallery.jpg', '03-profile-actions.jpg']) {
       copyFileSync(join('projects/twitter-ninja/release/showcase', set, image), join(destination, image));
    }
 }

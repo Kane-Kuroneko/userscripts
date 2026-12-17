@@ -1,22 +1,23 @@
-<h2>Twitter Ninja · X 时间线助手</h2>
-<p>在 X 时间线上打开帖子，在侧栏连续阅读原帖、引用与回复；关闭侧栏后，继续从刚才的位置浏览。媒体画廊可在侧栏旁查看图片和视频。</p>
-<p>安装后，点击页面左下角的忍者按钮调整功能和侧栏位置。所有设置即时生效。自动拉黑与 AI 评估默认关闭。</p>
+<h2>X 超级助手</h2>
+<p>在 X 时间线上点开帖子，即可在侧栏阅读原帖、引用与回复；侧栏可放在左侧或右侧，返回时保留阅读位置。图片和视频可在旁边的媒体画廊中查看。</p>
+<p>安装后，点击页面左下角的忍者按钮选择功能和侧栏位置。设置即时生效。自动拉黑与 AI 评估默认关闭。</p>
 
-<h3>功能展示 · Showcase</h3>
-<p>示例截图只保留网页内容区域，裁掉浏览器外壳和多余留白；作者头像、账号 ID、名称及链接文字均经过柔和模糊处理，并以醒目标注说明脚本新增功能。中文访问者显示中文截图，其他语言访问者显示英文截图。</p>
-<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/01-drawer.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/01-drawer.jpg" alt="侧栏阅读 / Sidebar reading"></a></p>
-<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/02-gallery.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/02-gallery.jpg" alt="媒体画廊 / Media gallery"></a></p>
+<h3>功能展示</h3>
+<p>展示图以英文大字、中文小字介绍功能，数字标注对应界面位置。</p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/01-drawer.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/01-drawer.jpg" alt="侧栏阅读、左右位置与回复导航 / Side-panel reading, position, and reply navigation"></a></p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/02-gallery.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/02-gallery.jpg" alt="图片与视频画廊 / Photo and video gallery"></a></p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/03-profile-actions.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/zh-CN/03-profile-actions.jpg" alt="关注状态、用户简介与一键拉黑 / Follow status, profile bio, and quick block"></a></p>
 
 <h3>主要功能</h3>
 <ul>
-   <li><strong>侧栏阅读：</strong>点击时间线中的帖子查看详情、引用与回复；逐层返回时保留阅读位置。侧栏可放在左侧或右侧。</li>
-   <li><strong>媒体画廊：</strong>点击帖子图片或视频，在侧栏旁查看。支持图片拖动切换、视频播放控制及下载媒体；原生播放器按钮仍控制原播放器。</li>
-   <li><strong>快速帖子操作：</strong>在侧栏点赞、收藏、普通转发或复制链接。回复在当前页打开 X 官方编辑框。回复楼主后出现在评论区顶部，回复某条评论后出现在该评论下方。引用转发进入官方编辑页，都由你确认发送。</li>
-   <li><strong>作者信息：</strong>查看关注关系与作者简介。侧栏头像资料卡展示共同关注者，并支持关注或取消关注。</li>
+   <li><strong>侧栏阅读：</strong>点击时间线中的帖子，在侧栏阅读详情、引用与回复，不离开当前时间线。侧栏可放在左侧或右侧；逐层返回时保留阅读位置。</li>
+   <li><strong>媒体画廊：</strong>在侧栏旁查看图片和视频。图片可拖动切换；视频提供播放、进度、音量和速度控制。可下载当前媒体或全部媒体，也可点缩略图切换。原生播放器按钮仍控制原播放器。</li>
+   <li><strong>帖子操作：</strong>在侧栏点赞、收藏、普通转发或复制链接。回复和引用转发会在当前页打开 X 官方编辑框，由你确认并发送。回复主帖后，新回复显示在评论区顶部；回复某条评论后，新回复显示在该评论下方。</li>
+   <li><strong>作者信息：</strong>在时间线和侧栏查看关注关系与作者简介。点击侧栏头像可查看资料卡、共同关注者，并关注或取消关注。</li>
    <li><strong>发现更多：</strong>帖子详情页的推荐列表默认收起，点击标题可展开，也可在设置中关闭此功能。</li>
-   <li><strong>屏蔽回复：</strong>可从帖子操作区拉黑或解除拉黑。若希望查看会话搜索补回的回复，请在 X 搜索设置中关闭「移除已屏蔽和静音的账号」，再开启脚本的「显示已拉黑或静音账号的回复」。已删除或未被 X 搜索收录的回复仍可能缺失。</li>
+   <li><strong>屏蔽回复：</strong>可从帖子操作区拉黑或解除拉黑。若要显示搜索补回的已拉黑或静音账号回复，请先在 X 搜索设置中关闭「移除已屏蔽和静音的账号」，再开启脚本对应选项。已删除或未被 X 搜索收录的回复仍可能缺失。</li>
    <li><strong>视频自动播放：</strong>脚本设置读取并更新 X 的数据用量偏好。</li>
-   <li><strong>可选 AI 评估：</strong>可先用样例资料测试配置的模型。开启 AI、自动评估与自动拉黑后，脚本会将账号资料和近期帖子发送给模型；只有模型建议拉黑且评分达到阈值时才执行。相关开关默认关闭。</li>
+   <li><strong>可选 AI 评估：</strong>可先用样例资料测试模型。启用评估后，账号资料和近期帖子会发送到所配置的模型端点，默认为本机。AI 评估与自动拉黑均可单独控制，默认关闭。启用 AI 评分拉黑后，只有模型建议拉黑且评分达到阈值时才会执行。</li>
 </ul>
 
 <h3>安装与开始使用</h3>
@@ -29,17 +30,10 @@
 <h3>隐私与数据</h3>
 <ul>
    <li>访问 X 时沿用当前浏览器中已登录的 X 会话。</li>
-   <li>AI 功能为可选项。启用评估后，账号资料和近期帖子会发送至你配置的模型服务；默认端点为本机地址。使用远程模型前，请确认服务方的数据处理方式。</li>
-   <li>选择 Grok 会将当前帖子的链接交给 X/Grok。</li>
-   <li>自动拉黑与 AI 相关开关默认关闭，可随时在设置中关闭。</li>
+   <li>AI 评估为可选功能。启用后，账号资料和近期帖子会发送至你配置的模型端点，默认为本机地址。使用远程模型前，请了解服务方的数据处理方式。</li>
+   <li>选择「用 Grok 分析」会将当前帖子的链接交给 X/Grok。</li>
+   <li>AI 评估与自动拉黑默认关闭，可在设置中分别启用或关闭。</li>
 </ul>
 
 <h3>遇到问题</h3>
 <p>请在 Greasy Fork 反馈中附上浏览器名称及版本、脚本版本、复现步骤和脱敏后的截图。请勿附上登录凭据、私信或账号令牌。</p>
-
-<h3>尚未上线</h3>
-<ul>
-   <li>云端黑名单。</li>
-   <li>结合历史评论和个人偏好的 AI 判断与自定义阈值。</li>
-   <li>按 AI 建议静音并显示风险标签。</li>
-</ul>
