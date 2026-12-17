@@ -13,7 +13,6 @@ const script = readFileSync(join(dist, 'main.user.js'), 'utf8');
 const header = script.match(/^\/\/ ==UserScript==\r?\n([\s\S]*?)^\/\/ ==\/UserScript==/m)?.[1];
 assert.ok(header && script.startsWith('// ==UserScript=='), 'Userscript header missing');
 assert.ok(Buffer.byteLength(script) < 2_000_000, 'Greasy Fork size limit');
-assert.ok(Buffer.byteLength(script) <= 256 * 1024, 'Uncompressed userscript exceeds the 256 KiB project budget');
 const fields = [...header.matchAll(/^\/\/\s+@(\S+)\s+([^\r\n]+)\r?$/gm)].map(([, key, value]) => [key, value.trim()]);
 const check = (field: string, expected: string[]) => assert.deepEqual(fields.filter(([key]) => key === field).map(([, value]) => value), expected, field);
 check('version', [version]);

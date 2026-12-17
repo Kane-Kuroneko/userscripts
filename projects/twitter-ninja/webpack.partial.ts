@@ -85,7 +85,10 @@ const conf: Configuration = {
 };
 
 if (process.env.NODE_ENV === 'production') {
-   conf.optimization = { ...(conf.optimization ?? {}), minimize: true };
+   conf.optimization = {
+      ...(conf.optimization ?? {}),
+      minimize: process.env.GREASYFORK_UPLOAD !== 'true',
+   };
 }
 
 
