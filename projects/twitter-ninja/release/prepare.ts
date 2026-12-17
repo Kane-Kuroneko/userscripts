@@ -57,6 +57,14 @@ for (const listing of [englishReadme, chineseReadme]) {
    assert.equal(listing.match(/<img /g)?.length, 4, 'Expected four linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
    assert.equal(listing.match(/<\/a> <a [^>]+><img /g)?.length, 3, 'Showcase must wrap naturally');
+   const styles = [...listing.matchAll(/style="([^"]+)"/g)].map(([, value]) => value);
+   assert.ok(styles.length >= 10, 'Expected restrained colors in listing details');
+   for (const style of styles) {
+      for (const declaration of style.split(';').filter(Boolean)) {
+         const property = declaration.split(':', 1)[0].trim();
+         assert.ok(['color', 'background-color', 'border'].includes(property), 'Greasy Fork removes an unsupported CSS property');
+      }
+   }
 }
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);

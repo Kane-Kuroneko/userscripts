@@ -18,6 +18,8 @@ SCRIPT_VERSION=$VERSION npx --no-install tsx projects/twitter-ninja/release/prep
 
 ## 用户脚本管理器兼容性
 
+Greasy Fork 的 HTML 清理器只保留 color、background-color、border 这三个 CSS 属性。详情页配色只能使用这些属性；padding、margin、border-left、border-bottom 等其他属性会被删除。改动配色后必须检查清理后的实际页面。
+
 目前元数据声明了实际使用的 GM.getValue、GM.setValue、GM.xmlHttpRequest 和 GM.registerMenuCommand 权限，并通过 @connect 声明跨域请求主机。React、ReactDOM、MobX 和 Reaxes UMD 依赖通过 HTTPS @require 加载。
 
 Violentmonkey 的文档记录了自 2.12.0 起支持 Greasemonkey 风格 GM.* API。ScriptCat 的 API 文档与类型声明也提供这些 Promise 风格 API、@grant、@connect 和 @require。因此当前元数据和 API 用法与 Violentmonkey、ScriptCat 的公开接口相匹配。
