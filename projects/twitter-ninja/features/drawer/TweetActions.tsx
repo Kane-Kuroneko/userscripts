@@ -2,6 +2,7 @@
  * 推文操作栏
  * 抽屉里的原帖与每条回复共用同一套按钮。
  * 原页还有官方按钮时点击它；没有时派发 X 推文实体的 like / bookmark。
+ * 普通转发派发同一实体的 retweet / unretweet，不打开新页面。
  * 回复打开当前页的官方编辑框，不代为发布。
  */
 
@@ -50,7 +51,8 @@ interface TweetActionsProps {
 
 const postSnapshots = new Map<string, ReturnType<typeof readPost>>();
 const samePost = (prev: ReturnType<typeof readPost>, next: ReturnType<typeof readPost>) =>
-   prev?.favorited === next?.favorited && prev?.bookmarked === next?.bookmarked && prev?.favoriteCount === next?.favoriteCount && (prev === undefined) === (next === undefined);
+   prev?.favorited === next?.favorited && prev?.bookmarked === next?.bookmarked && prev?.favoriteCount === next?.favoriteCount
+   && prev?.retweeted === next?.retweeted && prev?.retweetCount === next?.retweetCount && (prev === undefined) === (next === undefined);
 
 const usePostState = (id: string) => useSyncExternalStore(subscribePost, () => {
    const next = readPost(id);
@@ -88,8 +90,10 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
       ? Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited))
       : Math.max(0, entity.favoriteCount);
    const bookmarked = native?.bookmark ? native.bookmarked : entity ? entity.bookmarked : tweet.bookmarked;
-   const permalink = `https://x.com/i/web/status/${tweet.id}`;
-   const openPost = () => window.open(permalink, '_blank', 'noopener,noreferrer');
+   const retweeted = entity ? entity.retweeted : tweet.retweeted;
+   const retweets = entity && entity.retweetCount !== undefined
+      ? Math.max(0, entity.retweetCount)
+      : Math.max(0, tweet.retweetCount + Number(retweeted) - Number(tweet.retweeted));
    const reply = () => {
       const opened = openOfficialReply(tweet);
       if (opened === 'opened') watchPostedReply(tweet.id);
@@ -98,9 +102,10 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
    const quote = () => {
       if (openOfficialQuote(tweet.id) === 'unavailable') showToast(t('failed', { action: t('quoteAction') }));
    };
+   const actionLabel = (action: PostAction) => t(action === 'retweet' ? 'repost' : action);
    const toggle = (action: PostAction) => {
       void togglePostAction(tweet.id, action).catch(error => {
-         showToast(t('failed', { action: t(action) }), error instanceof Error ? error.message : '');
+         showToast(t('failed', { action: actionLabel(action) }), error instanceof Error ? error.message : '');
       });
    };
 
@@ -129,11 +134,11 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
          </button>
 
-         <RepostMenu active={tweet.retweeted} onRepost={openPost} onQuote={quote}>
+         <RepostMenu active={retweeted} onRepost={() => toggle('retweet')} onQuote={quote}>
             <span className="tn-action-ring">
                <Icon name="retweet" />
             </span>
-            {tweet.retweetCount > 0 && <span className="tn-action-count">{formatCount(tweet.retweetCount)}</span>}
+            {retweets > 0 && <span className="tn-action-count">{formatCount(retweets)}</span>}
          </RepostMenu>
 
          <button

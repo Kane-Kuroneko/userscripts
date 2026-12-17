@@ -50,7 +50,7 @@ export const RepostMenu = reaxper(({ active, onRepost, onQuote, children }: Prop
             const items = event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]');
             items[document.activeElement === items[0] ? 1 : 0].focus();
          }}>
-         <button ref={first} type="button" role="menuitem" onClick={() => { dismiss(); onRepost(); }}>{t(active ? 'undoRepost' : 'repost')} · {t('onX')}</button>
+         <button ref={first} type="button" role="menuitem" onClick={() => { dismiss(); onRepost(); }}>{t(active ? 'undoRepost' : 'repost')}</button>
          <button type="button" role="menuitem" onClick={() => { dismiss(); onQuote(); }}>{t('quoteAction')}</button>
       </div>}
    </div>;

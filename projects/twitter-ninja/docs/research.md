@@ -17,7 +17,8 @@
 ## 收藏、转发与更多菜单
 
 - 2026-12-02 对照构建 `main.ada5a435d2606b2aa.js`：点赞按钮的 DOM `onClick` 只是通用按压包装，真正的写入在推文实体模块的 `like` / `unlike`。该 thunk 先按 `favorited` 做乐观更新，再由 `withEndpoint().like` 调用 `FavoriteTweet`；失败走 redux-optimist 回滚。`bookmark` / `unbookmark` 同结构。实体不在 store 时 `canPerformAction` 读不到帖子，必须先 `fetchOneIfNeeded`。脚本派发这两个 thunk，不自己组请求。以前自行发送收藏请求出现过 404。
-- 同帖原生按钮仍优先：`button.click()` 会带上时间线组件里的推广曝光参数，实体 thunk 只有 id。按钮卸掉后才派发实体动作。普通转发仍打开原帖，不走 `retweet`。
+- 同帖原生按钮仍优先：`button.click()` 会带上时间线组件里的推广曝光参数，实体 thunk 只有 id。按钮卸掉后才派发实体动作。
+- 2026-12-17 在 Chrome Beta 登录的 `/home` 核对官方转发菜单。Repost 不跳转，调用 `onRetweet(id, { promotedContent })`，对应实体模块 `799800` 的 `retweet`；已转发时 Undo 调用 `unretweet`。`getParams` 在第二参缺失时只带 id。点时间线上的转发按钮只会打开这层菜单。抽屉因此派发这两个 thunk，只传 id，不打开原帖，也不自己组 `CreateRetweet`。同日已安装脚本实测：抽屉里转发和撤销留在当前页。
 - **验证边界**：冒烟测试里，没有原生按钮的回复点赞和收藏只改实体桩，不打开新标签，也不命中 FavoriteTweet 路由。真机尚未在登录会话里点完一次点赞再撤销。
 - 自动翻译控件不在主包里。英文文案在 `i18n/en`（`Show original`、`Translate post`、`Translated from …`）。克隆节点没有监听；抽屉把该按钮的点击转给仍连接的官方按钮，再把官方正文同步回来。官方按钮已经卸掉时不调用 `fetchTranslation`，那是 strato 网络接口。
 - [更多菜单](../platform/x/post-menu.ts)使用网页自身的 React、上下文和推文实体。Tampermonkey 沙箱的 `window` 可能没有页面模块注册表。打开前核对推文 ID 和作者 ID，避免误用其他帖子的菜单。该构建的加载器为 `432623`、推文实体为 `140401`。

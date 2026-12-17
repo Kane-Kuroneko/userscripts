@@ -9,6 +9,8 @@ const pageHtml = `
    <span class="tn-timeline-block"><button type="button" class="tn-quick-block"><svg id="block-icon"></svg></button></span>
    <div data-testid="tweetText" id="text">hello</div>
    <button data-testid="like" id="like">like</button>
+   <button data-testid="unlike" id="unlike">unlike</button>
+   <button id="translate">Show original</button>
 </article>`;
 
 test('a timeline block click stays with the button instead of opening the drawer', async () => {
@@ -23,12 +25,16 @@ test('a timeline block click stays with the button instead of opening the drawer
             button: keepsTimelineClick(document.querySelector('.tn-quick-block')!),
             text: keepsTimelineClick(document.querySelector('#text')!),
             like: keepsTimelineClick(document.querySelector('#like')!),
+            unlike: keepsTimelineClick(document.querySelector('#unlike')!),
+            translate: keepsTimelineClick(document.querySelector('#translate')!),
          };
       }, keepsTimelineClick.toString());
       assert.equal(kept.icon, true);
       assert.equal(kept.button, true);
       assert.equal(kept.text, false);
       assert.equal(kept.like, true);
+      assert.equal(kept.unlike, true);
+      assert.equal(kept.translate, true);
    } finally {
       await browser.close();
    }

@@ -1,18 +1,21 @@
 /**
- * 抽屉里没有官方按钮时，点赞和收藏走 X 推文实体自己的 thunk。
- * like(id) 由实体模块生成，内部再调用 withEndpoint().like；脚本不拼 GraphQL。
+ * 抽屉里没有官方按钮时，点赞、收藏和普通转发走 X 推文实体自己的 thunk。
+ * like(id)、retweet(id) 由实体模块生成，内部再调用 withEndpoint；脚本不拼 GraphQL。
+ * 官方转发菜单还会带上时间线的 promotedContent。这里与点赞一样只传 id。
  */
 
 import { xActionError } from './block-actions';
 import { runtime } from './page-bridge';
 import { moduleFromCatalog, scriptDispatch } from './runtime-catalog';
 
-export type PostAction = 'like' | 'bookmark';
+export type PostAction = 'like' | 'bookmark' | 'retweet';
 
 export interface PostState {
    favorited: boolean;
    bookmarked: boolean;
    favoriteCount: number | undefined;
+   retweeted: boolean;
+   retweetCount: number | undefined;
 }
 
 interface TweetRecord {
@@ -20,6 +23,8 @@ interface TweetRecord {
    favorited?: boolean;
    bookmarked?: boolean;
    favorite_count?: number;
+   retweeted?: boolean;
+   retweet_count?: number;
 }
 
 interface TweetEntities {
@@ -30,6 +35,8 @@ interface TweetEntities {
    unlike: (id: string) => unknown;
    bookmark: (id: string) => unknown;
    unbookmark: (id: string) => unknown;
+   retweet: (id: string) => unknown;
+   unretweet: (id: string) => unknown;
 }
 
 interface PostActionApi {
@@ -41,7 +48,7 @@ interface PostActionApi {
    subscribe: (notify: () => void) => () => void;
 }
 
-const REQUIRED = ['selectHydrated', 'fetchOneIfNeeded', 'like', 'unlike', 'bookmark', 'unbookmark'] as const;
+const REQUIRED = ['selectHydrated', 'fetchOneIfNeeded', 'like', 'unlike', 'bookmark', 'unbookmark', 'retweet', 'unretweet'] as const;
 const pending = new Map<string, Promise<void>>();
 let cached: PostActionApi | undefined;
 
@@ -59,6 +66,8 @@ export function postActions(): PostActionApi {
          favorited: tweet.favorited === true,
          bookmarked: tweet.bookmarked === true,
          favoriteCount: typeof tweet.favorite_count === 'number' && Number.isFinite(tweet.favorite_count) ? tweet.favorite_count : undefined,
+         retweeted: tweet.retweeted === true,
+         retweetCount: typeof tweet.retweet_count === 'number' && Number.isFinite(tweet.retweet_count) ? tweet.retweet_count : undefined,
       };
    };
    const created: PostActionApi = {
@@ -71,10 +80,11 @@ export function postActions(): PostActionApi {
          return Promise.resolve(scriptDispatch(found.store, entities.fetchOneIfNeeded(id)));
       },
       commit(id, action, current) {
-         const active = action === 'like' ? current.favorited : current.bookmarked;
          const method = action === 'like'
-            ? (active ? entities.unlike : entities.like)
-            : (active ? entities.unbookmark : entities.bookmark);
+            ? (current.favorited ? entities.unlike : entities.like)
+            : action === 'bookmark'
+               ? (current.bookmarked ? entities.unbookmark : entities.bookmark)
+               : (current.retweeted ? entities.unretweet : entities.retweet);
          return Promise.resolve(scriptDispatch(found.store, method(id)));
       },
    };
@@ -96,7 +106,7 @@ const commitAction = async (actions: PostActionApi, id: string, action: PostActi
    }
    if (!current) throw Error('X post unavailable');
    try { await actions.commit(id, action, current); }
-   catch (error) { throw xActionError(action === 'like' ? 'X · like' : 'X · bookmark', error); }
+   catch (error) { throw xActionError(action === 'like' ? 'X · like' : action === 'bookmark' ? 'X · bookmark' : 'X · repost', error); }
 };
 
 export function togglePostAction(id: string, action: PostAction): Promise<void> {

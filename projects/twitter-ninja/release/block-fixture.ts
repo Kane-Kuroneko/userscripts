@@ -8,6 +8,8 @@ export function installBlockFixture(mountUi = true) {
    main.addEventListener('fixture-search-setting', event => {
       state.safeSearch.searchSettings.optInBlocking = (event as CustomEvent<boolean>).detail;
       listeners.forEach(notify => notify());
+      // 设置页现在用 focus 重新读取搜索过滤，不再直接订这个 store。
+      window.dispatchEvent(new Event('focus'));
    });
    const profiles = new Map<string, Record<string, unknown>>();
    const known = new Map<string, { users: { name?: string; profile_image_url_https?: string }[]; knownFollowersCount: number }>();
@@ -154,9 +156,9 @@ export function installBlockFixture(mountUi = true) {
    let context: import('react').Context<null>;
    Object.assign(main, { '__reactFiber$fixture': { type: { $$typeof: Symbol.for('react.context'), get Provider() { return (context ??= page.React.createContext(null)).Provider; } }, memoizedProps: { value: { store } } } });
    const cached = new Set(['100']);
-   const tweets = new Map<string, { id_str: string; favorited: boolean; bookmarked: boolean; favorite_count: number }>();
-   for (const id of ['100', '101', '102']) tweets.set(id, { id_str: id, favorited: false, bookmarked: false, favorite_count: id === '100' ? 9 : 0 });
-   const setTweet = (id: string, patch: { favorited?: boolean; bookmarked?: boolean }) => {
+   const tweets = new Map<string, { id_str: string; favorited: boolean; bookmarked: boolean; favorite_count: number; retweeted: boolean; retweet_count: number }>();
+   for (const id of ['100', '101', '102']) tweets.set(id, { id_str: id, favorited: false, bookmarked: false, favorite_count: id === '100' ? 9 : 0, retweeted: false, retweet_count: 0 });
+   function setTweet(id: string, patch: { favorited?: boolean; bookmarked?: boolean; retweeted?: boolean }) {
       const tweet = tweets.get(id);
       if (!tweet) return;
       let changed = false;
@@ -169,15 +171,21 @@ export function installBlockFixture(mountUi = true) {
          tweet.bookmarked = patch.bookmarked;
          changed = true;
       }
+      if (patch.retweeted !== undefined && patch.retweeted !== tweet.retweeted) {
+         tweet.retweet_count = Math.max(0, tweet.retweet_count + (patch.retweeted ? 1 : -1));
+         tweet.retweeted = patch.retweeted;
+         changed = true;
+      }
       if (changed) listeners.forEach(notify => notify());
-   };
+   }
    const tweetEntities = {
       select(_: unknown, id: string) { return tweets.get(id); },
       like(id: string) { return () => setTweet(id, { favorited: true }); },
       unlike(id: string) { return () => setTweet(id, { favorited: false }); },
       bookmark(id: string) { return () => setTweet(id, { bookmarked: true }); },
       unbookmark(id: string) { return () => setTweet(id, { bookmarked: false }); },
-      retweet() { return () => undefined; },
+      retweet(id: string) { return () => setTweet(id, { retweeted: true }); },
+      unretweet(id: string) { return () => setTweet(id, { retweeted: false }); },
       fetchOneIfNeeded(id: string) { return async () => { cached.add(id); }; },
       selectHydrated(_: unknown, id: string) {
          return cached.has(id) ? { id_str: id, user: { id_str: id === '100' ? '42' : '456' }, conversation_id_str: id === '100' ? id : '99' } : undefined;

@@ -49,6 +49,9 @@ async function verify() {
                : { __typename: 'TimelineTweet', tweet_results: { result } } } };
          });
          await context.route('**/*', async route => {
+            if (route.request().url().includes('/search/searchSafety')) {
+               return route.fulfill({ json: { optInBlocking, optInFiltering: true } });
+            }
             if (route.request().url().includes('/i/api/graphql/fixture-search/SearchTimeline?')) {
                searchReads++;
                const vars = JSON.parse(new URL(route.request().url()).searchParams.get('variables')!);
@@ -75,7 +78,8 @@ async function verify() {
          await page.exposeFunction('recordMenu', (label: string) => menus.push(label));
          await page.addInitScript('window.GM = {getValue: async key => localStorage.getItem(key), setValue: async (key, value) => localStorage.setItem(key, value), registerMenuCommand: label => window.recordMenu(label)}');
          await page.goto('https://x.com/home');
-         if (locale === 'en') await page.evaluate(installBlockFixture as unknown as () => void);
+         // tsx 会给送进页面的函数补上 __name。页面里没有这个助手，先放一个原样返回的。
+         if (locale === 'en') await page.evaluate(`globalThis.__name = target => target; ${installBlockFixture.toString()}; installBlockFixture();`);
          const sources = runtimeDependencies.map(({ name, file }) => resolve('projects/twitter-ninja/node_modules', name, file));
          sources.push(resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js'));
          await page.addScriptTag({ content: `(function(define, module, exports) {\n${sources.map(path => readFileSync(path, 'utf8')).join('\n;\n')}\n}).call(window);` });
@@ -376,7 +380,7 @@ async function verify() {
             await graftTranslation.click();
             await page.waitForFunction(() => document.querySelector('.tn-graft [data-testid="tweetText"]')?.textContent === 'fixture');
             assert.equal(context.pages().length, 1);
-            for (const [selector, id] of [['.tn-reply', '101'], ['.tn-focal-footer', '100']]) {
+            for (const selector of ['.tn-reply', '.tn-focal-footer']) {
                const button = page.locator(`${selector} [data-tone="retweet"]`);
                const before = postWrites.length;
                await button.click();
@@ -385,13 +389,19 @@ async function verify() {
                await button.click();
                const pages = context.pages().length;
                await page.getByRole('menuitem', { name: translate(locale, 'quoteAction'), exact: true }).click();
-               await page.locator('.tn-toast').filter({ hasText: translate(locale, 'failed', { action: translate(locale, 'quoteAction') }) }).waitFor();
+               await page.locator('.tn-toast').filter({ hasText: translate(locale, 'failed', { action: translate(locale, 'quoteAction') }) }).last().waitFor();
                assert.equal(context.pages().length, pages);
                assert.equal(postWrites.length, before);
+               assert.equal(await button.getAttribute('aria-pressed'), 'false');
                await button.click();
-               const [post] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: /^Repost/ }).click()]);
-               await post.waitForURL(`**/i/web/status/${id}`);
-               await post.close();
+               await page.getByRole('menuitem', { name: translate(locale, 'repost'), exact: true }).click();
+               await page.waitForFunction(sel => document.querySelector(`${sel} [data-tone="retweet"]`)?.getAttribute('aria-pressed') === 'true', selector);
+               assert.equal(context.pages().length, pages);
+               assert.equal(postWrites.length, before);
+               assert.equal(page.url(), 'https://x.com/home');
+               await button.click();
+               await page.getByRole('menuitem', { name: translate(locale, 'undoRepost'), exact: true }).click();
+               await page.waitForFunction(sel => document.querySelector(`${sel} [data-tone="retweet"]`)?.getAttribute('aria-pressed') === 'false', selector);
             }
             assert.deepEqual(postWrites, []);
             assert.equal(context.pages().length, 1);
