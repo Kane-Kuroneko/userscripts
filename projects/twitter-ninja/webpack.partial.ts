@@ -1,4 +1,6 @@
 import type {} from 'webpack-dev-server';
+import { UserscriptPlugin } from 'webpack-userscript';
+import { Headers, IsMultiValue, IsOptional, Main } from 'webpack-userscript/dist/features/validate-headers';
 import { locales } from './i18n/catalog';
 import { publicationText } from './release/publication-text';
 import project from './package.json';
@@ -10,6 +12,10 @@ if (sponsor && (!/^https:\/\/[^\s]+$/.test(sponsor) || new URL(sponsor).username
 }
 
 export const replacePortListener = true;
+
+// webpack-userscript's built-in header schema predates Tampermonkey's @tag.
+class TwitterNinjaHeaders extends Headers {}
+Main(IsOptional(), IsMultiValue())(TwitterNinjaHeaders.prototype, 'tag');
 
 export const development: Configuration = {
    entry: ['./projects/twitter-ninja/dev/reload.ts', './projects/twitter-ninja/index.tsx'],
@@ -42,6 +48,7 @@ const conf: Configuration = {
    externals: Object.fromEntries(runtimeDependencies.map(({ name, global }) => [name, global])),
    plugins : [
       new UserscriptPlugin({
+         headersClass: TwitterNinjaHeaders,
          i18n: Object.fromEntries(locales.map(locale => [locale, {
             name: publicationText(locale, 'name'), description: publicationText(locale, 'description'),
          }])),
@@ -55,6 +62,7 @@ const conf: Configuration = {
             namespace : 'http://tampermonkey.net/' ,
             icon : 'https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png',
             license : 'MIT',
+            tag: ['twitter', 'media', 'reading'],
             'run-at' : 'document-start',
             match : [
                "*://x.com/*" ,
@@ -94,7 +102,6 @@ if (process.env.NODE_ENV === 'production') {
 
 
 import webpack from 'webpack';
-import { UserscriptPlugin } from 'webpack-userscript';
 import { Configuration } from 'webpack';
 import path from 'node:path';
 import process from 'node:process';

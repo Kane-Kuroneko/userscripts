@@ -2,6 +2,8 @@
 
 ## Greasy Fork 发布规则
 
+Greasy Fork 的元数据规范未提供可用于站内展示与搜索的 `@tag` 字段，未知元数据字段不会产生站内标签。SEO 检索词应自然写入多语言 `@name` 和 `@description`，选用与实际功能相符的词，例如 X/Twitter、时间线、推文、侧栏、媒体画廊、视频播放和用户简介。本项目在脚本头另设 `twitter`、`media`、`reading` 三个 `@tag`，供 Tampermonkey 的标签列表使用。保留默认 `@name` 与 `@namespace`，以便管理器识别原安装。
+
 Greasy Fork 上传的 twitter-ninja.user.js 必须使用**未压缩、可读的正式构建**。禁止上传 webpack minifier 生成的压缩包。压缩会妨碍用户检查脚本源码；这个要求适用于每次发布，不得以体积或构建默认值为理由跳过。
 
 GitHub Actions 的构建必须设置 GREASYFORK_UPLOAD=true。projects/twitter-ninja/release/prepare.ts 从 dist/main.user.js 生成 Greasy Fork 上传文件，并在上传前验证文件超过 100 行且不超过 Greasy Fork 的 2 MB 限制。更改构建流程时，保留这一开关和校验。

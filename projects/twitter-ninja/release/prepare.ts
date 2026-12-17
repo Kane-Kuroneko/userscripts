@@ -18,6 +18,7 @@ const fields = [...header.matchAll(/^\/\/\s+@(\S+)\s+([^\r\n]+)\r?$/gm)].map(([,
 const check = (field: string, expected: string[]) => assert.deepEqual(fields.filter(([key]) => key === field).map(([, value]) => value), expected, field);
 check('version', [version]);
 check('name', ['Twitter Ninja']);
+check('tag', ['twitter', 'media', 'reading']);
 check('namespace', ['http://tampermonkey.net/']);
 check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
 check('connect', ['x.com', 'twitter.com', 'api.x.com', 'pbs.twimg.com', 'video.twimg.com', '127.0.0.1']);
