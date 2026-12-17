@@ -87,6 +87,7 @@ const conf: Configuration = {
 if (process.env.NODE_ENV === 'production') {
    conf.optimization = {
       ...(conf.optimization ?? {}),
+      // Greasy Fork must receive a readable bundle so users can inspect its source.
       minimize: process.env.GREASYFORK_UPLOAD !== 'true',
    };
 }

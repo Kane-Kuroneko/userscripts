@@ -39,6 +39,7 @@ jobs:
          - name: Build and verify installable bundle
            env:
               NODE_ENV: production
+              GREASYFORK_UPLOAD: 'true'
               TWITTER_NINJA_CONTRIBUTION_URL: ${{ vars.TWITTER_NINJA_CONTRIBUTION_URL }}
            run: |
               npm run build:twitter-ninja

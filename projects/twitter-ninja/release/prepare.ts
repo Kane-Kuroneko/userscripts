@@ -13,11 +13,14 @@ const script = readFileSync(join(dist, 'main.user.js'), 'utf8');
 const header = script.match(/^\/\/ ==UserScript==\r?\n([\s\S]*?)^\/\/ ==\/UserScript==/m)?.[1];
 assert.ok(header && script.startsWith('// ==UserScript=='), 'Userscript header missing');
 assert.ok(Buffer.byteLength(script) < 2_000_000, 'Greasy Fork size limit');
+assert.ok(script.split(/\r?\n/).length > 100, 'Greasy Fork upload must remain readable and unminified');
 const fields = [...header.matchAll(/^\/\/\s+@(\S+)\s+([^\r\n]+)\r?$/gm)].map(([, key, value]) => [key, value.trim()]);
 const check = (field: string, expected: string[]) => assert.deepEqual(fields.filter(([key]) => key === field).map(([, value]) => value), expected, field);
 check('version', [version]);
 check('name', ['Twitter Ninja']);
 check('namespace', ['http://tampermonkey.net/']);
+check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
+check('connect', ['x.com', 'twitter.com', 'api.x.com', 'pbs.twimg.com', 'video.twimg.com', '127.0.0.1']);
 check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
    assert.equal(installed, version, name);

@@ -1,0 +1,25 @@
+# Twitter Ninja 发布规则
+
+## Greasy Fork 源码必须保持可读
+
+Greasy Fork 上传的 twitter-ninja.user.js 必须使用**未压缩、可读的正式构建**。禁止上传 webpack minifier 生成的压缩包。压缩会妨碍用户检查脚本源码；这个要求适用于每次发布，不得以体积或构建默认值为理由跳过。
+
+GitHub Actions 的构建必须设置 GREASYFORK_UPLOAD=true。projects/twitter-ninja/release/prepare.ts 从 dist/main.user.js 生成 Greasy Fork 上传文件，并在上传前验证文件超过 100 行且不超过 Greasy Fork 的 2 MB 限制。更改构建流程时，保留这一开关和校验。
+
+本地复现 Greasy Fork 发布构建：
+
+~~~bash
+VERSION=0.1.0
+SCRIPT_VERSION=$VERSION NODE_ENV=production GREASYFORK_UPLOAD=true npm run build:twitter-ninja
+SCRIPT_VERSION=$VERSION npx --no-install tsx projects/twitter-ninja/release/prepare.ts
+~~~
+
+将示例版本号替换为准备发布的版本。发布流水线会执行相同的设置和校验。
+
+## 用户脚本管理器兼容性
+
+目前元数据声明了实际使用的 GM.getValue、GM.setValue、GM.xmlHttpRequest 和 GM.registerMenuCommand 权限，并通过 @connect 声明跨域请求主机。React、ReactDOM、MobX 和 Reaxes UMD 依赖通过 HTTPS @require 加载。
+
+Violentmonkey 的文档记录了自 2.12.0 起支持 Greasemonkey 风格 GM.* API。ScriptCat 的 API 文档与类型声明也提供这些 Promise 风格 API、@grant、@connect 和 @require。因此当前元数据和 API 用法与 Violentmonkey、ScriptCat 的公开接口相匹配。
+
+仓库的浏览器烟测在测试页面中验证脚本功能，不会安装或启动各个脚本管理器。发布说明应将这项结论表述为基于公开 API 的兼容性审查；只有在 Violentmonkey 和 ScriptCat 中分别完成实际安装及功能验证后，才能声称经过管理器实测。此处的 ScriptCat 指脚本猫。若用户所说的“xxcat”指另一款名为 XCat 的产品，需按该产品文档单独核查。
