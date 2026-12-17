@@ -55,7 +55,7 @@ jobs:
       needs: verify
       if: github.event_name == 'push' && github.ref_type == 'tag'
       runs-on: ubuntu-latest
-      concurrency: twitter-ninja-publication
+      concurrency: userscripts-latest-release
       permissions:
          contents: write
       steps:
@@ -85,17 +85,10 @@ jobs:
                     fi
                  done
               else
-                 gh release create "$GITHUB_REF_NAME" publication/*.md publication/*.html publication/*.js --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.md
+                 # Both Greasy Fork scripts use this repository's releases/latest/download URLs.
+                 mkdir switch520
+                 gh release download --pattern 'main.*js' --dir switch520
+                 test -s switch520/main.user.js
+                 gh release create "$GITHUB_REF_NAME" publication/*.md publication/*.html publication/*.js switch520/*.js \
+                    --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.md
               fi
-         - name: Sync GitHub Release to Greasy Fork
-           env:
-              GREASYFORK_WEBHOOK_URL: ${{ secrets.GREASYFORK_WEBHOOK_URL }}
-           run: |
-              if [[ -z "$GREASYFORK_WEBHOOK_URL" ]]; then
-                 echo "GREASYFORK_WEBHOOK_URL is not configured, skipping Greasy Fork sync"
-                 exit 0
-              fi
-              version=${GITHUB_REF_NAME#twitter-ninja/v}
-              release_url="${{ github.server_url }}/${{ github.repository }}/releases/tag/$GITHUB_REF_NAME"
-              payload=$(jq -n --arg project "twitter-ninja" --arg version "$version" --arg tag "$GITHUB_REF_NAME" --arg release_url "$release_url" '{action:"published",project:$project,version:$version,tag:$tag,release_url:$release_url}')
-              curl --fail --silent --show-error -X POST -H "Content-Type: application/json" --data "$payload" "$GREASYFORK_WEBHOOK_URL"

@@ -43,8 +43,12 @@ const chineseReadme = readFileSync(join(dist, '..', 'README.zh-CN.html'), 'utf8'
 const englishReadme = readFileSync(join(dist, '..', 'README.en.html'), 'utf8');
 writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 writeFileSync(join(out, 'info.en.html'), englishReadme);
-const showcaseImageUrl = (image: string) =>
-   `https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/${image}`;
+const showcase = englishReadme.match(/<h3>Showcase<\/h3>[\s\S]*?(?=<h3>)/)?.[0];
+assert.ok(showcase, 'English showcase missing');
+for (const listing of [englishReadme, chineseReadme]) {
+   assert.equal(listing.match(/<img /g)?.length, 3, 'Expected three linked previews');
+   assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 3, 'Expected thumbnail URLs');
+}
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
    check(`description:${locale}`, [publicationText(locale, 'description')]);
@@ -54,20 +58,18 @@ for (const locale of locales) {
       : locale === 'en'
          ? englishReadme
          : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n')
-         + '\n\n## Showcase · 功能展示\n\n'
-            + `![Sidebar reading / 侧栏阅读](${showcaseImageUrl('01-drawer.jpg')})\n\n`
-            + `![Media gallery / 媒体画廊](${showcaseImageUrl('02-gallery.jpg')})\n\n`
-            + `![Follow status, profile bio and quick block / 关注状态、用户简介与一键拉黑](${showcaseImageUrl('03-profile-actions.jpg')})\n`;
+         + '\n\n' + showcase;
    writeFileSync(join(out, `info.${locale}.md`), body);
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
-const showcase = join(out, 'showcase');
-mkdirSync(showcase, { recursive: true });
+const assets = join(out, 'showcase');
 for (const set of ['zh-CN', 'en']) {
-   const destination = join(showcase, set);
+   const destination = join(assets, set);
    mkdirSync(destination, { recursive: true });
    for (const image of ['01-drawer.jpg', '02-gallery.jpg', '03-profile-actions.jpg']) {
-      copyFileSync(join('projects/twitter-ninja/release/showcase', set, image), join(destination, image));
+      const source = join('projects/twitter-ninja/release/showcase', set);
+      copyFileSync(join(source, image), join(destination, image));
+      copyFileSync(join(source, 'preview-' + image), join(destination, 'preview-' + image));
    }
 }
 console.log(`Verified ${project.name} ${version}: ${locales.length} locales, ${Buffer.byteLength(script)} bytes`);
