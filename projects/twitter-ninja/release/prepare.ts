@@ -39,8 +39,13 @@ assert.equal(resolveLocale(['it']), 'en');
 assert.equal(translate('de', 'blockedCount', { n: 12 }), 'Blockierte Konten: 12');
 const out = join(dist, 'publication');
 mkdirSync(out, { recursive: true });
-const chineseReadme = readFileSync(join(dist, '..', 'README.zh-CN.html'), 'utf8');
-const englishReadme = readFileSync(join(dist, '..', 'README.en.html'), 'utf8');
+function readListing(locale: string) {
+   const html = readFileSync(join(dist, '..', 'README.' + locale + '.html'), 'utf8');
+   // Greasy Fork turns literal newlines into <br>, including between inline links.
+   return html.replace(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g, row => row.trim().replace(/\s*\r?\n\s*/g, ' '));
+}
+const chineseReadme = readListing('zh-CN');
+const englishReadme = readListing('en');
 writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 writeFileSync(join(out, 'info.en.html'), englishReadme);
 const showcase = englishReadme.match(/<h3>Showcase<\/h3>[\s\S]*?(?=<h3>)/)?.[0];
@@ -48,6 +53,7 @@ assert.ok(showcase, 'English showcase missing');
 for (const listing of [englishReadme, chineseReadme]) {
    assert.equal(listing.match(/<img /g)?.length, 3, 'Expected three linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 3, 'Expected thumbnail URLs');
+   assert.equal(listing.match(/<\/a> <a [^>]+><img /g)?.length, 2, 'Showcase must wrap naturally');
 }
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
