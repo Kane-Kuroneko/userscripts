@@ -13,7 +13,7 @@ export function installDrawerNavigation() {
       if (!(target instanceof Element) || target.closest('#twitter-ninja-root')) return;
       const media = galleryClickTarget(target);
       if (media) {
-         const opened = openGalleryFrom(target);
+         const opened = openGalleryFrom(target, true);
          if (!opened) return;
          event.preventDefault();
          event.stopPropagation();
@@ -52,7 +52,6 @@ export function installDrawerNavigation() {
          return;
       }
       stopPostedReplyWatch();
-      reaxel_Gallery.close();
       reaxel_Drawer.close();
    };
    window.addEventListener('popstate', leavePage, options);

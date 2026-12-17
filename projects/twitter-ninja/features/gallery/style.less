@@ -13,16 +13,27 @@
    user-select: none;
 }
 
-#twitter-ninja-root:has(.tn-drawer-layer[data-position="right"][data-open="true"]) .tn-gallery { right: var(--tn-drawer-size); }
-#twitter-ninja-root:has(.tn-drawer-layer[data-position="left"][data-open="true"]) .tn-gallery { left: var(--tn-drawer-size); }
+// Reserve at least 360px for the gallery next to the 600px drawer.
+@media (min-width: 960px) {
+   #twitter-ninja-root:has(.tn-drawer-layer[data-position="right"][data-open="true"]) .tn-gallery:not([data-immersive]) { right: var(--tn-drawer-size); }
+   #twitter-ninja-root:has(.tn-drawer-layer[data-position="left"][data-open="true"]) .tn-gallery:not([data-immersive]) { left: var(--tn-drawer-size); }
+}
+@media (width < 960px) {
+   #twitter-ninja-root:has(.tn-gallery) .tn-drawer-layer { visibility: hidden; }
+   .tn-gallery .tn-gallery-immersive { display: none; }
+}
+#twitter-ninja-root:has(.tn-gallery[data-immersive="true"]) .tn-drawer-layer { visibility: hidden; }
 #layers > #twitter-ninja-root .tn-gallery { z-index: 1; }
 
 .tn-gallery-bar {
    display: flex;
    align-items: center;
    gap: 8px;
-   height: 56px;
-   padding: 0 12px;
+   min-height: 56px;
+   flex: none;
+   box-sizing: border-box;
+   padding: 6px 12px;
+   flex-wrap: wrap;
 }
 
 .tn-gallery-count {
@@ -33,6 +44,8 @@
 
 .tn-gallery-tools {
    display: flex;
+   flex-wrap: wrap;
+   justify-content: flex-end;
    align-items: center;
    gap: 6px;
    margin-inline-start: auto;

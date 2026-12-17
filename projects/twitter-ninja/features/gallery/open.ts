@@ -17,7 +17,7 @@ export interface OpenedMedia {
    article: HTMLElement | null;
 }
 
-export function openGalleryFrom(target: Element): OpenedMedia | null {
+export function openGalleryFrom(target: Element, dismissDrawer = false): OpenedMedia | null {
    const quote = target.closest('[data-testid="quoteTweet"]');
    const article = target.closest('article');
    const scope = quote ?? article;
@@ -29,7 +29,7 @@ export function openGalleryFrom(target: Element): OpenedMedia | null {
    const parentId = article instanceof HTMLElement ? articleId(article) : '';
    const linked = tweetIdFromHref(target.closest('a[href]')?.getAttribute('href') ?? '');
    const tweetId = linked || (quote instanceof HTMLElement ? quotedId(quote) : parentId);
-   const token = reaxel_Gallery.open(slides, indexInScope(scope, target), tweetId, resumeAt);
+   const token = reaxel_Gallery.open(slides, indexInScope(scope, target), tweetId, resumeAt, dismissDrawer);
    if (token && slides.some(slide => slide.kind !== 'photo' && !canSave(slide))) void enrich(token, tweetId, slides);
    return {
       tweetId,

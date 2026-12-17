@@ -9,10 +9,12 @@ export const reaxel_Gallery = reaxel(() => {
       tweetId: '',
       token: 0,
       resumeAt: 0,
+      /** 从时间线的图片或视频同时打开抽屉时，左上角关闭要一起关掉抽屉。 */
+      dismissDrawer: false,
    });
    let sequence = 0;
 
-   const open = (slides: readonly GallerySlide[], start: number, tweetId = '', resumeAt = 0) => {
+   const open = (slides: readonly GallerySlide[], start: number, tweetId = '', resumeAt = 0, dismissDrawer = false) => {
       const next = slides.filter(slide => slide.full || slide.thumb || slide.downloadUrl);
       if (!next.length) return 0;
       sequence += 1;
@@ -23,6 +25,7 @@ export const reaxel_Gallery = reaxel(() => {
          tweetId,
          token: sequence,
          resumeAt: Number.isFinite(resumeAt) && resumeAt > 0 ? resumeAt : 0,
+         dismissDrawer,
       });
       return sequence;
    };
@@ -32,7 +35,7 @@ export const reaxel_Gallery = reaxel(() => {
    };
    const close = () => {
       if (!store.opened) return;
-      setState({ opened: false, slides: [], start: 0, tweetId: '', resumeAt: 0 });
+      setState({ opened: false, slides: [], start: 0, tweetId: '', resumeAt: 0, dismissDrawer: false });
    };
    return { store, open, replace, close };
 });

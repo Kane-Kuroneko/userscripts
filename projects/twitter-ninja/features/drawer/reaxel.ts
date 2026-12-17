@@ -1,5 +1,6 @@
 import { createReaxable, reaxel } from 'reaxes';
 import type { ParsedReply } from '../../core/tweet-parser';
+import { reaxel_Gallery } from '../gallery/reaxel';
 import { createPage, type DrawerPage } from './page';
 import { reaxel_Settings } from '../../state/settings';
 
@@ -8,6 +9,7 @@ export const reaxel_Drawer = reaxel(() => {
    const { store, setState } = createReaxable({ depth: 0, closing: false });
 
    const close = () => {
+      reaxel_Gallery.close();
       if (store.depth && !store.closing) setState({ closing: true });
    };
    const finishClose = () => {

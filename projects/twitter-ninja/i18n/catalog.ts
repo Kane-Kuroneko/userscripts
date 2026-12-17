@@ -100,6 +100,8 @@ export const messages = {
    previousMedia: ['Previous', '上一张', '前へ', '이전', 'Anterior', 'Précédent', 'Zurück', 'Anterior'],
    nextMedia: ['Next', '下一张', '次へ', '다음', 'Siguiente', 'Suivant', 'Weiter', 'Próxima'],
    openOriginal: ['Open original', '打开原图', '元のファイルを開く', '원본 열기', 'Abrir original', 'Ouvrir l’original', 'Original öffnen', 'Abrir original'],
+   immersive: ['Immersive', '沉浸式', '没入表示', '몰입형', 'Inmersivo', 'Immersif', 'Immersiv', 'Imersivo'],
+   exitImmersive: ['Exit immersive', '退出沉浸式', '没入表示を終了', '몰입형 종료', 'Salir de inmersivo', 'Quitter l’immersion', 'Immersiv beenden', 'Sair do imersivo'],
    play: ['Play', '播放', '再生', '재생', 'Reproducir', 'Lecture', 'Wiedergabe', 'Reproduzir'],
    pause: ['Pause', '暂停', '一時停止', '일시중지', 'Pausar', 'Pause', 'Pause', 'Pausar'],
    replay: ['Replay', '重播', 'もう一度再生', '다시 재생', 'Repetir', 'Revoir', 'Wiederholen', 'Repetir'],

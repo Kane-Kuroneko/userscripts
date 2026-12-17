@@ -1,10 +1,11 @@
 /**
  * 轮播贴在抽屉旁边。按住图片拖动切换；视频是播放控件，不能拖。
- * 点图片四周的空白同时关掉轮播和抽屉。Esc 只关轮播。原图在新标签打开。
+ * 从时间线点进媒体时，左上角关闭同时关掉抽屉；从已经打开的抽屉点进时只关轮播。
+ * 点图片四周的空白同时关掉轮播和抽屉。Esc 只关轮播。沉浸式先把抽屉藏起来。原图在新标签打开。
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, SquareArrowOutUpRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, Expand, Shrink, SquareArrowOutUpRight, X } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from '../drawer/reaxel';
 import { showToast } from '../../services/toast.service';
@@ -17,11 +18,12 @@ import './style.less';
 
 export const Gallery = reaxper(() => {
    const gallery = reaxel_Gallery;
-   const { opened, slides, start, tweetId, token, resumeAt } = gallery.store;
+   const { opened, slides, start, tweetId, token, resumeAt, dismissDrawer } = gallery.store;
    const [index, setIndex] = useState(start);
    const [offset, setOffset] = useState(0);
    const [width, setWidth] = useState(0);
    const [dragging, setDragging] = useState(false);
+   const [immersive, setImmersive] = useState(false);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
    useEffect(() => {
       if (!opened) return;
@@ -46,6 +48,7 @@ export const Gallery = reaxper(() => {
       setIndex(start);
       setOffset(0);
       setDragging(false);
+      setImmersive(false);
    }
 
    const safeIndex = slides.length ? Math.min(index, slides.length - 1) : 0;
@@ -55,10 +58,7 @@ export const Gallery = reaxper(() => {
       setOffset(0);
       setIndex(Math.max(0, Math.min(slides.length - 1, next)));
    }, [slides.length]);
-   const closeBoth = () => {
-      gallery.close();
-      reaxel_Drawer.close();
-   };
+   const closeGallery = dismissDrawer ? reaxel_Drawer.close : gallery.close;
 
    useLayoutEffect(() => {
       const stage = stageRef.current;
@@ -142,7 +142,7 @@ export const Gallery = reaxper(() => {
       const target = event.target;
       if (!(target instanceof Element) || target.closest('button, a, img, video, .tn-player')) return;
       if (!target.closest('.tn-gallery-frame')) return;
-      closeBoth();
+      reaxel_Drawer.close();
    };
 
    const save = async (indexes: number[]) => {
@@ -175,11 +175,15 @@ export const Gallery = reaxper(() => {
    const savable = slides.map((item, itemIndex) => canSave(item) ? itemIndex : -1).filter(itemIndex => itemIndex >= 0);
 
    return (
-      <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging}>
+      <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging} data-immersive={immersive || undefined}>
          <header className="tn-gallery-bar">
-            <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={gallery.close}><X size={20} /></button>
+            <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={closeGallery}><X size={20} /></button>
             <div className="tn-gallery-count" aria-live="polite">{safeIndex + 1} / {slides.length}</div>
             <div className="tn-gallery-tools">
+               <button type="button" className="tn-gallery-text tn-gallery-immersive" aria-pressed={immersive} onClick={() => setImmersive(value => !value)}>
+                  {immersive ? <Shrink size={16} /> : <Expand size={16} />}
+                  {t(immersive ? 'exitImmersive' : 'immersive')}
+               </button>
                <button type="button" className="tn-gallery-icon" aria-label={t('openOriginal')} disabled={!canSave(slide)} onClick={openOriginal}><SquareArrowOutUpRight size={18} /></button>
                {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-label={t('copyImage')} disabled={!canSave(slide) || saving !== null} onClick={() => void copyImage()}><Copy size={18} /></button>}
                <button type="button" className="tn-gallery-text" disabled={!canSave(slide) || saving !== null} onClick={() => void save([safeIndex])}><Download size={16} />{saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download')}</button>

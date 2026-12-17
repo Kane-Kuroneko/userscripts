@@ -17,6 +17,50 @@ async function selectLanguage(page: Page, value: string) {
    await page.getByRole('listbox').waitFor({ state: 'hidden' });
 }
 
+async function verifyGallery(page: Page, locale: 'zh-CN' | 'ja') {
+   const drawer = page.locator('#twitter-ninja-drawer');
+   const gallery = page.locator('.tn-gallery');
+   const close = gallery.getByRole('button', { name: translate(locale, 'close'), exact: true });
+   const photo = '[data-testid="tweetPhoto"] img';
+   const timelinePhoto = page.locator('body > article').locator(photo).first();
+   await page.locator('body > article').evaluate(article => {
+      article.insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img width="80" height="60" src="https://pbs.twimg.com/media/fixture.jpg"></div>');
+   });
+   await timelinePhoto.click();
+   await drawer.waitFor();
+   const normalWidth = await gallery.evaluate(node => node.clientWidth);
+   const availableWidth = await page.evaluate(() => document.documentElement.clientWidth);
+   assert.equal(normalWidth, availableWidth - await drawer.evaluate(node => node.clientWidth));
+   const toggle = gallery.locator('button[aria-pressed]');
+   await toggle.click();
+   assert.equal(await toggle.innerText(), translate(locale, 'exitImmersive'));
+   assert.equal(await drawer.isVisible(), false);
+   assert.equal(await gallery.evaluate(node => node.clientWidth), availableWidth);
+   await toggle.click();
+   assert.equal(await gallery.evaluate(node => node.clientWidth), normalWidth);
+   await toggle.click();
+   await page.keyboard.press('Escape');
+   await gallery.waitFor({ state: 'detached' });
+   await drawer.locator(photo).first().click();
+   assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+   await close.click();
+   await gallery.waitFor({ state: 'detached' });
+   await drawer.locator(photo).first().click();
+   await drawer.locator('.tn-drawer-close').first().click();
+   await drawer.waitFor({ state: 'detached' });
+   assert.equal(await gallery.count(), 0);
+   const viewport = page.viewportSize()!;
+   await page.setViewportSize({ width: 600, height: viewport.height });
+   await timelinePhoto.click();
+   assert.equal(await gallery.evaluate(node => node.clientWidth), await page.evaluate(() => document.documentElement.clientWidth));
+   assert.equal(await toggle.isVisible(), false);
+   assert.equal(await drawer.isVisible(), false);
+   await close.click();
+   await drawer.waitFor({ state: 'detached' });
+   assert.equal(await gallery.count(), 0);
+   await page.setViewportSize(viewport);
+}
+
 async function verify() {
    const visibleText = (full_text: string, display_text_range?: number[]) => parseTweetResult({ rest_id: '1', legacy: { full_text, display_text_range } })?.text;
    assert.equal(visibleText('@feishutoday 这个确实', [13, 17]), '这个确实');
@@ -523,6 +567,7 @@ async function verify() {
          assert.deepEqual(closing, ['false', true, `translateX(${side === 'left' ? '-' : ''}100%)`, '0']);
          await page.locator('#twitter-ninja-drawer').waitFor({ state: 'detached' });
          assert.equal(page.url(), 'https://x.com/home');
+         if (locale === 'zh-CN' || locale === 'ja') await verifyGallery(page, locale);
          if (locale === 'en') {
             await page.locator('.tn-fab').click();
             await badge.click();
