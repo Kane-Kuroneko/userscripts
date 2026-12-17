@@ -66,20 +66,11 @@ jobs:
            with:
               name: twitter-ninja
               path: publication
-         - name: Publish versioned release and stable sync branch
+         - name: Publish versioned GitHub Release
            env:
               GH_TOKEN: ${{ github.token }}
            run: |
-              branch=twitter-ninja-dist
               version=${GITHUB_REF_NAME#twitter-ninja/v}
-              if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-                 git worktree add -b "$branch" "$RUNNER_TEMP/feed" "origin/$branch"
-                 previous=$(awk '$2 == "@version" {print $3; exit}' "$RUNNER_TEMP/feed/twitter-ninja.user.js")
-                 [[ -n "$previous" && "$(printf '%s\n' "$previous" "$version" | sort -V | tail -1)" == "$version" ]]
-                 if [[ "$previous" == "$version" ]]; then diff -qr --exclude=.git publication "$RUNNER_TEMP/feed"; fi
-              else
-                 git worktree add --orphan -b "$branch" "$RUNNER_TEMP/feed"
-              fi
               if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
                  mkdir -p "$RUNNER_TEMP/published"
                  assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
@@ -94,17 +85,17 @@ jobs:
                     fi
                  done
               else
-                 gh release create "$GITHUB_REF_NAME" publication/*.md publication/*.html publication/*.js --verify-tag --latest=false --title "Twitter Ninja $version" --notes-file publication/info.en.md
+                 gh release create "$GITHUB_REF_NAME" publication/*.md publication/*.html publication/*.js --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.md
               fi
-              cp -R publication/. "$RUNNER_TEMP/feed/"
-              cd "$RUNNER_TEMP/feed"
-              git add twitter-ninja.user.js info.*.md info.zh-CN.html showcase/zh-CN/*.jpg showcase/en/*.jpg
-              if ! git diff --cached --quiet; then
-                 git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Twitter Ninja $version"
-                 git push origin "HEAD:refs/heads/$branch"
-              fi
-         - name: Notify Greasy Fork after stable files exist
+         - name: Sync GitHub Release to Greasy Fork
            env:
-              HOOK_URL: ${{ secrets.TWITTER_NINJA_GF_WEBHOOK_URL }}
-              HOOK_SECRET: ${{ secrets.TWITTER_NINJA_GF_WEBHOOK_SECRET }}
-           run: node projects/twitter-ninja/release/notify.mjs "$RUNNER_TEMP/feed"
+              GREASYFORK_WEBHOOK_URL: ${{ secrets.GREASYFORK_WEBHOOK_URL }}
+           run: |
+              if [[ -z "$GREASYFORK_WEBHOOK_URL" ]]; then
+                 echo "GREASYFORK_WEBHOOK_URL is not configured, skipping Greasy Fork sync"
+                 exit 0
+              fi
+              version=${GITHUB_REF_NAME#twitter-ninja/v}
+              release_url="${{ github.server_url }}/${{ github.repository }}/releases/tag/$GITHUB_REF_NAME"
+              payload=$(jq -n --arg project "twitter-ninja" --arg version "$version" --arg tag "$GITHUB_REF_NAME" --arg release_url "$release_url" '{action:"published",project:$project,version:$version,tag:$tag,release_url:$release_url}')
+              curl --fail --silent --show-error -X POST -H "Content-Type: application/json" --data "$payload" "$GREASYFORK_WEBHOOK_URL"

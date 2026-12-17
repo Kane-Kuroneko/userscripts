@@ -1,0 +1,50 @@
+<h2>Twitter Ninja</h2>
+<p>Improve your X/Twitter browsing experience. Read posts, quotes and replies in a side panel without leaving your timeline, browse photos and videos in the media gallery, and see follow status and profile bios alongside posts.</p>
+<p>Open the Ninja button in the bottom-left corner to choose features and the side panel position. Settings take effect immediately. Automatic blocking and AI evaluation are off by default.</p>
+
+<h3>Showcase</h3>
+<p>Select an image to view it at full size.</p>
+<table>
+   <tbody>
+      <tr>
+         <td style="border:1px solid #ddd"><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/01-drawer.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/01-drawer.jpg" alt="Side-panel reading" width="340"></a></td>
+         <td style="border:1px solid #ddd"><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/02-gallery.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/02-gallery.jpg" alt="Photo and video gallery" width="340"></a></td>
+         <td style="border:1px solid #ddd"><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/03-profile-actions.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/03-profile-actions.jpg" alt="Follow status, profile bio and quick block" width="340"></a></td>
+      </tr>
+   </tbody>
+</table>
+
+<h3>Features</h3>
+<ul>
+   <li><strong>Side-panel reading:</strong> Open a post from the timeline to read its details, quotes and replies without leaving the page. Place the panel on the left or right. Returning through a thread preserves your reading position.</li>
+   <li><strong>Media gallery:</strong> View photos and videos beside the panel. Drag to move between photos. Video controls include playback, seeking, volume and speed. Download the current item or all media, or select an item from the thumbnail strip.</li>
+   <li><strong>Post actions:</strong> Like, bookmark, repost or copy a link from the panel. Replies and quote reposts open X's composer for you to review and submit.</li>
+   <li><strong>Author details:</strong> See follow status and profile bios on timelines and in the panel. Open a profile card to view mutual followers or follow and unfollow an account.</li>
+   <li><strong>Explore more:</strong> Recommendations on post detail pages start collapsed. Expand them from the heading or disable this behavior in settings.</li>
+   <li><strong>Blocked replies:</strong> Block or unblock an account from a post. To show replies recovered by search, turn off “Remove blocked and muted accounts” in X search settings and enable the matching script option. Deleted replies and replies missing from X search may remain unavailable.</li>
+   <li><strong>Video autoplay:</strong> The setting reads and updates X's data-usage preference.</li>
+   <li><strong>Optional AI evaluation:</strong> Try sample profiles before configuring a model. When enabled, account details and recent posts are sent to your configured model endpoint, which defaults to a local address. AI evaluation and automatic blocking are independently controlled and off by default.</li>
+</ul>
+
+<h3>Installation</h3>
+<ol>
+   <li>Install Tampermonkey, Violentmonkey or a compatible userscript manager in your browser.</li>
+   <li>Select “Install this script” on this page and confirm in your userscript manager.</li>
+   <li>Open or reload your X timeline, then use the Ninja button in the bottom-left corner to choose features and panel position.</li>
+</ol>
+
+<h3>Account safety</h3>
+<p>The script uses your signed-in X account. Some features call endpoints used by the X website, for example to check search-filter settings. I will continue adapting the script to changes in X and work to reduce risk, but I cannot guarantee that an account will never be restricted or suspended. By using this script, you acknowledge and accept these risks.</p>
+
+<h3>Privacy and data</h3>
+<ul>
+   <li>Requests to X use your current signed-in browser session.</li>
+   <li>AI evaluation is optional. When enabled, account details and recent posts are sent to your configured model endpoint, which defaults to a local address. Review the provider's data practices before using a remote model.</li>
+   <li>Choosing “Analyze with Grok” opens X/Grok with a link to the current post.</li>
+   <li>AI evaluation and automatic blocking are off by default and can be enabled or disabled separately.</li>
+</ul>
+
+<h3>Early public beta and feedback</h3>
+<p>This script is in an early public beta and has not yet been tested by a large user base. Bugs and delays adapting to changes in X may occur.</p>
+<p>If a feature stops working, please report it in the <a href="https://greasyfork.org/en/scripts/611400-twitter-ninja/feedback">feedback section</a> and give me time to investigate before rating the script. I will follow up promptly and aim to resolve most issues within three business days.</p>
+<p>When reporting an issue, include your browser and version, script version, steps to reproduce and a screenshot with sensitive details removed. Do not include login credentials, private messages or account tokens.</p>

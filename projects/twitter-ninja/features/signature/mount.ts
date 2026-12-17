@@ -42,7 +42,7 @@ export const mountBio = (cell: HTMLElement, bio: string): boolean => {
       const scope = start.closest('article');
       let node: HTMLElement | null = start;
       while (node) {
-         const parent = node.parentElement;
+         const parent: HTMLElement | null = node.parentElement;
          if (!parent || parent === document.body || (scope && !scope.contains(parent))) return null;
          const avatar = Array.from(parent.children).find((child): child is HTMLElement =>
             child instanceof HTMLElement && child.getAttribute('data-testid') === 'Tweet-User-Avatar');

@@ -40,21 +40,24 @@ assert.equal(translate('de', 'blockedCount', { n: 12 }), 'Blockierte Konten: 12'
 const out = join(dist, 'publication');
 mkdirSync(out, { recursive: true });
 const chineseReadme = readFileSync(join(dist, '..', 'README.zh-CN.html'), 'utf8');
+const englishReadme = readFileSync(join(dist, '..', 'README.en.html'), 'utf8');
 writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
-const showcaseLocale = (locale: string) => locale === 'zh-CN' ? 'zh-CN' : 'en';
-const showcaseImageUrl = (locale: string, image: string) =>
-   `https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/twitter-ninja-dist/showcase/${showcaseLocale(locale)}/${image}`;
+writeFileSync(join(out, 'info.en.html'), englishReadme);
+const showcaseImageUrl = (image: string) =>
+   `https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/bcf7d56503ebf12c1d33e5f09449fc6b133d35ae/${image}`;
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
    check(`description:${locale}`, [publicationText(locale, 'description')]);
    const paragraphs = ['name', 'description', 'setup', 'privacy'] as const;
    const body = locale === 'zh-CN'
       ? chineseReadme
-      : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n')
+      : locale === 'en'
+         ? englishReadme
+         : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n')
          + '\n\n## Showcase · 功能展示\n\n'
-            + `![Sidebar reading / 侧栏阅读](${showcaseImageUrl(locale, '01-drawer.jpg')})\n\n`
-            + `![Media gallery / 媒体画廊](${showcaseImageUrl(locale, '02-gallery.jpg')})\n\n`
-            + `![Follow status, profile bio and quick block / 关注状态、用户简介与一键拉黑](${showcaseImageUrl(locale, '03-profile-actions.jpg')})\n`;
+            + `![Sidebar reading / 侧栏阅读](${showcaseImageUrl('01-drawer.jpg')})\n\n`
+            + `![Media gallery / 媒体画廊](${showcaseImageUrl('02-gallery.jpg')})\n\n`
+            + `![Follow status, profile bio and quick block / 关注状态、用户简介与一键拉黑](${showcaseImageUrl('03-profile-actions.jpg')})\n`;
    writeFileSync(join(out, `info.${locale}.md`), body);
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);

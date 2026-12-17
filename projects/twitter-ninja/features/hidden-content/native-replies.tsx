@@ -34,10 +34,18 @@ const Controller = reaxper(({ page, list }: { page: DrawerPage; list: List }) =>
    const label = action ? t(reason ? 'retry' : 'more') : '';
    useEffect(() => {
       let active = true;
-      const found = runtime();
-      const react = moduleFromCatalog(found.load, found.catalog.react, 'React') as typeof React;
-      const entities = moduleFromCatalog(found.load, found.catalog.entities, 'entity actions') as NativeEntities;
-      const replyCell = moduleFromCatalog(found.load, found.catalog.replyCell, 'reply cell') as { a6: (props: Record<string, unknown>) => React.ReactElement };
+      let found: ReturnType<typeof runtime>;
+      let react: typeof React;
+      let entities: NativeEntities;
+      let replyCell: { a6: (props: Record<string, unknown>) => React.ReactElement };
+      try {
+         found = runtime();
+         react = moduleFromCatalog(found.load, found.catalog.react, 'React') as typeof React;
+         entities = moduleFromCatalog(found.load, found.catalog.entities, 'entity actions') as NativeEntities;
+         replyCell = moduleFromCatalog(found.load, found.catalog.replyCell, 'reply cell') as { a6: (props: Record<string, unknown>) => React.ReactElement };
+      } catch {
+         return;
+      }
       const { store } = found;
       const pairs = targets ? targets.split(',').map(pair => pair.split(':')) : [];
       const original = list._getList;
@@ -130,9 +138,12 @@ export function installNativeReplies(collapse: boolean, reveal: boolean) {
       if (list === current) return;
       stop();
       if (!list || !id) return;
-      current = list;
-      if (collapse) unfold = foldDiscover(list);
+      if (collapse) {
+         try { unfold = foldDiscover(list); }
+         catch { return; }
+      }
       else expanded.delete(list);
+      current = list;
       if (!reveal) return;
       page = createPage(id);
       root = createRoot(document.createElement('div'));
