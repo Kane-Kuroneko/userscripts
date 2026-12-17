@@ -21,7 +21,8 @@ const stored = (patch: Partial<HydratedTweet> = {}): HydratedTweet => ({
 });
 
 const row = (id: string, depth = 0, inReplyToId = 'focal'): ParsedReply => ({
-   id, authorId: '7', authorBlocked: false, authorMuted: false, name: id, handle: id, bio: '', avatar: '',
+   id, authorId: '7', authorBlocked: false, authorMuted: false, userId: '7', name: id, handle: id, bio: '', avatar: '',
+   verified: '', following: false, followedBy: false, blocking: false, blockedBy: false,
    text: id, createdAt: '', likes: 0, replyCount: 0, retweetCount: 0, views: 0, favorited: false, retweeted: false,
    bookmarked: false, media: [], inReplyToId, inReplyToHandle: '', quote: null, depth,
 });

@@ -290,14 +290,30 @@
 
 .tn-quote-author {
    display: flex;
-   align-items: center;
-   gap: 6px;
+   align-items: flex-start;
+   gap: 8px;
+   min-width: 0;
 }
 
-.tn-quote-author > a {
+.tn-quote-author a {
    position: relative;
    z-index: 1;
 }
+
+.tn-author-line .tn-badge {
+   margin-left: 0;
+}
+
+.tn-verified {
+   width: 1.05em;
+   height: 1.05em;
+   flex: 0 0 auto;
+   align-self: center;
+   fill: #1d9bf0;
+}
+
+.tn-verified[data-kind='business'] { fill: #d4a017; }
+.tn-verified[data-kind='government'] { fill: #829aab; }
 
 .tn-quote-detail::after {
    content: '';

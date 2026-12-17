@@ -67,7 +67,7 @@ const mountBadge = (cell: HTMLElement, badge: HTMLElement): boolean => {
    return false;
 };
 
-const describe = (state: Partial<RelationshipState>): { text: string; kind: string } | null => {
+export const relationshipLabel = (state: Partial<RelationshipState>): { text: string; kind: string } | null => {
    if (state.blocking) return { text: t('blocked'), kind: 'blocked' };
    if (state.blockedBy) return { text: t('blocksYou'), kind: 'blocked-by' };
    if (state.following && state.followedBy) return { text: t('mutual'), kind: 'mutual' };
@@ -137,7 +137,7 @@ const applyBadge = async (cell: HTMLElement, handle: string): Promise<void> => {
 
    cellProfiles.set(cell, profile);
    const relation = relationshipStore.resolve(handle, profile);
-   updateCell(cell, handle, describe({ ...relation, blocking: blocks?.read(profile.userId) ?? relation.blocking }));
+   updateCell(cell, handle, relationshipLabel({ ...relation, blocking: blocks?.read(profile.userId) ?? relation.blocking }));
 };
 
 const renderBadge = (cell: HTMLElement, handle: string): void => {
@@ -167,7 +167,7 @@ const scan = (): void => {
       if (profile && handle.toLowerCase() === node.dataset.tnHandle) {
          const live = blocks?.read(profile.userId);
          if (live !== undefined && (mark === 'blocked') !== live) {
-            updateCell(node, handle, describe({ ...relationshipStore.resolve(handle, profile), blocking: live }));
+            updateCell(node, handle, relationshipLabel({ ...relationshipStore.resolve(handle, profile), blocking: live }));
             return;
          }
       }

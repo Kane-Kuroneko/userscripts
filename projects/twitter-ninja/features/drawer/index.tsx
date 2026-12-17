@@ -19,7 +19,7 @@ import { TweetActions } from './TweetActions';
 import { activateGraftTranslation } from './graft-translation';
 import { openPostInGrok } from './grok';
 import { showToast } from '../../services/toast.service';
-import { AuthorAvatar, AuthorName } from './Author';
+import { AuthorAvatar, AuthorIdentity } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
 import { ItemTools } from './ItemTools';
 import { blockActions } from '../../platform/x/block-actions';
@@ -129,7 +129,7 @@ const MediaStrip = ({ media, tweetId }: { media: TweetMedia[]; tweetId: string }
 
 const QuoteCard = reaxper(({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
    <div className="tn-quote">
-      {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorName author={quote} handle /></div>}
+      {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorIdentity author={quote} /></div>}
       <a className="tn-quote-detail" href={`/i/web/status/${quote.id}`} aria-label={t('quote')} onClick={event => {
          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
          event.preventDefault();
@@ -145,12 +145,7 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet | null }) => (
    <article className="tn-focal">
       <header className="tn-focal-head">
          {tweet && <AuthorAvatar author={tweet} />}
-         <div className="tn-author-info">
-            {tweet && <>
-               <div className="tn-author-line"><AuthorName author={tweet} /><AuthorName author={tweet} handle /></div>
-               <Signature bio={tweet.bio} />
-            </>}
-         </div>
+         {tweet ? <AuthorIdentity author={tweet} /> : <div className="tn-author-info" />}
          <ItemTools tweet={tweet} focal />
       </header>
       {tweet && <>
@@ -170,18 +165,11 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
       <AuthorAvatar author={reply} />
       <div className="tn-reply-body">
          <header className="tn-reply-head">
-            <div className="tn-author-info">
-               <div className="tn-author-line">
-                  <AuthorName author={reply} />
-                  <AuthorName author={reply} handle />
-                  <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
-                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                     event.preventDefault();
-                     reaxel_Drawer.open(reply.id);
-                  }}>{formatRelativeTime(reply.createdAt)}</a>
-               </div>
-               <Signature bio={reply.bio} />
-            </div>
+            <AuthorIdentity author={reply} trailing={<a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
+               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+               event.preventDefault();
+               reaxel_Drawer.open(reply.id);
+            }}>{formatRelativeTime(reply.createdAt)}</a>} />
             <ItemTools tweet={reply} />
          </header>
          <RichText text={reply.text} />

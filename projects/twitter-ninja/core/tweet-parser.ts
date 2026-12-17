@@ -14,12 +14,32 @@ export interface TweetMedia {
    height: number;
 }
 
+export type VerifiedKind = '' | 'blue' | 'business' | 'government';
+
 export interface TweetAuthor {
+   userId: string;
    name: string;
    handle: string;
    bio: string;
    avatar: string;
+   verified: VerifiedKind;
+   following: boolean;
+   followedBy: boolean;
+   blocking: boolean;
+   blockedBy: boolean;
 }
+
+export const verifiedKind = (
+   user?: { is_blue_verified?: boolean; verified?: boolean; verified_type?: string; verification?: { verified?: boolean; verified_type?: string } },
+   legacy?: { verified?: boolean; verified_type?: string },
+): VerifiedKind => {
+   const raw = String(user?.verification?.verified_type ?? user?.verified_type ?? legacy?.verified_type ?? '').toLowerCase();
+   const blue = user?.is_blue_verified === true || user?.verification?.verified === true || user?.verified === true || legacy?.verified === true;
+   if (raw === 'government') return 'government';
+   if (raw === 'business') return 'business';
+   if (blue || raw === 'blue') return 'blue';
+   return '';
+};
 
 export interface ParsedTweet extends TweetAuthor {
    id: string;
@@ -73,14 +93,36 @@ const pickText = (result: any): string => {
    return start >= 0 && start <= end && end <= characters.length ? characters.slice(start, end).join('') : text;
 };
 
-const pickUser = (result: any) => {
-   const user = result?.core?.user_results?.result ?? {};
-   const legacy = user?.legacy ?? {};
+const emptyAuthor = (): TweetAuthor => ({
+   userId: '',
+   name: '',
+   handle: '',
+   bio: '',
+   avatar: '',
+   verified: '',
+   following: false,
+   followedBy: false,
+   blocking: false,
+   blockedBy: false,
+});
+
+const pickUser = (result: any): TweetAuthor => {
+   const user = result?.core?.user_results?.result;
+   if (!user || typeof user !== 'object') return emptyAuthor();
+   const legacy = user.legacy ?? {};
+   const perspectives = user.relationship_perspectives ?? {};
+   const flag = (key: string) => (perspectives[key] ?? legacy[key]) === true;
    return {
-      name: user?.core?.name ?? legacy?.name ?? '',
-      handle: user?.core?.screen_name ?? legacy?.screen_name ?? '',
-      avatar: legacy?.profile_image_url_https ?? user?.avatar?.image_url ?? '',
-      bio: user?.profile_bio?.description ?? legacy?.description ?? '',
+      userId: String(user.rest_id ?? legacy.id_str ?? legacy.user_id_str ?? ''),
+      name: user.core?.name ?? legacy.name ?? '',
+      handle: user.core?.screen_name ?? legacy.screen_name ?? '',
+      avatar: legacy.profile_image_url_https ?? user.avatar?.image_url ?? '',
+      bio: user.profile_bio?.description ?? legacy.description ?? '',
+      verified: verifiedKind(user, legacy),
+      following: flag('following'),
+      followedBy: flag('followed_by'),
+      blocking: flag('blocking'),
+      blockedBy: flag('blocked_by'),
    };
 };
 
@@ -140,7 +182,7 @@ export const parseTweetResult = (rawResult: any): ParsedTweet | null => {
 
    return {
       id: String(tweet.rest_id),
-      authorId: String(tweet.core?.user_results?.result?.rest_id ?? legacy.user_id_str ?? ''),
+      authorId: user.userId || String(legacy.user_id_str ?? ''),
       authorBlocked: (author?.relationship_perspectives?.blocking ?? author?.legacy?.blocking) === true,
       authorMuted: (author?.relationship_perspectives?.muting ?? author?.legacy?.muting) === true,
       ...user,

@@ -18,6 +18,11 @@ export const relationshipStore = {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
    },
+   read(handle: string): { userId: string; following: boolean } | undefined {
+      const native = nativeStates.get(handle.toLowerCase());
+      if (!native || Date.now() - native.observedAt >= 300_000) return;
+      return { userId: native.userId, following: native.following };
+   },
    update(handle: string, userId: string, following: boolean): void {
       const key = handle.toLowerCase();
       const previous = nativeStates.get(key);

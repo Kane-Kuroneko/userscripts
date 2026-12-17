@@ -4,7 +4,7 @@
  * 新帖来自页面实体表；脚本不重新请求会话，也不代为发帖。
  */
 
-import { ParsedReply, type TweetMedia, type TweetMediaKind } from '../../core/tweet-parser';
+import { ParsedReply, verifiedKind, type TweetMedia, type TweetMediaKind } from '../../core/tweet-parser';
 
 interface HydratedUser {
    id_str?: string;
@@ -12,6 +12,13 @@ interface HydratedUser {
    screen_name?: string;
    description?: string;
    profile_image_url_https?: string;
+   verified?: boolean;
+   is_blue_verified?: boolean;
+   verified_type?: string;
+   following?: boolean;
+   followed_by?: boolean;
+   blocking?: boolean;
+   blocked_by?: boolean;
 }
 
 interface HydratedMedia {
@@ -83,10 +90,16 @@ export function postedReplyFromHydrated(tweet: HydratedTweet, viewerId: string, 
       authorId: viewerId,
       authorBlocked: false,
       authorMuted: false,
+      userId: viewerId,
       name: tweet.user?.name ?? '',
       handle: tweet.user?.screen_name ?? '',
       bio: tweet.user?.description ?? '',
       avatar: tweet.user?.profile_image_url_https ?? '',
+      verified: verifiedKind(tweet.user),
+      following: tweet.user?.following === true,
+      followedBy: tweet.user?.followed_by === true,
+      blocking: tweet.user?.blocking === true,
+      blockedBy: tweet.user?.blocked_by === true,
       text: visibleText(tweet),
       createdAt: tweet.created_at ?? '',
       likes: tweet.favorite_count ?? 0,
