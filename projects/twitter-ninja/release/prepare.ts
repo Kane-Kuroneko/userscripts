@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { locales, messages, resolveLocale, translate } from '../i18n/catalog';
 import { publication, publicationText } from './publication-text';
 import project from '../package.json';
+import { falconIcon } from './brand';
 import { runtimeDependencies } from './runtime-dependencies';
 
 const version = process.env.SCRIPT_VERSION || project.version;
@@ -18,6 +19,8 @@ const fields = [...header.matchAll(/^\/\/\s+@(\S+)\s+([^\r\n]+)\r?$/gm)].map(([,
 const check = (field: string, expected: string[]) => assert.deepEqual(fields.filter(([key]) => key === field).map(([, value]) => value), expected, field);
 check('version', [version]);
 check('name', ['Twitter Ninja']);
+check('icon', [falconIcon]);
+check('icon64', [falconIcon]);
 check('tag', ['twitter', 'media', 'reading']);
 check('namespace', ['http://tampermonkey.net/']);
 check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
@@ -56,7 +59,7 @@ const showcaseRows = [...englishReadme.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/
 assert.equal(showcaseRows.length, 2, 'Expected two showcase rows');
 const showcase = showcaseRows.join('\n\n');
 for (const listing of [englishReadme, chineseReadme]) {
-   assert.equal(listing.match(/<img /g)?.length, 4, 'Expected four linked previews');
+   assert.equal(listing.match(/<img /g)?.length, 5, 'Expected the falcon and four linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
    const rows = [...listing.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);
    assert.equal(rows.length, 2, 'Showcase must have two rows');
@@ -73,16 +76,21 @@ for (const listing of [englishReadme, chineseReadme]) {
       }
    }
 }
+const headingIcon = '<img src="' + falconIcon + '" alt="" width="36" height="36" align="middle">';
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
    check(`description:${locale}`, [publicationText(locale, 'description')]);
-   const paragraphs = ['name', 'description', 'setup', 'privacy'] as const;
+   const paragraphs = ['description', 'setup', 'privacy'] as const;
    const body = locale === 'zh-CN'
       ? chineseReadme
       : locale === 'en'
          ? englishReadme
-         : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n')
-         + '\n\n' + showcase;
+         : [
+            `## ${headingIcon} ${publicationText(locale, 'name')}`,
+            ...paragraphs.map(key => publicationText(locale, key)),
+            showcase,
+         ].join('\n\n');
+   assert.equal(body.split(falconIcon).length, 2, `Expected one falcon in ${locale}`);
    writeFileSync(join(out, `info.${locale}.md`), body);
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);

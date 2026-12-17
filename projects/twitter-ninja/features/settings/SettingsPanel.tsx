@@ -136,9 +136,7 @@ export const SettingsPanel = reaxper(() => {
 
    if (!panel.store.opened) {
       return (
-         <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} onClick={panel.open}>
-            <span aria-hidden="true">🥷</span>
-         </button>
+         <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} aria-label={`Twitter Ninja · ${t('settings')}`} onClick={panel.open} />
       );
    }
 

@@ -59,8 +59,7 @@ const FollowBadge = reaxper(({ author }: { author: TweetAuthor }) => {
       blockedBy: author.blockedBy,
    });
    if (!described) return null;
-   return <span className="tn-badge" data-kind={described.kind} title={`@${author.handle} · ${described.text}`}>
-      <i className="tn-badge-dot" />
+   return <span className="tn-badge" data-kind={described.kind} title={`Twitter Ninja · @${author.handle} · ${described.text}`}>
       <span className="tn-badge-label">{described.text}</span>
    </span>;
 });

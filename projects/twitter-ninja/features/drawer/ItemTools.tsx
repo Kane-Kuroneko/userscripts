@@ -48,7 +48,7 @@ export const QuickBlock = reaxper(({ tweet, validate }: { tweet: BlockTarget; va
          setSaving(false);
       }
    };
-   return <button type="button" className="tn-item-icon tn-quick-block" data-author-id={id} aria-pressed={blocked} disabled={saving} aria-label={label} title={label} onClick={event => { event.stopPropagation(); void block(event.currentTarget); }}>{blocked ? <LockOpen size={18} /> : <Ban size={18} />}</button>;
+   return <button type="button" className="tn-item-icon tn-quick-block" data-author-id={id} aria-pressed={blocked} disabled={saving} aria-label={label} title={`Twitter Ninja · ${label}`} onClick={event => { event.stopPropagation(); void block(event.currentTarget); }}>{blocked ? <LockOpen size={18} /> : <Ban size={18} />}</button>;
 });
 
 export const PostMore = reaxper(({ tweet, focal }: { tweet: ParsedTweet | null; focal: boolean }) => {

@@ -136,7 +136,7 @@ export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: numb
 
    return (
       <div className="tn-save" data-place={place} ref={root}>
-         <button type="button" className="tn-save-pill" data-saved={marked && !saving ? 'true' : 'false'} aria-expanded={open} aria-label={label} disabled={busy || saving !== null} ref={node => bindSaveAction(node, () => void onPill())}>
+         <button type="button" className="tn-save-pill" data-saved={marked && !saving ? 'true' : 'false'} aria-expanded={open} aria-label={label} title={`Twitter Ninja · ${label}`} disabled={busy || saving !== null} ref={node => bindSaveAction(node, () => void onPill())}>
             {marked && !saving ? <Check size={15} /> : <Download size={15} />}
             <span>{saving ? t('downloading', { n: saving.done, total: saving.total }) : marked ? t('downloaded') : count > 1 ? `${t('download')} ${count}` : t('download')}</span>
          </button>

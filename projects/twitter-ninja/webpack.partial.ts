@@ -4,6 +4,7 @@ import { Headers, IsMultiValue, IsOptional, Main } from 'webpack-userscript/dist
 import { locales } from './i18n/catalog';
 import { publicationText } from './release/publication-text';
 import project from './package.json';
+import { falconIcon } from './release/brand';
 import { runtimeDependencies } from './release/runtime-dependencies';
 
 const sponsor = process.env.TWITTER_NINJA_CONTRIBUTION_URL;
@@ -60,7 +61,8 @@ const conf: Configuration = {
             supportURL: 'https://github.com/Kane-Kuroneko/userscripts/issues',
             ...(sponsor ? { contributionURL: sponsor } : {}),
             namespace : 'http://tampermonkey.net/' ,
-            icon : 'https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png',
+            icon: falconIcon,
+            icon64: falconIcon,
             license : 'MIT',
             tag: ['twitter', 'media', 'reading'],
             'run-at' : 'document-start',

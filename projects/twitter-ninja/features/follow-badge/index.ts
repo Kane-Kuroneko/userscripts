@@ -93,11 +93,9 @@ const updateCell = (
    if (!badge) {
       badge = document.createElement('span');
       badge.className = 'tn-badge';
-      const dot = document.createElement('i');
-      dot.className = 'tn-badge-dot';
       const label = document.createElement('span');
       label.className = 'tn-badge-label';
-      badge.append(dot, label);
+      badge.append(label);
       if (!mountBadge(cell, badge)) {
          cell.setAttribute(MARK, 'failed');
          return;
@@ -105,7 +103,7 @@ const updateCell = (
    }
 
    badge.dataset.kind = described.kind;
-   badge.title = `@${handle} · ${described.text}`;
+   badge.title = `Twitter Ninja · @${handle} · ${described.text}`;
    const label = badge.querySelector('.tn-badge-label');
    if (label) label.textContent = described.text;
    cell.dataset.tnHandle = handle.toLowerCase();
@@ -217,7 +215,7 @@ export function translateBadges() {
       const label = badge.querySelector('.tn-badge-label');
       if (!key || !label) return;
       label.textContent = t(key);
-      badge.title = `@${badge.closest<HTMLElement>('[data-tn-handle]')?.dataset.tnHandle} · ${label.textContent}`;
+      badge.title = `Twitter Ninja · @${badge.closest<HTMLElement>('[data-tn-handle]')?.dataset.tnHandle} · ${label.textContent}`;
    });
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { runtimeDependencies } from './runtime-dependencies';
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type Locator, type Page } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
 import { verifySettingsScroll } from './settings-scroll';
 import { installBlockFixture } from './block-fixture';
@@ -17,6 +17,19 @@ async function selectLanguage(page: Page, value: string) {
    await page.getByRole('listbox').waitFor({ state: 'hidden' });
 }
 
+async function verifyFalcon(target: Locator, pseudo: '::before' | '::after', color = false) {
+   const size = await target.evaluate(async (node, { pseudo, color }) => {
+      const style = getComputedStyle(node, pseudo);
+      const image = new Image();
+      const url = color ? style.backgroundImage : style.maskImage;
+      if (!url.startsWith('url("data:image/svg+xml;base64,')) return null;
+      image.src = url.slice(5, -2);
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+   }, { pseudo, color });
+   assert.deepEqual(size, [64, 64], 'Expected the embedded 64px falcon on ' + target);
+}
+
 async function verifyGallery(page: Page, locale: 'zh-CN' | 'ja') {
    const drawer = page.locator('#twitter-ninja-drawer');
    const gallery = page.locator('.tn-gallery');
@@ -26,8 +39,10 @@ async function verifyGallery(page: Page, locale: 'zh-CN' | 'ja') {
    await page.locator('body > article').evaluate(article => {
       article.insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img width="80" height="60" src="https://pbs.twimg.com/media/fixture.jpg"></div>');
    });
+   await verifyFalcon(page.locator('body > article .tn-save-pill').first(), '::after');
    await timelinePhoto.click();
    await drawer.waitFor();
+   await verifyFalcon(gallery.locator('.tn-gallery-count'), '::before');
    const normalWidth = await gallery.evaluate(node => node.clientWidth);
    const availableWidth = await page.evaluate(() => document.documentElement.clientWidth);
    assert.equal(normalWidth, availableWidth - await drawer.evaluate(node => node.clientWidth));
@@ -128,7 +143,9 @@ async function verify() {
          const sources = runtimeDependencies.map(({ name, file }) => resolve('projects/twitter-ninja/node_modules', name, file));
          sources.push(resolve('projects/twitter-ninja/dist/publication/twitter-ninja.user.js'));
          await page.addScriptTag({ content: `(function(define, module, exports) {\n${sources.map(path => readFileSync(path, 'utf8')).join('\n;\n')}\n}).call(window);` });
+         await verifyFalcon(page.locator('.tn-fab'), '::before', true);
          await page.locator('.tn-fab').click({ timeout: 5000 });
+         await verifyFalcon(page.locator('.tn-panel-brand'), '::before', true);
          await verifySettingsScroll(page);
          await page.getByText(translate(locale, 'instantChanges'), { exact: true }).waitFor();
          assert.ok(menus.some(label => label.includes(translate(locale, 'reset'))));
@@ -594,7 +611,9 @@ async function verify() {
             })()`);
             const article = page.locator('main article').last();
             const quick = article.locator('.tn-quick-block');
+            await verifyFalcon(quick, '::after');
             await quick.click();
+            await verifyFalcon(article.locator('.tn-badge[data-kind=blocked]'), '::before');
             await article.locator('.tn-badge[data-kind="blocked"]').waitFor();
             assert.equal(new URL(page.url()).pathname, '/fixture/status/100');
             await quick.click();
