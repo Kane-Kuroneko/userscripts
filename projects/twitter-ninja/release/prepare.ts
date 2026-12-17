@@ -48,12 +48,12 @@ const chineseReadme = readListing('zh-CN');
 const englishReadme = readListing('en');
 writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 writeFileSync(join(out, 'info.en.html'), englishReadme);
-const showcase = englishReadme.match(/<h3>Showcase<\/h3>[\s\S]*?(?=<h3>)/)?.[0];
+const showcase = englishReadme.match(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/)?.[0];
 assert.ok(showcase, 'English showcase missing');
 for (const listing of [englishReadme, chineseReadme]) {
-   assert.equal(listing.match(/<img /g)?.length, 3, 'Expected three linked previews');
-   assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 3, 'Expected thumbnail URLs');
-   assert.equal(listing.match(/<\/a> <a [^>]+><img /g)?.length, 2, 'Showcase must wrap naturally');
+   assert.equal(listing.match(/<img /g)?.length, 4, 'Expected four linked previews');
+   assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
+   assert.equal(listing.match(/<\/a> <a [^>]+><img /g)?.length, 3, 'Showcase must wrap naturally');
 }
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
@@ -72,7 +72,7 @@ const assets = join(out, 'showcase');
 for (const set of ['zh-CN', 'en']) {
    const destination = join(assets, set);
    mkdirSync(destination, { recursive: true });
-   for (const image of ['01-drawer.jpg', '02-gallery.jpg', '03-profile-actions.jpg']) {
+   for (const image of ['01-drawer.jpg', '02-gallery.jpg', '03-profile-actions.jpg', '04-settings.jpg']) {
       const source = join('projects/twitter-ninja/release/showcase', set);
       copyFileSync(join(source, image), join(destination, image));
       copyFileSync(join(source, 'preview-' + image), join(destination, 'preview-' + image));
