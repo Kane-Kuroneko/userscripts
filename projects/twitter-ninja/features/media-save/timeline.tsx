@@ -17,11 +17,9 @@ interface Mount {
 export function installMediaSave() {
    installSaveActivation();
    const mounts = new Map<HTMLElement, Mount>();
-   let frame = 0;
-   const scan = () => {
-      frame = 0;
+   return (active: boolean) => {
       const live = new Set<HTMLElement>();
-      for (const scope of saveScopes()) {
+      for (const scope of active ? saveScopes() : []) {
          const box = mediaCluster(scope);
          if (!box) continue;
          const slides = collectSlides(scope);
@@ -48,21 +46,5 @@ export function installMediaSave() {
          if (mount.positioned) delete box.dataset.tnSaveBox;
          mounts.delete(box);
       }
-   };
-   const schedule = () => { if (!frame) frame = requestAnimationFrame(scan); };
-   const observer = new MutationObserver(schedule);
-   scan();
-   for (const event of ['load', 'loadedmetadata', 'emptied', 'error']) document.addEventListener(event, schedule, true);
-   observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'srcset', 'hidden', 'aria-hidden'] });
-   return () => {
-      observer.disconnect();
-      for (const event of ['load', 'loadedmetadata', 'emptied', 'error']) document.removeEventListener(event, schedule, true);
-      cancelAnimationFrame(frame);
-      mounts.forEach((mount, box) => {
-         mount.root.unmount();
-         mount.host.remove();
-         if (mount.positioned) delete box.dataset.tnSaveBox;
-      });
-      mounts.clear();
    };
 }

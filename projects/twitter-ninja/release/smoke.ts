@@ -54,7 +54,11 @@ async function verify(locale: Locale) {
          },
       });
       const profile = { screen_name: 'fixture', description: 'Loaded bio', blocked_by: true };
-      const store = { dispatch: forbidden, getState: () => ({ entities: { users: { entities: { 1: profile } } } }) };
+      let reads = 0;
+      const store = { dispatch: forbidden, getState: () => {
+         reads++;
+         return { entities: { users: { entities: { 1: profile } } } };
+      } };
       Object.assign(find('main'), { __reactFiber$fixture: { memoizedProps: { value: { store } } } });
       find('article').insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img></div><div data-testid="videoPlayer"><video></video></div>');
       const image = find('img');
@@ -104,6 +108,37 @@ async function verify(locale: Locale) {
       assert.equal(document.querySelectorAll('.tn-read').length, 2);
       if (locale === 'en') {
          const original = find('article');
+         const before = reads;
+         for (const path of ['/settings/search', '/settings/content_you_see', '/fixture/status/10/photo/1', '/fixture/status/10/video/1']) {
+            window.history.pushState(null, '', path);
+            window.dispatchEvent(new window.Event('popstate'));
+            window.dispatchEvent(new window.Event('focus'));
+            video.dispatchEvent(new window.Event('loadedmetadata'));
+            await settle();
+            assert.equal(document.querySelector('#twitter-ninja-drawer, .tn-read, .tn-badge, .tn-signature, .tn-save-host'), null, path);
+            assert.equal(reads, before, path);
+         }
+         window.history.back();
+         await settle();
+         assert.equal(reads, before);
+         window.history.pushState(null, '', '/home');
+         find('main').insertAdjacentHTML('beforeend', '<div id="layers"><div aria-modal="true"></div></div>');
+         await settle();
+         assert.equal(document.querySelector('.tn-read, .tn-save-host'), null);
+         assert.equal(reads, before);
+         find('#layers').remove();
+         await settle();
+         assert.equal(document.querySelectorAll('.tn-read').length, 2);
+         assert.equal(document.querySelectorAll('.tn-save-pill').length, 1);
+         video.hidden = true;
+         await settle();
+         assert.equal(find('.tn-save-pill span').textContent, 'Download');
+         image.setAttribute('aria-hidden', 'true');
+         await settle();
+         assert.equal(document.querySelector('.tn-save-pill'), null);
+         image.removeAttribute('aria-hidden');
+         video.hidden = false;
+         await settle();
          original.insertAdjacentHTML('beforeend', '<div data-testid="quoteTweet"><div data-testid="tweetPhoto"><img id="nested"></div></div>');
          Object.defineProperties(find('#nested'), {
             currentSrc: { value: 'https://pbs.twimg.com/media/nested.jpg' }, complete: { value: true }, naturalWidth: { value: 42 },

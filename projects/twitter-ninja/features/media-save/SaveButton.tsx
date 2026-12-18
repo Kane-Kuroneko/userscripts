@@ -26,6 +26,7 @@ export const MediaSave = reaxper(({ scope, place, slides }: { scope: Element; pl
    const [open, setOpen] = useState(false);
    const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
    const [saving, setSaving] = useState(false);
+   const inFlight = useRef(false);
 
    useLayoutEffect(() => {
       if (!open) return;
@@ -69,13 +70,14 @@ export const MediaSave = reaxper(({ scope, place, slides }: { scope: Element; pl
    }, [open]);
 
    const save = async (index: number) => {
-      if (saving) return;
+      if (inFlight.current) return;
       const current = collectSlides(scope);
       if (!scope.isConnected || slides[index]?.downloadUrl !== current[index]?.downloadUrl) {
          setOpen(false);
          showToast(t('nothingToSave'));
          return;
       }
+      inFlight.current = true;
       setSaving(true);
       try {
          await saveMedia(scope, current, index);
@@ -84,6 +86,7 @@ export const MediaSave = reaxper(({ scope, place, slides }: { scope: Element; pl
       } catch {
          showToast(t('failed', { action: t('download') }));
       } finally {
+         inFlight.current = false;
          setSaving(false);
       }
    };

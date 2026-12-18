@@ -2,6 +2,15 @@
 
 现有材料能确认旧版包含独立于原生点击的读写行为。限制通知缺少具体动作、时间戳和判罚依据，无法识别哪一次操作导致限制。没有证据表明 X 单凭地址栏未改变判罚。官方网页内的函数可被脚本主动触发，调用来源和用户实际操作需要分别核对。[X 自动化规则](https://help.x.com/en/rules-and-policies/x-automation)明确提到非 API 的网站脚本自动化。[真实性政策](https://help.x.com/en/rules-and-policies/authenticity)还涉及协调滥用、账号关联与规避处罚。多个账号受限不能直接归因给其中任一项。
 
+## 1.1.1 搜索设置与媒体页面复核
+
+自动拉黑开关表示允许执行。没有成功写入记录，无法把开关状态当成执行证据，也无法据此确定封号主因。
+
+- [1.0.3 设置逻辑](https://github.com/Kane-Kuroneko/userscripts/blob/9c14720/projects/twitter-ninja/state/settings.ts#L11)在打开面板时读取搜索偏好。打开隐藏回复补查或面板可见时，窗口重新获焦也会读。写入需要点击对应按钮、状态为 locked、重新读取后仍确认开启过滤并通过账号校验，写入后再读取。目标是搜索中移除已屏蔽和静音的账号。源码没有显示仅打开设置就会写入，也没有证据显示该路径关闭了敏感媒体过滤。
+- [1.0.4 搜索设置](https://github.com/Kane-Kuroneko/userscripts/blob/0b9e23b/projects/twitter-ninja/state/settings.ts#L13)改为订阅现有状态。点击设置链接才导航。面板仍可能在缓存缺失时[主动获取视频自动播放偏好](https://github.com/Kane-Kuroneko/userscripts/blob/0b9e23b/projects/twitter-ninja/platform/x/video-autoplay.ts#L96)。开启隐藏回复补查并满足条件时，搜索和会话加载可分别触发。
+- [X 公开搜索规则](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/visibility-filtering/rules/search_rules.rs#L8)按查看者偏好和关系过滤帖子。[搜索处理代码](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/visibility-filtering/filter_search.rs#L49)返回每条内容的可见性结果。[首页过滤](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/author_socialgraph_filter.rs#L15)也会考虑屏蔽和静音。以上源码不能证明访问设置、地址栏停留在原页或使用独立播放器会触发封禁。[X 的搜索说明](https://help.x.com/en/using-x/x-search)把隐藏敏感内容与移除屏蔽或静音账号列为两个选项。
+- 1.1.0 删除了上述设置读取、写入和额外会话加载。1.1.1 补充原生设置与媒体视图的暂停机制，避免对保留在后面的帖子继续装配控件。现有离线检查无法重建具体账号的历史请求或 X 的判罚过程。
+
 ## 1.0.4 源码复核
 
 基线为 [0b9e23b](https://github.com/Kane-Kuroneko/userscripts/tree/0b9e23b27f206c3f169e2362a61288862479baaa/projects/twitter-ninja)。以下是可能的代码路径，实际调用量取决于设置、缓存、页面内容和标签页生命周期。

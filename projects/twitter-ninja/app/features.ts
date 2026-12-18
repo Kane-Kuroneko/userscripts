@@ -1,3 +1,4 @@
+import { onReadingSurface, visibleContent } from '../platform/x/surface';
 import { obsReaction } from 'reaxes';
 import { reaxel_Settings } from '../state/settings';
 import { language, t } from '../i18n';
@@ -7,11 +8,14 @@ import { installReader } from '../features/drawer';
 import { downloadHistory } from '../features/media-save/history';
 import { installMediaSave } from '../features/media-save/timeline';
 
-function decorateAuthors() {
+function decorateAuthors(active: boolean) {
    const settings = reaxel_Settings.store;
-   const users = settings.showFollowStatus || settings.showUserSignature ? loadedUsers() : undefined;
+   const cells = active && (settings.showFollowStatus || settings.showUserSignature)
+      ? Array.from(document.querySelectorAll<HTMLElement>('article[data-testid="tweet"] [data-testid="User-Name"]')).filter(visibleContent)
+      : [];
+   const users = cells.length ? loadedUsers() : undefined;
    const live = new Set<Element>();
-   for (const cell of document.querySelectorAll<HTMLElement>('article [data-testid="User-Name"]')) {
+   for (const cell of cells) {
       const user = users?.get(readHandle(cell).toLowerCase());
       if (!user) continue;
       const key = settings.showFollowStatus && relation(user);
@@ -44,20 +48,38 @@ function decorateAuthors() {
 
 export async function installFeatures() {
    await downloadHistory.load();
-   installMediaSave();
+   const updateMedia = installMediaSave();
    const updateReader = installReader();
    const settings = reaxel_Settings.store;
    let frame = 0;
+   let wasActive = true;
+   const update = () => {
+      const active = onReadingSurface();
+      if (!active && !wasActive) return;
+      wasActive = active;
+      updateReader(active);
+      updateMedia(active);
+      decorateAuthors(active);
+   };
    const schedule = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
          frame = 0;
-         decorateAuthors();
-         updateReader();
+         update();
       });
    };
    obsReaction(schedule, () => [language(), settings.enableDrawerView, settings.showFollowStatus, settings.showUserSignature]);
-   new MutationObserver(schedule).observe(document.body, { childList: true, characterData: true, subtree: true });
+   new MutationObserver(schedule).observe(document.body, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ['href', 'src', 'srcset', 'hidden', 'inert', 'aria-hidden', 'aria-modal', 'data-testid'],
+   });
+   for (const event of ['load', 'loadedmetadata', 'emptied', 'error', 'fullscreenchange', 'enterpictureinpicture', 'leavepictureinpicture']) {
+      document.addEventListener(event, schedule, true);
+   }
+   // Navigation API covers same-document transitions without patching X history methods.
+   if ('navigation' in window && window.navigation instanceof EventTarget) {
+      window.navigation.addEventListener('currententrychange', schedule);
+   }
    window.addEventListener('popstate', schedule);
    window.addEventListener('pageshow', schedule);
    schedule();

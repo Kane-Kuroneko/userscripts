@@ -1,3 +1,4 @@
+import { visibleContent } from '../../platform/x/surface';
 import { quoteCardOf } from '../drawer/tweet-target';
 
 export type GalleryKind = 'photo' | 'video' | 'gif';
@@ -36,16 +37,15 @@ export function fileExtension(url: string, kind: GalleryKind): string {
 export function collectSlides(scope: Element): GallerySlide[] {
    const slides: GallerySlide[] = [];
    for (const node of ownedMedia(scope)) {
-      if (node.closest('[hidden], [aria-hidden="true"]') || node.querySelector('[data-testid="previewInterstitial"]')) continue;
-      if (node.checkVisibility && !node.checkVisibility({ visibilityProperty: true })) continue;
+      if (!visibleContent(node) || node.querySelector('[data-testid="previewInterstitial"]')) continue;
       const video = node.querySelector('video');
       if (video) {
-         if (video.readyState >= 1) slides.push({ kind: 'video', downloadUrl: video.currentSrc });
+         if (visibleContent(video) && !video.error && video.readyState >= 1) slides.push({ kind: 'video', downloadUrl: video.currentSrc });
          continue;
       }
       if (!node.matches('[data-testid="tweetPhoto"]') || node.querySelector('[data-testid="playButton"], [data-testid="videoPlayer"]')) continue;
       const image = node.querySelector('img');
-      if (image?.complete && image.naturalWidth) slides.push({ kind: 'photo', downloadUrl: image.currentSrc });
+      if (image?.complete && image.naturalWidth && visibleContent(image)) slides.push({ kind: 'photo', downloadUrl: image.currentSrc });
    }
    return slides.filter(canSave);
 }

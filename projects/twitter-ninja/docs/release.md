@@ -11,7 +11,7 @@ GitHub Actions 的构建必须设置 GREASYFORK_UPLOAD=true。projects/twitter-n
 本地复现 Greasy Fork 发布构建：
 
 ~~~bash
-VERSION=1.1.0
+VERSION=1.1.1
 SCRIPT_VERSION=$VERSION NODE_ENV=production GREASYFORK_UPLOAD=true npm run build:twitter-ninja
 SCRIPT_VERSION=$VERSION npx --no-install tsx projects/twitter-ninja/release/prepare.ts
 ~~~

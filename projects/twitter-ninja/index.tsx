@@ -67,4 +67,4 @@ const bootstrap = async (): Promise<void> => {
    console.log('[Twitter Ninja] ✅ 初始化完成');
 };
 
-void bootstrap();
+if (window.top === window.self) void bootstrap();

@@ -1,3 +1,4 @@
+import { onReadingSurface, visibleContent } from '../../platform/x/surface';
 import React from 'react';
 import { createReaxable } from 'reaxes';
 import { reaxper } from 'reaxes-react';
@@ -20,7 +21,7 @@ const selector = 'article[data-testid="tweet"]';
 
 function ownField(article: HTMLElement, testId: string) {
    return Array.from(article.querySelectorAll<HTMLElement>('[data-testid="' + testId + '"]'))
-      .find(node => node.closest('article') === article && !closestQuote(node) && !node.closest('[hidden], [aria-hidden="true"]'));
+      .find(node => node.closest('article') === article && !closestQuote(node) && visibleContent(node));
 }
 
 function readPost(article: HTMLElement): Post | null {
@@ -29,12 +30,12 @@ function readPost(article: HTMLElement): Post | null {
    const body = ownField(article, 'tweetText');
    if (!id || !name || !body) return null;
    const handle = readHandle(name);
-   if (body.checkVisibility && !body.checkVisibility({ visibilityProperty: true })) return null;
    const text = body.innerText?.trim();
    return handle && text ? { id, handle, text } : null;
 }
 
 function open(article: HTMLElement) {
+   if (!onReadingSurface() || !article.isConnected || !reaxel_Settings.store.enableDrawerView) return;
    const selected = readPost(article);
    if (!selected) return;
    const posts = [selected];
@@ -50,7 +51,7 @@ function open(article: HTMLElement) {
          seen.add(post.id);
       }
    }
-   reader.setState({ path: location.pathname, posts });
+   reader.setState({ path: location.pathname + location.search, posts });
 }
 
 function statusIdFromPath() {
@@ -59,9 +60,9 @@ function statusIdFromPath() {
 
 export function installReader() {
    window.addEventListener('pagehide', close);
-   return () => {
-      const enabled = reaxel_Settings.store.enableDrawerView;
-      if (reader.store.path && (!enabled || reader.store.path !== location.pathname)) close();
+   return (active: boolean) => {
+      const enabled = active && reaxel_Settings.store.enableDrawerView;
+      if (reader.store.path && (!enabled || reader.store.path !== location.pathname + location.search)) close();
       const live = new Set<Element>();
       if (enabled) {
          for (const article of document.querySelectorAll<HTMLElement>(selector)) {
