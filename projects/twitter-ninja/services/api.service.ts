@@ -1,11 +1,7 @@
-/**
- * X 站内接口封装。
- * 评论仍走页面里登记过的 TweetDetail。用户资料不在这里发请求。
- */
-
-import { graphqlRequest } from '../platform/x/graphql';
+import { readTimelinePage, recentAuthorPosts } from '../platform/x/conversation-timeline';
+import { getCurrentUserId } from '../platform/x/auth';
 import { loadUserByScreenName } from '../platform/x/follow-actions';
-import { parseTweetDetail, ParsedConversation } from '../core/tweet-parser';
+import type { ParsedConversation } from '../core/tweet-parser';
 
 export interface UserProfile {
    userId: string;
@@ -50,35 +46,22 @@ class XApiService {
    }
 
    async getTweetDetail(tweetId: string, cursor = '', knownReplyIds: readonly string[] = []): Promise<TweetDetailResult> {
+      const viewer = getCurrentUserId();
       await this.throttle();
-
-      const variables: Record<string, unknown> = {
-         focalTweetId: tweetId,
-         with_rux_injections: false,
-         includePromotedContent: true,
-         withCommunity: true,
-         withQuickPromoteEligibilityTweetFields: true,
-         withBirdwatchNotes: true,
-         withVoice: true,
-         rankingMode: 'Relevance',
-      };
-      if (cursor) {
-         variables.cursor = cursor;
+      try {
+         if (viewer !== getCurrentUserId()) throw Error('X account changed');
+         const page = await readTimelinePage('conversation', tweetId, cursor, knownReplyIds);
+         return { ok: true, status: 200, error: '', ...page };
+      } catch (error) {
+         return { ok: false, status: 0, error: String(error), focal: null, replies: [], bottomCursor: '' };
       }
-
-      const result = await graphqlRequest<any>('TweetDetail', variables);
-
-      if (!result.ok || !result.data) {
-         return { ok: false, status: result.status, error: result.error, focal: null, replies: [], bottomCursor: '' };
-      }
-
-      const parsed = parseTweetDetail(result.data, tweetId, knownReplyIds);
-      return { ok: true, status: result.status, error: '', ...parsed };
    }
 
    async getUserProfile(screenName: string): Promise<UserProfile | null> {
-      const key = screenName.toLowerCase().replace(/^@/, '');
-      if (!key) return null;
+      const handle = screenName.toLowerCase().replace(/^@/, '');
+      const viewer = getCurrentUserId();
+      const key = viewer + ':' + handle;
+      if (!viewer || !handle) return null;
 
       const cached = this.profileCache.get(key);
       if (cached && Date.now() - cached.at < PROFILE_TTL) {
@@ -90,49 +73,29 @@ class XApiService {
 
       const request = (async (): Promise<UserProfile | null> => {
          await this.throttle();
-         return loadUserByScreenName(key);
+         return viewer === getCurrentUserId() ? loadUserByScreenName(handle) : null;
       })().catch(() => null);
 
       this.profileInFlight.set(key, request);
       try {
          const value = await request;
-         this.profileCache.set(key, { at: Date.now(), value });
+         if (viewer !== getCurrentUserId()) return null;
+         if (value) this.profileCache.set(key, { at: Date.now(), value });
          return value;
       } finally {
          this.profileInFlight.delete(key);
       }
    }
 
-   async getUserTweets(userId: string, count = 20): Promise<any[]> {
-      await this.throttle();
-      const result = await graphqlRequest<any>('UserTweets', {
-         userId,
-         count,
-         includePromotedContent: false,
-         withQuickPromoteEligibilityTweetFields: false,
-         withVoice: false,
-         withV2Timeline: true,
-      });
-
-      if (!result.ok || !result.data) return [];
-
-      const timeline =
-         result.data?.data?.user?.result?.timeline_v2?.timeline ??
-         result.data?.data?.user?.result?.timeline?.timeline;
-      const tweets: any[] = [];
-
-      for (const instruction of timeline?.instructions ?? []) {
-         for (const entry of instruction?.entries ?? []) {
-            const tweet = entry?.content?.itemContent?.tweet_results?.result;
-            if (tweet) tweets.push(tweet.tweet ?? tweet);
-         }
-      }
-      return tweets;
+   getUserTweets(userId: string, count = 20) {
+      return recentAuthorPosts(userId, count);
    }
 
    /** 悬浮卡内直接关注后，让徽章与缓存立即对齐 */
    patchProfile(screenName: string, partial: Partial<UserProfile>): void {
-      const key = screenName.toLowerCase().replace(/^@/, '');
+      const handle = screenName.toLowerCase().replace(/^@/, '');
+      const viewer = getCurrentUserId();
+      const key = viewer + ':' + handle;
       const cached = this.profileCache.get(key);
       if (!cached?.value) return;
       this.profileCache.set(key, {

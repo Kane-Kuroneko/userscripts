@@ -1,12 +1,12 @@
-import { verifyAndRelease } from '../platform/x/runtime-live-entry';
+import { verifyArchitecture } from '../platform/x/runtime-live-entry';
 import { decideDevReload } from './reload-decision';
 
 declare const __webpack_hash__: string;
 
 const page = (typeof unsafeWindow === 'undefined' ? window : unsafeWindow) as Window & {
-   __tnVerifyArchitecture?: typeof verifyAndRelease;
+   __tnVerifyArchitecture?: typeof verifyArchitecture;
 };
-page.__tnVerifyArchitecture = verifyAndRelease;
+page.__tnVerifyArchitecture = verifyArchitecture;
 
 const running = __webpack_hash__;
 const key = 'twitter-ninja:dev-reload';

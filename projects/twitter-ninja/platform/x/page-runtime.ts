@@ -47,5 +47,10 @@ export function pageContext() {
       owner = owner.return;
    }
    if (!stores.length) throw Error('X page context unavailable');
-   return { providers, stores, store: stores[0] };
+   const store = stores.find(candidate => {
+      const state = candidate.getState() as { session?: unknown; entities?: unknown };
+      return state?.session && state?.entities;
+   }) ?? stores.find(candidate => (candidate.getState() as { session?: unknown })?.session);
+   if (!store) throw Error('X page store unavailable');
+   return { providers, stores, store };
 }

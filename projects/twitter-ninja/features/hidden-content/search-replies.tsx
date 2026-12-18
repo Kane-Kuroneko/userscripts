@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { createReaxable } from 'reaxes';
 import { reaxper } from 'reaxes-react';
-import { parseReplySearch, type ParsedReply } from '../../core/tweet-parser';
-import { runtime } from '../../platform/x/page-bridge';
-import { markScriptOperation, operationModule, runAsScript } from '../../platform/x/runtime-catalog';
+import type { ParsedReply } from '../../core/tweet-parser';
+import { readTimelinePage } from '../../platform/x/conversation-timeline';
+import { t } from '../../i18n';
 import { xActionError } from '../../platform/x/block-actions';
 import { canRevealReplies, reaxel_Settings, searchGate } from '../../state/settings';
 
@@ -15,14 +15,8 @@ function searchPages(id: string, viewer: string) {
       const cursor = store.cursor;
       setState({ loading: true, started: true, error: '' });
       try {
-         const found = runtime();
-         const operation = operationModule(found.catalog, 'SearchTimeline');
-         const data = await runAsScript(() => found.client.graphQL(markScriptOperation({
-            operationName: 'SearchTimeline',
-            operationType: operation.operationType ?? 'query',
-            queryId: operation.queryId,
-         }), { rawQuery: `conversation_id:${id}`, count: 40, product: 'Latest', querySource: 'typed_query', ...(cursor && { cursor }) }, (errors: unknown[]) => Boolean(errors?.length)));
-         const { replies, next } = parseReplySearch(data, id);
+         const { replies, bottomCursor: next } = await readTimelinePage('search', id, cursor);
+         if (!canRevealReplies() || searchGate.viewer !== viewer) return;
          seen.add(cursor);
          setState({ replies: mergeReplies(store.replies, replies), cursor: seen.has(next) ? '' : next });
       } catch (error) { setState({ error: xActionError('SearchTimeline', error).message }); }
@@ -67,6 +61,6 @@ export const SearchStatus = reaxper(({ search }: { search: ReturnType<typeof use
       observer.observe(node);
       return () => observer.disconnect();
    }, [search, cursor, failed]);
-   if (failed) return null;
+   if (failed && search) return <button type="button" className="tn-load-more" title={failed} onClick={search.load}>{t('retry')}</button>;
    return cursor ? <div ref={end} aria-hidden="true" style={{ height: 1 }} /> : null;
 });

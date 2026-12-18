@@ -27,21 +27,21 @@ function knownActions() {
    const bag = moduleFromCatalog(found.load, found.catalog.knownFollowers, 'known followers');
    if (!bag || typeof bag !== 'object') throw Error('X known followers unavailable');
    const fns = Object.values(bag as Record<string, unknown>).filter((item): item is Function => typeof item === 'function');
-   const fetch = fns.find(fn => {
+   const loadFollowers = fns.find(fn => {
       const source = sourceOf(fn);
       return source.includes('FETCH_KNOWN_FOLLOWERS') && source.includes('fetchFollowersYouFollow');
    });
-   const list = fns.find(fn => fn !== fetch && sourceOf(fn).includes('profile_image_url_https'));
-   const count = fns.find(fn => fn !== fetch && fn !== list && sourceOf(fn).includes('knownFollowersCount'));
-   if (!fetch || !list || !count) throw Error('X known followers unavailable');
-   return { store: found.store, fetch, list, count };
+   const list = fns.find(fn => fn !== loadFollowers && sourceOf(fn).includes('profile_image_url_https'));
+   const count = fns.find(fn => fn !== loadFollowers && fn !== list && sourceOf(fn).includes('knownFollowersCount'));
+   if (!loadFollowers || !list || !count) throw Error('X known followers unavailable');
+   return { store: found.store, loadFollowers, list, count };
 }
 
 export async function getKnownFollowers(userId: string): Promise<KnownFollowers | null> {
    if (!/^\d+$/.test(userId)) return null;
    try {
-      const { store, fetch, list, count } = knownActions();
-      await scriptDispatch(store, fetch(userId));
+      const { store, loadFollowers, list, count } = knownActions();
+      await scriptDispatch(store, loadFollowers(userId));
       const total = count(store.getState(), userId);
       const rows = list(store.getState(), userId) as UserRow[] | undefined;
       if (typeof total !== 'number' || total <= 0 || !Array.isArray(rows)) return null;

@@ -6,7 +6,8 @@ import React from 'react';
 import { useSelect } from 'react-select-search';
 import { reaxel_SettingsPanel } from './reaxel';
 import { reaxper } from 'reaxes-react';
-import { canRevealReplies, checkSearchFilter, reaxel_Settings, searchGate, TwitterNinjaSettings } from '../../state/settings';
+import { canRevealReplies, checkSearchFilter, reaxel_Settings, TwitterNinjaSettings } from '../../state/settings';
+import { pageComposeHistory } from '../drawer/official-reply';
 import { downloadHistory } from '../media-save/history';
 import { reaxel_VideoAutoplay } from '../../platform/x/video-autoplay';
 import { isDarkTheme } from '../../core/theme';
@@ -197,10 +198,16 @@ export const SettingsPanel = reaxper(() => {
                <ToggleRow label={t('collapseDiscover')} checked={settings.collapseDiscover} onChange={next => set('collapseDiscover', next)} />
                <ToggleRow label={t('showBlockedMutedReplies')} hint={t('blockedMutedRepliesHint')} disabled={!canRevealReplies()} checked={canRevealReplies() && settings.showBlockedMutedReplies} onChange={next => { if (canRevealReplies()) set('showBlockedMutedReplies', next); }} />
                {!canRevealReplies() && <div className="tn-filter-info" role="status"><span aria-hidden="true">ⓘ</span><div>
-                  <a href="/settings/search" target="_blank" rel="noopener noreferrer">{t('searchFilterHint')}</a>
-                  <button type="button" disabled={searchGate.status === 'checking'} onClick={() => void checkSearchFilter(searchGate.status === 'locked')}>
-                     {searchGate.status === 'checking' ? '…' : t(searchGate.status === 'locked' ? 'disableFilter' : 'retry')}
-                  </button>
+                  <a href="/settings/search" onClick={event => {
+                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                     const history = pageComposeHistory();
+                     panel.close();
+                     if (history) {
+                        history.push({ pathname: '/settings/search' });
+                        event.preventDefault();
+                     }
+                  }}>{t('searchFilterHint')}</a>
+                  <button type="button" onClick={checkSearchFilter}>{t('retry')}</button>
                </div></div>}
 
                <h3 className="tn-panel-group">{t('side')}</h3>

@@ -363,7 +363,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
    const search = useReplySearch(page.store.tweetId, active);
    let relations: ReturnType<typeof blockActions> | undefined;
    if (!reveal && replies.length) {
-      try { relations = blockActions(); } catch { /* Use relationship flags from TweetDetail when the page store is unavailable. */ }
+      try { relations = blockActions(); } catch { /* Use relationship flags from the loaded author when the page store is unavailable. */ }
    }
    const visibility = useSyncExternalStore(relations?.subscribe ?? noSubscription, () => reveal ? '' : replies.map(reply =>
       (relations?.read(reply.authorId) ?? reply.authorBlocked) || (relations?.readMuted(reply.authorId) ?? reply.authorMuted) ? '0' : '1',
@@ -382,6 +382,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
             {!loading && error && (
                <div className="tn-replies-state tn-replies-error">
                   <span>{error}</span>
+                  <button type="button" className="tn-load-more" onClick={page.store.cursor ? page.loadMore : page.reload}>{t('retry')}</button>
                </div>
             )}
             {!loading && !error && !visibleReplies.length && (!search || search.store.started && !search.store.loading && !search.store.error && !search.store.cursor) && (

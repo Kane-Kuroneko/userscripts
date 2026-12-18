@@ -4,12 +4,14 @@ export function installBlockFixture(mountUi = true) {
    document.body.append(main);
    const users = new Map<string, boolean>();
    const listeners = new Set<() => void>();
-   const state = { users, session: { user_id: '42' }, safeSearch: { fetchStatus: 'loaded', searchSettings: { optInBlocking: true } } };
+   const state = { users, session: { user_id: mountUi ? '42' : '789' }, safeSearch: { fetchStatus: 'loaded', searchSettings: { optInBlocking: true } } };
    main.addEventListener('fixture-search-setting', event => {
       state.safeSearch.searchSettings.optInBlocking = (event as CustomEvent<boolean>).detail;
       listeners.forEach(notify => notify());
-      // 设置页现在用 focus 重新读取搜索过滤，不再直接订这个 store。
-      window.dispatchEvent(new Event('focus'));
+   });
+   main.addEventListener('fixture-viewer', event => {
+      state.session.user_id = (event as CustomEvent<string>).detail;
+      listeners.forEach(notify => notify());
    });
    const profiles = new Map<string, Record<string, unknown>>();
    const known = new Map<string, { users: { name?: string; profile_image_url_https?: string }[]; knownFollowersCount: number }>();
@@ -24,7 +26,7 @@ export function installBlockFixture(mountUi = true) {
          return async () => {
             const previous = users.get(id) ?? false;
             this.publish(id, blocked);
-            const result = await fetch(`/i/api/1.1/blocks/${blocked ? 'create' : 'destroy'}.json`, { method: 'POST', body: new URLSearchParams({ user_id: id }) });
+            const result = await fetch(`/fixture/1.1/blocks/${blocked ? 'create' : 'destroy'}.json`, { method: 'POST', body: new URLSearchParams({ user_id: id }) });
             const data = await result.json();
             if (!result.ok || data.id_str !== id) this.publish(id, previous);
             if (!result.ok) throw { status: result.status, errors: data.errors };
@@ -47,7 +49,7 @@ export function installBlockFixture(mountUi = true) {
             const key = name.replace(/^@/, '').toLowerCase();
             const existing = [...profiles.values()].find(user => String(user.screen_name ?? '').toLowerCase() === key);
             if (existing && typeof existing.screen_name === 'string' && existing.profile_interstitial_type != null) return;
-            const response = await fetch(`/i/api/graphql/fixture/UserByScreenName?${new URLSearchParams({ variables: JSON.stringify({ screen_name: key }) })}`);
+            const response = await fetch(`/fixture/graphql/fixture/UserByScreenName?${new URLSearchParams({ variables: JSON.stringify({ screen_name: key }) })}`);
             if (!response.ok) throw Error('fixture profile');
             const user = (await response.json())?.data?.user?.result;
             if (!user?.rest_id) return;
@@ -86,7 +88,7 @@ export function installBlockFixture(mountUi = true) {
       },
       follow(id: string) {
          return async () => {
-            const response = await fetch('/i/api/1.1/friendships/create.json', { method: 'POST', body: new URLSearchParams({ user_id: id }) });
+            const response = await fetch('/fixture/1.1/friendships/create.json', { method: 'POST', body: new URLSearchParams({ user_id: id }) });
             if (!response.ok) throw Error('fixture denied');
             const profile = profiles.get(id);
             if (!profile) return;
@@ -96,7 +98,7 @@ export function installBlockFixture(mountUi = true) {
       },
       unfollow(id: string) {
          return async () => {
-            const response = await fetch('/i/api/1.1/friendships/destroy.json', { method: 'POST', body: new URLSearchParams({ user_id: id }) });
+            const response = await fetch('/fixture/1.1/friendships/destroy.json', { method: 'POST', body: new URLSearchParams({ user_id: id }) });
             if (!response.ok) throw Error('fixture denied');
             const profile = profiles.get(id);
             if (!profile) return;
@@ -106,7 +108,7 @@ export function installBlockFixture(mountUi = true) {
       },
       cancelPendingFollow(id: string) {
          return async () => {
-            const response = await fetch('/i/api/1.1/friendships/cancel.json', { method: 'POST', body: new URLSearchParams({ user_id: id }) });
+            const response = await fetch('/fixture/1.1/friendships/cancel.json', { method: 'POST', body: new URLSearchParams({ user_id: id }) });
             if (!response.ok) throw Error('fixture denied');
             const profile = profiles.get(id);
             if (profile) profile.follow_request_sent = false;
@@ -123,7 +125,7 @@ export function installBlockFixture(mountUi = true) {
          void endpoint;
          return async () => {
             if (known.has(userId)) return;
-            const response = await fetch(`/i/api/1.1/friends/following/list.json?${new URLSearchParams({ user_id: userId, count: '3', with_total_count: 'true' })}`);
+            const response = await fetch(`/fixture/1.1/friends/following/list.json?${new URLSearchParams({ user_id: userId, count: '3', with_total_count: 'true' })}`);
             const data = await response.json();
             if (!Array.isArray(data?.users) || typeof data.total_count !== 'number') throw Error('Missing follower context');
             known.set(userId, { users: data.users, knownFollowersCount: data.total_count });
@@ -137,12 +139,8 @@ export function installBlockFixture(mountUi = true) {
       },
    };
    const store = {
-      dispatch(run: Function) { return run(null, null, { api: { withEndpoint(factory: Function) { return factory(); }, apiClient: {
-         async graphQL(operation: { operationName: string }, variables: object) {
-            const response = await fetch(`/i/api/graphql/${(operation as { queryId?: string }).queryId ?? 'fixture-query'}/${operation.operationName}?${new URLSearchParams({ variables: JSON.stringify(variables) })}`);
-            return response.json();
-         },
-      } } }); }, getState() { return state; },
+      dispatch(run: Function) { return run(); },
+      getState() { return state; },
       subscribe(notify: () => void) { listeners.add(notify); return () => listeners.delete(notify); },
    };
    main.addEventListener('fixture-native-block', event => entities.publish('456', (event as CustomEvent<boolean>).detail));
@@ -156,6 +154,7 @@ export function installBlockFixture(mountUi = true) {
    let context: import('react').Context<null>;
    Object.assign(main, { '__reactFiber$fixture': { type: { $$typeof: Symbol.for('react.context'), get Provider() { return (context ??= page.React.createContext(null)).Provider; } }, memoizedProps: { value: { store } } } });
    const cached = new Set(['100']);
+   const hydrated = new Map<string, Record<string, unknown>>();
    const tweets = new Map<string, { id_str: string; favorited: boolean; bookmarked: boolean; favorite_count: number; retweeted: boolean; retweet_count: number }>();
    for (const id of ['100', '101', '102']) tweets.set(id, { id_str: id, favorited: false, bookmarked: false, favorite_count: id === '100' ? 9 : 0, retweeted: false, retweet_count: 0 });
    function setTweet(id: string, patch: { favorited?: boolean; bookmarked?: boolean; retweeted?: boolean }) {
@@ -188,6 +187,7 @@ export function installBlockFixture(mountUi = true) {
       unretweet(id: string) { return () => setTweet(id, { retweeted: false }); },
       fetchOneIfNeeded(id: string) { return async () => { cached.add(id); }; },
       selectHydrated(_: unknown, id: string) {
+         if (hydrated.has(id)) return hydrated.get(id);
          return cached.has(id) ? { id_str: id, user: { id_str: id === '100' ? '42' : '456' }, conversation_id_str: id === '100' ? id : '99' } : undefined;
       },
    };
@@ -209,37 +209,43 @@ export function installBlockFixture(mountUi = true) {
       },
    };
    const chunks: unknown[] = [];
+   const searches = new Map<string, ReturnType<typeof timeline>>();
+   function timeline(timelineId: string, kind: string, key: string) {
+      let rows: Array<{ type: string; content: object }> = [];
+      const load = (cursor = '') => async () => {
+         const result = await fetch('/fixture/' + kind + '?' + new URLSearchParams({ key, cursor }));
+         const { posts, next } = await result.json();
+         rows = rows.filter(row => row.type !== 'timelineCursor');
+         for (const post of posts) {
+            hydrated.set(post.id_str, post);
+            rows.push({ type: 'tweet', content: { id: post.id_str } });
+         }
+         if (next) rows.push({ type: 'timelineCursor', content: { cursorType: 'Bottom', value: next } });
+      };
+      return {
+         timelineId,
+         fetchInitial: load,
+         fetchCursor: (entry: { content: { value: string } }) => load(entry.content.value),
+         selectEntries() {
+            // 模拟菜单挂载前两条回复被 X 从实体缓存中淘汰。
+            if (kind === 'conversation' && rows.length) queueMicrotask(() => {
+               hydrated.delete('101');
+               hydrated.delete('102');
+            });
+            return rows;
+         },
+         selectTimeline: () => ({ terminatedStatus: { atBottom: false } }),
+      };
+   }
    const modules: Record<string, unknown> = {
-         conversation: { Ay({ focalTweetId }: { focalTweetId: string }) { return {
-            timelineId: `conversation-${focalTweetId}`, context: 'FETCH_PERMALINK_CONVERSATION_GRAPHQL',
-            getCreationOptions() { return { network: {
-               getEndpoint() { return ({ async fetchTweetDetail(params: object) {
-                  const response = await fetch(`/i/api/graphql/fixture/TweetDetail?${new URLSearchParams({ variables: JSON.stringify(params) })}`);
-                  return (await response.json()).data.threaded_conversation_with_injections_v2;
-               } }).fetchTweetDetail; },
-               getEndpointParams(params: object) { return params; },
-            } }; },
-         }; } },
-         profile() { return { fetchManyUsersByScreenName() {}, async fetchOneUserByScreenName(params: { screen_name: string }) {
-            const response = await fetch(`/i/api/graphql/fixture/UserByScreenName?${new URLSearchParams({ variables: JSON.stringify(params) })}`);
-            const user = (await response.json()).data.user.result;
-            return { result: user.rest_id, entities: { users: { [user.rest_id]: { id_str: user.rest_id, ...user.legacy, ...user.relationship_perspectives } } } };
-         } }; },
-         search() { return { fetchExplore() {}, async fetchSearchGraphQL(params: object) {
-            const response = await fetch(`/i/api/graphql/fixture-search/SearchTimeline?${new URLSearchParams({ variables: JSON.stringify(params) })}`);
-            return (await response.json()).search_by_raw_query.search_timeline.timeline;
-         } }; },
-         followers() { return { fetchPendingFollowers() {}, async fetchFollowersYouFollow(params: Record<string, string>) {
-            const response = await fetch(`/i/api/1.1/friends/following/list.json?${new URLSearchParams(params)}`);
-            const data = await response.json();
-            return { result: { users: Object.keys(data.users), total_count: data.total_count }, entities: { users: data.users } };
-         } }; },
-         TweetDetail: { operationName: 'TweetDetail', queryId: 'fixture-tweet-detail', operationType: 'query' },
-         UserByScreenName: { operationName: 'UserByScreenName', queryId: 'fixture-user-by-screen-name', operationType: 'query' },
-         UserTweets: { operationName: 'UserTweets', queryId: 'fixture-user-tweets', operationType: 'query' },
-         FavoriteTweet: { operationName: 'FavoriteTweet', queryId: 'fixture-favorite', operationType: 'mutation' },
-         UnfavoriteTweet: { operationName: 'UnfavoriteTweet', queryId: 'fixture-unfavorite', operationType: 'mutation' },
-         808098: { operationName: 'SearchTimeline', queryId: 'fixture-search', operationType: 'query' },
+         conversation: { Ay({ focalTweetId }: { focalTweetId: string }) {
+            return { ...timeline('conversation-' + focalTweetId, 'conversation', focalTweetId), context: 'FETCH_PERMALINK_CONVERSATION_GRAPHQL fetchTweetDetail' };
+         } },
+         search: { A({ query, searchMode }: { query: string; searchMode: string }) {
+            const id = 'gql-search-' + query + '-' + searchMode;
+            if (!searches.has(id)) searches.set(id, timeline(id, 'search', query));
+            return { ...searches.get(id), context: 'searchFilters: searchMode: timelineId: fetchSearchGraphQL' };
+         } },
          902873: { a6({ tweetId, displayBlocked }: { tweetId: string; displayBlocked: boolean }) { return displayBlocked && page.React.createElement('article', { 'data-testid': 'tweet' }, `row-${tweetId}`); } },
          41738: { Ay: entities }, knownFollowers, 174394: reactModule, 267288: rendererModule, 432623: menuModule, 140401: { A: tweetEntities },
          553842: { bo() { return false; } }, 704098: { Fm() { return false; } }, 314896: { eN() { return false; } }, 880611: { Y9() { return false; } }, 730518: { hz() { return null; } },

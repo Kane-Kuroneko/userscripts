@@ -6,7 +6,7 @@ import { chromium, type Locator, type Page } from 'playwright-core';
 import { locales, translate } from '../i18n/catalog';
 import { verifySettingsScroll } from './settings-scroll';
 import { installBlockFixture } from './block-fixture';
-import { parseTweetResult } from '../core/tweet-parser';
+import { parseHydratedTweet } from '../core/tweet-parser';
 
 async function selectLanguage(page: Page, value: string) {
    const chooser = page.getByRole('combobox');
@@ -77,7 +77,7 @@ async function verifyGallery(page: Page, locale: 'zh-CN' | 'ja') {
 }
 
 async function verify() {
-   const visibleText = (full_text: string, display_text_range?: number[]) => parseTweetResult({ rest_id: '1', legacy: { full_text, display_text_range } })?.text;
+   const visibleText = (full_text: string, display_text_range?: number[]) => parseHydratedTweet({ id_str: '1', full_text, display_text_range })?.text;
    assert.equal(visibleText('@feishutoday 这个确实', [13, 17]), '这个确实');
    assert.equal(visibleText('@As9kg 🥹 @As9kg', [7, 15]), '🥹 @As9kg');
    assert.equal(visibleText('@explicit hello'), '@explicit hello');
@@ -89,47 +89,47 @@ async function verify() {
          const errors: string[] = [];
          page.on('pageerror', error => errors.push(error.message));
          const created = new Date(Date.now() - 7_200_000).toUTCString();
-         const entries = (locale === 'en' ? ['100', '101', '102'] : ['100', '101']).map(id => ({ content: { itemContent: {
-            __typename: 'TimelineTweet', tweet_results: { result: { rest_id: id, core: { user_results: { result: { rest_id: id === '100' ? '42' : '456', core: { screen_name: 'reply_fixture' } } } }, legacy: { full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created, in_reply_to_status_id_str: id !== '100' ? '100' : undefined } } },
-         } } }));
+         const entries = (locale === 'en' ? ['100', '101', '102'] : ['100', '101']).map(id => ({
+            id_str: id, user: { id_str: id === '100' ? '42' : '456', screen_name: 'reply_fixture' },
+            full_text: id, favorite_count: id === '100' ? 9 : 0, created_at: created,
+            in_reply_to_status_id_str: id !== '100' ? '100' : undefined,
+         }));
          let detailGate: Promise<void> | undefined;
          let nativeRestrictions = false;
          let detailReads = 0;
          let searchReads = 0;
          let optInBlocking = true;
-         const restrictionCases = ['blocked reply', 'muted reply', 'tombstone', 'unavailable'].map((text, index) => {
-            const tweet = { rest_id: String(201 + index), core: { user_results: { result: {
-               rest_id: String(701 + index), core: { screen_name: `restricted_${index}` },
-               ...(index === 0 ? { relationship_perspectives: { blocking: true } } : { legacy: { muting: true } }),
-            } } }, legacy: { full_text: text, in_reply_to_status_id_str: '100' } };
-            const result = index === 0 ? tweet : index === 1 ? { __typename: 'TweetWithVisibilityResults', tweet } : { __typename: index === 2 ? 'TweetTombstone' : 'TweetUnavailable' };
-            return { item: { itemContent: index === 0
-               ? { __typename: 'TimelineTombstone', tombstoneDisplayType: 'EntireTweet', tombstonedTweet: { tweet_results: { result } } }
-               : { __typename: 'TimelineTweet', tweet_results: { result } } } };
-         });
+         const restrictionCases = ['blocked reply', 'muted reply'].map((text, index) => ({
+            id_str: String(201 + index), full_text: text, in_reply_to_status_id_str: '100',
+            user: { id_str: String(701 + index), screen_name: 'restricted_' + index, blocking: index === 0, muting: index === 1 },
+         }));
+         const forbidden: string[] = [];
          await context.route('**/*', async route => {
-            if (route.request().url().includes('/search/searchSafety')) {
-               return route.fulfill({ json: { optInBlocking, optInFiltering: true } });
+            const url = new URL(route.request().url());
+            if (url.pathname.startsWith('/i/api/') || url.hostname === 'api.x.com') {
+               forbidden.push(url.pathname);
+               return route.abort();
             }
-            if (route.request().url().includes('/i/api/graphql/fixture-search/SearchTimeline?')) {
+            if (url.pathname === '/fixture/search') {
                searchReads++;
-               const vars = JSON.parse(new URL(route.request().url()).searchParams.get('variables')!);
                assert.equal(optInBlocking, false);
-               const hit = (id: string, conversation: string, blocked: boolean) => ({ content: { itemContent: { itemType: 'TimelineTweet', tweet_results: { result: {
-                  rest_id: id, core: { user_results: { result: { relationship_perspectives: { blocking: blocked } } } },
-                  legacy: { full_text: `search-${id}`, conversation_id_str: conversation, in_reply_to_status_id_str: '100' },
-               } } } } });
-               const entries = vars.rawQuery !== 'conversation_id:100' ? [] : vars.cursor ? [hit('205', '100', true), hit('206', '99', true), hit('207', '100', false)] : [hit('207', '100', false), { content: { cursorType: 'Bottom', value: 'next' } }];
-               return route.fulfill({ json: { search_by_raw_query: { search_timeline: { timeline: { instructions: [{ entries }] } } } } });
+               const hit = (id: string, conversation: string, blocked: boolean) => ({
+                  id_str: id, user: { id_str: id, blocking: blocked }, full_text: 'search-' + id,
+                  conversation_id_str: conversation, in_reply_to_status_id_str: '100',
+               });
+               if (url.searchParams.get('key') !== 'conversation_id:100') return route.fulfill({ json: { posts: [] } });
+               const more = !!url.searchParams.get('cursor');
+               const posts = more ? [hit('205', '100', true), hit('206', '99', true), hit('207', '100', false)] : [hit('207', '100', false)];
+               return route.fulfill({ json: { posts, next: more ? '' : 'next' } });
             }
             if (route.request().url() === 'https://x.com/home') return route.fulfill({ contentType: 'text/html', body: `<html lang="${locale}"><body><article data-testid="tweet"><a href="/fixture/status/100"><time>00:00</time></a><button aria-label="Grok actions"></button><div data-testid="tweetText">fixture</div><div><button type="button">Show original</button></div><p>fixture</p></article></body></html>` });
             if (new URL(route.request().url()).pathname === '/i/grok') return route.fulfill({ contentType: 'text/html', body: 'Grok fixture' });
             if (/\/reply_fixture\/status\/\d+$/.test(new URL(route.request().url()).pathname)) return route.fulfill({ contentType: 'text/html', body: 'Quote fixture' });
-            if (route.request().url().includes('/TweetDetail?')) {
+            if (url.pathname === '/fixture/conversation') {
                detailReads++;
                await detailGate;
-               const timeline = locale === 'en' && (entries.length === 3 || nativeRestrictions) ? [...entries, { content: { items: restrictionCases } }] : entries;
-               return route.fulfill({ json: { data: { threaded_conversation_with_injections_v2: { instructions: [{ entries: timeline }] } } } });
+               const posts = locale === 'en' && (entries.length === 3 || nativeRestrictions) ? [...entries, ...restrictionCases] : entries;
+               return route.fulfill({ json: { posts } });
             }
             return route.abort();
          });
@@ -182,7 +182,6 @@ async function verify() {
             await page.mouse.wheel(0, 800);
             await page.waitForTimeout(120);
             assert.equal(await page.evaluate(() => window.scrollY), 0);
-            await context.addCookies([{ name: 'ct0', value: 'fixture', url: 'https://x.com' }, { name: 'twid', value: 'u%3D42', url: 'https://x.com' }]);
             await page.getByRole('switch', { name: new RegExp(translate(locale, 'bios')) }).click();
             let releaseProfile!: () => void;
             const gate = new Promise<void>(resolve => { releaseProfile = resolve; });
@@ -232,7 +231,6 @@ async function verify() {
          await page.getByRole('button', { name: translate(locale, side), exact: true }).click();
          await page.getByRole('button', { name: translate(locale, 'close'), exact: true }).click();
          if (locale === 'ja') {
-            await context.addCookies([{ name: 'twid', value: 'u%3D789', url: 'https://x.com' }]);
             await page.locator('article').evaluate(article => {
                const header = document.createElement('header');
                header.style.cssText = 'display:flex;justify-content:space-between';
@@ -327,6 +325,12 @@ async function verify() {
             await page.locator('main').evaluate(main => main.dispatchEvent(new CustomEvent('fixture-search-setting', { detail: false })));
             await filterHint.waitFor({ state: 'detached' });
             assert.ok(await reveal.isEnabled());
+            await fixture.evaluate(main => main.dispatchEvent(new CustomEvent('fixture-viewer', { detail: '789' })));
+            await filterHint.waitFor();
+            assert.ok(await reveal.isDisabled());
+            await fixture.evaluate(main => main.dispatchEvent(new CustomEvent('fixture-viewer', { detail: '42' })));
+            await filterHint.waitFor({ state: 'detached' });
+            assert.ok(await reveal.isEnabled());
             const initialReads = detailReads;
             assert.equal(await reveal.getAttribute('aria-checked'), 'false');
             assert.equal(searchReads, 0);
@@ -371,18 +375,6 @@ async function verify() {
                for (const [off, on] of [['like', 'unlike'], ['bookmark', 'removeBookmark']]) {
                   const button = document.createElement('button');
                   button.dataset.testid = off;
-                  const client = { async get(path: string, params: Record<string, string>) {
-                     return (await fetch(`/i/api/1.1/${path}.json?${new URLSearchParams(params)}`)).json();
-                  }, async post(path: string, params: Record<string, string>) {
-                     return (await fetch(`/i/api/1.1/${path}.json`, { method: 'POST', body: new URLSearchParams(params) })).json();
-                  }, async graphQL(op: { queryId: string; operationName: string }, variables: object, invalid: (errors: unknown[], data: object) => boolean) {
-                     const response = await fetch(`/i/api/graphql/${op.queryId}/${op.operationName}`, { method: 'POST', body: JSON.stringify({ variables, queryId: op.queryId }) });
-                     const { data, errors } = await response.json();
-                     if (invalid(errors || [], data)) throw Error('Unconfirmed fixture response');
-                     return data;
-                  } };
-                  const store = { dispatch(read: Function) { return read(null, null, { api: { apiClient: client } }); } };
-                  Object.assign(button, { '__reactFiber$fixture': { memoizedProps: { value: { store } } } });
                   button.addEventListener('click', () => { button.dataset.testid = button.dataset.testid === off ? on : off; });
                   article.appendChild(button);
                }
@@ -700,6 +692,7 @@ async function verify() {
             assert.equal(await toggle.count(), 0);
          }
          assert.deepEqual(errors, []);
+         assert.deepEqual(forbidden, [], 'X transport outside the simulated business actions');
          await context.close();
          console.log(`Browser smoke passed: ${locale}`);
       }

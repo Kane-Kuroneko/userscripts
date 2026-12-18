@@ -28,7 +28,7 @@ export interface ComposeLocation {
 }
 
 export interface ComposeHistory {
-   push: (next: ComposeLocation) => void;
+   push: (next: ComposeLocation | { pathname: '/settings/search' }) => void;
    replace: (next: ComposeLocation) => void;
    goBackThroughModals: () => void;
    location: { pathname: string };

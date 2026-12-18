@@ -2,10 +2,7 @@ import { pageContext, pageModules } from './page-runtime';
 import {
    catalogForBuild,
    installChunkHook,
-   readApiClient,
    readBuildId,
-   unwrapGraphQL,
-   wrapGraphQL,
    type Catalog,
    type ChunkHook,
    type ModuleLoad,
@@ -44,30 +41,8 @@ export function runtime() {
    const buildId = currentBuildId() ?? `page:${location.origin}`;
    const load = moduleLoad();
    const catalog = catalogForBuild(buildId, load);
-   const context = pageContext();
-   let store = context.store;
-   let client;
-   let lastError: unknown;
-   for (const candidate of context.stores) {
-      try {
-         client = readApiClient(candidate);
-         store = candidate;
-         break;
-      } catch (error) {
-         lastError = error;
-      }
-   }
-   if (!client) throw lastError instanceof Error ? lastError : Error('X api client unavailable');
-   wrapGraphQL(client);
-   return { buildId, load, catalog, store, client };
-}
-
-export function releaseRuntimeClient() {
-   const { stores } = pageContext();
-   for (const store of stores) {
-      try { unwrapGraphQL(readApiClient(store)); }
-      catch { /* another React context may own the active client */ }
-   }
+   const { store } = pageContext();
+   return { buildId, load, catalog, store };
 }
 
 export type PageRuntime = ReturnType<typeof runtime>;

@@ -24,7 +24,12 @@ check('icon64', [falconIcon]);
 check('tag', ['twitter', 'media', 'reading']);
 check('namespace', ['http://tampermonkey.net/']);
 check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
-check('connect', ['x.com', 'twitter.com', 'api.x.com', 'pbs.twimg.com', 'video.twimg.com', '127.0.0.1']);
+check('connect', ['pbs.twimg.com', 'video.twimg.com', '127.0.0.1']);
+assert.doesNotMatch(script, /\/i\/api\/|api\.(?:x|twitter)\.com|searchSafety|\bapiClient\b|\.graphQL\b|\bqueryId\b|\bwithEndpoint\b|\bgetEndpoint\b|x-csrf-token|\bBearer\s|document\.cookie/i, 'Direct X transport in release');
+assert.equal(script.match(/\bfetch\s*\(\s*url\s*,/g)?.length, 1, 'Expected the media download only');
+assert.equal(script.match(/(?<![\w.])fetch\s*\(/g)?.length, 1, 'Unexpected fetch outside media download');
+assert.equal(script.match(/\bGM\.xmlHttpRequest\s*\(/g)?.length, 2, 'Expected media and AI requests only');
+assert.doesNotMatch(script, /\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\b|\.sendBeacon\s*\(/, 'Unexpected network transport');
 check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
    assert.equal(installed, version, name);

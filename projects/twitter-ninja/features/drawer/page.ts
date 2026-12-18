@@ -1,6 +1,6 @@
 /**
  * 抽屉状态机
- * 采用 DOM 嫁接渲染原帖（保留媒体与引用卡），评论走 TweetDetail。
+ * 采用 DOM 嫁接渲染原帖（保留媒体与引用卡），评论由 X 的会话时间线加载。
  */
 
 import { createReaxable } from 'reaxes';

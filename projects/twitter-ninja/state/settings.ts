@@ -1,44 +1,43 @@
 import { createReaxable, reaxel } from 'reaxes';
 import { locales, type Locale } from '../i18n/catalog';
-import { buildHeaders, getCurrentUserId } from '../platform/x/auth';
+import { getCurrentUserId } from '../platform/x/auth';
+import { pageContext } from '../platform/x/page-runtime';
 
-type Gate = 'checking' | 'locked' | 'allowed' | 'error';
-const gate = createReaxable({ viewer: '', status: 'checking' as Gate });
+type Gate = 'unknown' | 'locked' | 'allowed';
+const gate = createReaxable({ viewer: '', status: 'unknown' as Gate });
 export const searchGate = gate.store;
-let attempt = 0;
-let writing = '';
+let watched: ReturnType<typeof pageContext>['store'] | undefined;
+let unsubscribe: (() => void) | undefined;
+const settingsOwner = new WeakMap<object, string>();
 
-export async function checkSearchFilter(disable = false) {
-   const viewer = getCurrentUserId();
-   if (writing && writing === viewer) return;
-   if (disable && (searchGate.status !== 'locked' || searchGate.viewer !== viewer)) return;
-   const ticket = ++attempt;
-   if (disable) writing = viewer;
-   gate.setState({ viewer, status: 'checking' });
-   const valid = () => ticket === attempt && getCurrentUserId() === viewer;
+export function checkSearchFilter() {
    try {
-      if (!/^\d+$/.test(viewer)) throw Error();
-      const path = `/i/api/1.1/strato/column/User/${viewer}/search/searchSafety`;
-      const read = async () => {
-         const response = await fetch(`${path}Readonly`, { headers: buildHeaders(), cache: 'no-store', signal: AbortSignal.timeout(10000) });
-         if (!response.ok) throw Error();
-         const data = await response.json();
-         if (typeof data?.optInBlocking !== 'boolean') throw Error();
-         return data;
+      const { store } = pageContext();
+      const sync = () => {
+         const state = store.getState() as {
+            session?: { user_id?: string };
+            safeSearch?: { fetchStatus?: string; searchSettings?: { optInBlocking?: boolean } };
+         };
+         const viewer = String(state.session?.user_id ?? '');
+         const settings = state.safeSearch?.searchSettings;
+         // 页面切换账号时，旧的设置对象有时会比 session 多保留一个更新周期。
+         if (viewer && settings && !settingsOwner.has(settings)) settingsOwner.set(settings, viewer);
+         const flag = settings && settingsOwner.get(settings) === viewer && state.safeSearch?.fetchStatus === 'loaded'
+            ? settings.optInBlocking : undefined;
+         const status = typeof flag === 'boolean' ? (flag ? 'locked' : 'allowed') : 'unknown';
+         if (searchGate.viewer !== viewer || searchGate.status !== status) gate.setState({ viewer, status });
       };
-      let data = await read();
-      if (disable && valid() && data.optInBlocking) {
-         if (typeof data.optInFiltering !== 'boolean') throw Error();
-         const response = await fetch(path, { method: 'POST', headers: buildHeaders({ json: true }), body: JSON.stringify({ ...data, optInBlocking: false }), signal: AbortSignal.timeout(10000) });
-         if (!response.ok) throw Error();
-         data = await read();
-         if (data.optInBlocking) throw Error();
+      if (watched !== store) {
+         unsubscribe?.();
+         unsubscribe = store.subscribe(sync);
+         watched = store;
       }
-      if (valid()) gate.setState({ status: data.optInBlocking ? 'locked' : 'allowed' });
+      sync();
    } catch {
-      if (valid()) gate.setState({ status: 'error' });
-   } finally {
-      if (disable && writing === viewer) writing = '';
+      unsubscribe?.();
+      watched = undefined;
+      unsubscribe = undefined;
+      gate.setState({ viewer: '', status: 'unknown' });
    }
 }
 

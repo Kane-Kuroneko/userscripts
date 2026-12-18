@@ -36,8 +36,10 @@ export async function imageBlob(slide: GallerySlide): Promise<Blob> {
 }
 
 async function fetchBlob(url: string): Promise<Blob> {
+   const source = new URL(url);
+   if (source.protocol !== 'https:' || !['pbs.twimg.com', 'video.twimg.com'].includes(source.hostname)) throw Error('Unsupported media URL');
    try {
-      const response = await fetch(url, { credentials: 'omit', mode: 'cors' });
+      const response = await fetch(url, { credentials: 'omit', mode: 'cors', redirect: 'error' });
       if (response.ok) {
          const blob = await response.blob();
          if (blob.size > 0) return blob;
@@ -48,6 +50,7 @@ async function fetchBlob(url: string): Promise<Blob> {
       url,
       responseType: 'blob',
       anonymous: true,
+      redirect: 'error',
       timeout: 120000,
    });
    if (response.status < 200 || response.status >= 300) throw Error(String(response.status || 'download failed'));

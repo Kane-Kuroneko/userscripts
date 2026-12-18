@@ -4,17 +4,10 @@ import {
    catalogForBuild,
    factoryFromCatalog,
    installChunkHook,
-   operationModule,
-   readApiClient,
    readBuildId,
    resetRuntimeCatalog,
-   runAsScript,
    scanCatalog,
-   scriptDepth,
-   scriptDispatch,
    selfCheckChunkHook,
-   takeCallMarks,
-   wrapGraphQL,
    type ModuleLoad,
 } from './runtime-catalog';
 import { describeConversation, loadConversationReplies, type ConversationDeps } from './conversation-timeline';
@@ -46,57 +39,30 @@ test('build id follows main.js and drops a bad sentry id', () => {
    assert.equal(readBuildId({ scriptUrls: ['https://abs.twimg.com/responsive-web/client-web/vendor.4f2a6192272d3930a.js'] }), null);
 });
 
-test('scan names operations and method bags, and refuses duplicates', () => {
+test('scan recognizes business modules and refuses duplicates', () => {
    const catalog = scanCatalog(loadFrom({
-      11: { exports: { operationName: 'TweetDetail', queryId: 'secret', operationType: 'query', metadata: { featureSwitches: ['timeline_flag'], fieldToggles: ['withPayments'] } } },
-      12: { exports: { operationName: 'FavoriteTweet', queryId: 'secret', operationType: 'mutation' } },
-      13: { exports: { operationName: 'TweetDetail', queryId: 'other', operationType: 'query' } },
       21: { exports: { Ay: { block() {}, unblock() {}, follow() {}, select() {}, fetchOneIfNeeded() {}, selectViewerUser() {} } } },
       22: { exports: { A: { like() {}, unlike() {}, bookmark() {}, retweet() {}, fetchOneIfNeeded() {}, selectHydrated() {} } } },
       23: { exports: { Ay: conversationFactory() } },
       24: { exports: { Ay: { block() {}, unblock() {}, follow() {}, select() {}, fetchOneIfNeeded() {}, selectViewerUser() {} } } },
    }));
-   assert.equal(catalog.operations.has('TweetDetail'), false);
-   assert.equal(catalog.operations.get('FavoriteTweet')?.id, '12');
-   assert.equal(catalog.operations.get('FavoriteTweet')?.queryId, 'secret');
    assert.equal(catalog.users, undefined);
    assert.deepEqual(catalog.entities, { id: '22', slot: 'A' });
    assert.deepEqual(catalog.conversation, { id: '23', slot: 'Ay' });
-   assert.ok(catalog.ambiguous.includes('operation:TweetDetail'));
    assert.ok(catalog.ambiguous.includes('users'));
-   assert.throws(() => operationModule(catalog, 'TweetDetail'), /unavailable/);
    assert.throws(() => factoryFromCatalog(loadFrom({}), { ...catalog, conversation: undefined }), /unavailable/);
 });
 
-test('operation references retain official GraphQL metadata', () => {
-   const catalog = scanCatalog(loadFrom({
-      1: { exports: { operationName: 'TweetDetail', queryId: 'q', operationType: 'query', metadata: { featureSwitches: ['timeline_flag'], fieldToggles: ['withPayments'] } } },
-   }));
-   assert.deepEqual(catalog.operations.get('TweetDetail')?.metadata, {
-      featureSwitches: ['timeline_flag'],
-      fieldToggles: ['withPayments'],
-   });
-});
-
-test('catalog cache is keyed by build id and module count', () => {
+test('catalog cache tracks late business modules and replaced exports', () => {
    resetRuntimeCatalog();
-   const first = loadFrom({ 1: { exports: { operationName: 'TweetDetail', queryId: 'a', operationType: 'query' } } });
+   const first = loadFrom({ 1: { exports: {} } });
    const cached = catalogForBuild('build-a', first);
    assert.equal(catalogForBuild('build-a', first), cached);
-   const grown = loadFrom({
-      1: { exports: { operationName: 'TweetDetail', queryId: 'a', operationType: 'query' } },
-      2: { exports: { operationName: 'FavoriteTweet', queryId: 'b', operationType: 'mutation' } },
-   });
-   const rescanned = catalogForBuild('build-a', grown);
-   assert.notEqual(rescanned, cached);
-   assert.equal(rescanned.operations.get('FavoriteTweet')?.id, '2');
-   const other = catalogForBuild('build-b', first);
-   assert.equal(other.buildId, 'build-b');
-   assert.equal(other.operations.has('FavoriteTweet'), false);
-
-   first.c!['1'] = { exports: { operationName: 'SearchTimeline', queryId: 'changed', operationType: 'query' } };
-   const changed = catalogForBuild('build-a', first);
-   assert.equal(changed.operations.get('SearchTimeline')?.queryId, 'changed');
+   first.c!['2'] = { exports: conversationFactory() };
+   assert.equal(catalogForBuild('build-a', first).conversation?.id, '2');
+   first.c!['2'] = { exports: {} };
+   assert.equal(catalogForBuild('build-a', first).conversation, undefined);
+   assert.equal(catalogForBuild('build-b', first).buildId, 'build-b');
 });
 
 test('known followers module is recognized from its action text', () => {
@@ -118,7 +84,7 @@ test('catalog records the actual export slot for user actions', () => {
 
 test('chunk hook survives the official push assignment and captures require', () => {
    const checked = selfCheckChunkHook();
-   assert.deepEqual(checked, { late: false, captured: true, parentCalls: 1, length: 1, operationId: '7' });
+   assert.deepEqual(checked, { late: false, captured: true, parentCalls: 1, length: 1, reactId: '7' });
    const existing: unknown[] = [];
    const host = { webpackChunk_twitter_responsive_web: existing };
    const late = installChunkHook(host);
@@ -137,52 +103,9 @@ test('chunk hook follows a later webpack array replacement', () => {
       chunk[1].x({ exports: {} }, {}, require);
       return Array.prototype.push.call(replacement, chunk);
    };
-   chunks.push([[1], { x(module: any) { module.exports.operationName = 'SearchTimeline'; module.exports.queryId = 'q'; } }]);
+   chunks.push([[1], { x() {} }]);
    assert.equal(hook.chunks, replacement);
    assert.equal(hook.require, require);
-});
-
-test('graphql marks script calls and leaves official calls unmarked', async () => {
-   resetRuntimeCatalog();
-   const client = {
-      graphQL(operation: { operationName?: string }) { return operation.operationName; },
-   };
-   wrapGraphQL(client);
-   client.graphQL({ operationName: 'FavoriteTweet' });
-   runAsScript(() => client.graphQL({ operationName: 'TweetDetail' }));
-   assert.deepEqual(takeCallMarks(), [
-      { origin: 'official', name: 'FavoriteTweet' },
-      { origin: 'script', name: 'TweetDetail' },
-   ]);
-   const store = {
-      dispatch(action: unknown) {
-         return typeof action === 'function' ? (action as () => unknown)() : action;
-      },
-   };
-   let outside = -1;
-   let inside = -1;
-   store.dispatch(() => { outside = scriptDepth(); });
-   scriptDispatch(store, () => { inside = scriptDepth(); });
-   assert.equal(outside, 0);
-   assert.equal(inside, 1);
-   let later = 'official';
-   await runAsScript(() => Promise.resolve().then(() => {
-      later = 'script';
-      client.graphQL({ operationName: 'TweetDetail' });
-   }));
-   assert.equal(later, 'script');
-   assert.equal(scriptDepth(), 0);
-   assert.deepEqual(takeCallMarks(), [{ origin: 'script', name: 'TweetDetail' }]);
-   assert.throws(() => runAsScript(() => { throw Error('zone'); }), /zone/);
-   assert.equal(scriptDepth(), 0);
-});
-
-test('missing api client fails closed', () => {
-   assert.throws(() => readApiClient({ dispatch: () => ({}) }), /unavailable/);
-   const client = readApiClient({
-      dispatch: () => ({ api: { apiClient: { graphQL() { return 'ok'; } } } }),
-   });
-   assert.equal(client.graphQL({ operationName: 'TweetDetail' }), 'ok');
 });
 
 test('finished conversation does not fetch the bottom cursor', async () => {

@@ -71,9 +71,6 @@ const conf: Configuration = {
                "*://twitter.com/*" ,
             ] ,
             connect : [
-               'x.com',
-               'twitter.com',
-               'api.x.com',
                'pbs.twimg.com',
                'video.twimg.com',
                '127.0.0.1',

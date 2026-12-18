@@ -20,6 +20,12 @@ SCRIPT_VERSION=$VERSION npx --no-install tsx projects/twitter-ninja/release/prep
 
 Greasy Fork 的 HTML 清理器允许 color、background-color、border 这几个 CSS 属性，但线上实测只保留了行内 strong 标签的 color。标题和段落上的 style 会被移除。因此详情页的文字配色应使用 strong 内联颜色。padding、margin 等布局属性也会被删除。每次改变配色后必须检查清理后的实际页面。
 
+## X 请求边界
+
+X 业务只能通过原生界面、页面业务动作或已加载的状态实现。缺少官方模块时暂停相应功能。禁止手写请求、直接调用底层客户端或自行拼装鉴权头。正式包的 @connect 仅允许图片和视频 CDN 以及本地模型地址。发布校验检查上述权限、私有接口特征和独立网络调用数量。冒烟测试仅模拟页面业务动作，对直连 X 的请求报错。
+
+发布前用 Chrome Beta 核对抽屉的首屏、分页、嵌套回复和原生搜索设置入口。切换账号、过滤开关和未加载状态用模拟数据覆盖。
+
 ## 用户脚本管理器兼容性
 
 目前元数据声明了实际使用的 GM.getValue、GM.setValue、GM.xmlHttpRequest 和 GM.registerMenuCommand 权限，并通过 @connect 声明跨域请求主机。React、ReactDOM、MobX 和 Reaxes UMD 依赖通过 HTTPS @require 加载。
