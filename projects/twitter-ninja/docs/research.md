@@ -1,4 +1,30 @@
-# X Web 兼容性调研
+# 1.1 账号风险与原生流程复核
+
+现有材料能确认旧版包含独立于原生点击的读写行为。限制通知缺少具体动作、时间戳和判罚依据，无法识别哪一次操作导致限制。没有证据表明 X 单凭地址栏未改变判罚。官方网页内的函数可被脚本主动触发，调用来源和用户实际操作需要分别核对。[X 自动化规则](https://help.x.com/en/rules-and-policies/x-automation)明确提到非 API 的网站脚本自动化。[真实性政策](https://help.x.com/en/rules-and-policies/authenticity)还涉及协调滥用、账号关联与规避处罚。多个账号受限不能直接归因给其中任一项。
+
+## 1.0.4 源码复核
+
+基线为 [0b9e23b](https://github.com/Kane-Kuroneko/userscripts/tree/0b9e23b27f206c3f169e2362a61288862479baaa/projects/twitter-ninja)。以下是可能的代码路径，实际调用量取决于设置、缓存、页面内容和标签页生命周期。
+
+| 入口 | 与 X 交互的差异 | 1.1 处理 |
+| --- | --- | --- |
+| drawer/navigation、drawer/page、conversation-timeline | 捕获正文与媒体点击，阻止原入口，创建抽屉即 reload。无缓存时 fetchInitial，游标有效且满足数量条件时立即再取一页。引用 ID 缺失时还会先解析外层帖。关闭抽屉只能丢弃晚到结果 | 普通点击由 X 处理。隼标仅读取文字快照，查看新回复使用原帖链接 |
+| hidden-content/search-replies、native-replies | 满足开关和过滤条件时自动查 conversation_id，滚动触发更多搜索。原生详情可额外创建会话、批量补齐实体并改写列表 | 取消搜索、补齐及列表替换 |
+| gallery/open、media、Player、download | 自选图片尺寸和码率，缺视频时补读帖子。另建播放器，暂停原播放器，可能再次加载媒体。下载失败后换用 GM 请求 | 保留原生查看器，手动下载只使用当前已加载地址且只请求一次 |
+| auto-block、quick-block、follow-actions、api.service | 观察到作者即可排队查资料。自动回拉黑或 AI 规则命中可写入账号。历史名单混合多种来源，不能视为自动执行计数。并发等待同一时刻结束可能集中派发 | 删除队列、模型和代写。资料只查页面内存，旧开关失效 |
+| drawer、post-actions、post-menu、known-followers、video-autoplay | 脚本可能代点按钮、预先补帖子、查共同关注、派发点赞等写操作，或在设置页读写账号偏好 | 移除页面业务模块桥及代点逻辑，保留 X 自身操作入口 |
+| signature/mount、dev/reload | 主动加载更大头像，开发版定时检查构建并可能刷新页面 | 保留原头像，删除轮询及自动刷新 |
+
+## 社区对照
+
+- [Blue Blocker #434](https://github.com/kheina-com/Blue-Blocker/issues/434)记录了自动屏蔽用户遇到账号限制，也有停用后仍反复受限的报告。[#196](https://github.com/kheina-com/Blue-Blocker/issues/196)涉及登出和临时限制。用户报告无法区分平台判罚原因，延迟策略也没有安全保证。
+- [Xblock](https://greasyfork.org/zh-CN/scripts/587384)采用本地隐藏。[Control Panel for Twitter](https://github.com/insin/control-panel-for-twitter)提供时间线展示和过滤选项。借鉴页面展示与账号状态分离的设计，Ninja 只显示已有关系。
+- [Twitter Reader](https://github.com/python273/twitter-reader)提供独立 Thread 按钮。[可见回复 DOM 样例](https://github.com/simonw/til/blob/main/twitter/collecting-replies.md)展示了从页面已有节点读取文字。Ninja 使用独立阅读入口和当前快照，虚拟列表卸载的帖子不会出现在快照中。
+- [Twitter Media Downloader 反馈](https://greasyfork.org/en/scripts/423001-twitter-media-downloader/feedback)集中出现适配变化和按钮失效。[gallery-dl #5532](https://github.com/mikf/gallery-dl/issues/5532)与 [#6020](https://github.com/mikf/gallery-dl/issues/6020)涉及搜索或批量下载时受到限制。两者的行为与单文件保存有差异，不能用于推断本次封禁。新版本放弃缺失资源和后台补查。
+
+本轮依据已存的网页源码研究、项目代码与合成 DOM 复核，没有新增真实账号或浏览器试验。当前 X 页面结构、脚本管理器行为及账号执法结果无法通过离线样本确认。
+
+## 1.0.x 历史网页研究，以下为旧实现记录
 
 以下结论对应 2026-11-28 的 Chrome Beta 143 和 X Web 构建 `main.b886f4ed06b9dde1a.js`。模块编号用于定位该版本；更新后需重新核实。产品行为见[产品要求](product.md)。
 
@@ -21,13 +47,13 @@
 - 2026-12-17 在 Chrome Beta 登录的 `/home` 核对官方转发菜单。Repost 不跳转，调用 `onRetweet(id, { promotedContent })`，对应实体模块 `799800` 的 `retweet`；已转发时 Undo 调用 `unretweet`。`getParams` 在第二参缺失时只带 id。点时间线上的转发按钮只会打开这层菜单。抽屉因此派发这两个 thunk，只传 id，不打开原帖，也不自己组 `CreateRetweet`。同日已安装脚本实测：抽屉里转发和撤销留在当前页。
 - **验证边界**：冒烟测试里，没有原生按钮的回复点赞和收藏只改实体桩，不打开新标签，也不命中 FavoriteTweet 路由。真机尚未在登录会话里点完一次点赞再撤销。
 - 自动翻译控件不在主包里。英文文案在 `i18n/en`（`Show original`、`Translate post`、`Translated from …`）。克隆节点没有监听；抽屉把该按钮的点击转给仍连接的官方按钮，再把官方正文同步回来。官方按钮已经卸掉时不调用 `fetchTranslation`，那是 strato 网络接口。
-- [更多菜单](../platform/x/post-menu.ts)使用网页自身的 React、上下文和推文实体。Tampermonkey 沙箱的 `window` 可能没有页面模块注册表。打开前核对推文 ID 和作者 ID，避免误用其他帖子的菜单。该构建的加载器为 `432623`、推文实体为 `140401`。
-- [快捷拉黑](../platform/x/block-actions.ts)与原生菜单使用同一用户实体模块 `41738`。已安装脚本实测：在 `/home` 抽屉快捷拉黑后，原生菜单显示对应作者的 Unblock；在菜单确认解除后，快捷按钮恢复。另开原生资料页显示 Follow。整个往返未发评论。
+- [更多菜单](https://github.com/Kane-Kuroneko/userscripts/blob/0b9e23b27f206c3f169e2362a61288862479baaa/projects/twitter-ninja/platform/x/post-menu.ts)使用网页自身的 React、上下文和推文实体。Tampermonkey 沙箱的 `window` 可能没有页面模块注册表。打开前核对推文 ID 和作者 ID，避免误用其他帖子的菜单。该构建的加载器为 `432623`、推文实体为 `140401`。
+- [快捷拉黑](https://github.com/Kane-Kuroneko/userscripts/blob/0b9e23b27f206c3f169e2362a61288862479baaa/projects/twitter-ninja/platform/x/block-actions.ts)与原生菜单使用同一用户实体模块 `41738`。已安装脚本实测：在 `/home` 抽屉快捷拉黑后，原生菜单显示对应作者的 Unblock；在菜单确认解除后，快捷按钮恢复。另开原生资料页显示 Follow。整个往返未发评论。
 
 ## 关注与悬浮资料卡
 
 - 悬浮卡的资料来自用户实体 `fetchOneByScreenNameIfNeeded` 和 `selectByScreenName`。关注、取消关注、撤回申请分别派发 `follow(id, {})`、`unfollow`、`cancelPendingFollow`。当前构建 `main.ada5a435d2606b2aa.js` 里，`follow` 先看实体的 `protected`：普通账号走 `_unprotectedFollow` 并把 `following` 设为 true，受保护账号走 `_protectedFollow` 并写入 `follow_request_sent`。脚本不自己发 `UserByScreenName`，也不 POST `friendships/create.json`。`following` 不是布尔值时记为未知。原生关注按钮变化仍用用户 ID 与 handle 对齐徽章。
-- [共同关注者](../services/known-followers.ts)派发带 `FETCH_KNOWN_FOLLOWERS` 和 `fetchFollowersYouFollow` 的官方 thunk，再读它选出的姓名、头像和人数。缺姓名或头像的结果不展示；超过三人时列前两名及其余人数。整行进入 `/<handle>/followers_you_follow`。实机对照样本显示两张头像和 “Followed by Max For AI and AJ”。
+- [共同关注者](https://github.com/Kane-Kuroneko/userscripts/blob/0b9e23b27f206c3f169e2362a61288862479baaa/projects/twitter-ninja/services/known-followers.ts)派发带 `FETCH_KNOWN_FOLLOWERS` 和 `fetchFollowersYouFollow` 的官方 thunk，再读它选出的姓名、头像和人数。缺姓名或头像的结果不展示；超过三人时列前两名及其余人数。整行进入 `/<handle>/followers_you_follow`。实机对照样本显示两张头像和 “Followed by Max For AI and AJ”。
 - 原生 Profile Summary 在 X 内嵌面板打开；抽屉版在新标签打开 Grok，以保留当前阅读位置。悬浮卡关注/取消关注的一次点击和失败回滚已有模拟验证，不能据此认定真实账号写入成功。
 - 2026-12-17 在 Chrome Beta 打开资料页抽屉，从引用卡进入 `2133216631580991564`（@JMilei），再点其中的引用卡进入 `2133141311075365237`（@elonmusk）。这两层都没有原帖 DOM。`TweetDetail` 里的用户已经没有 `legacy`：姓名在 `core.name`，简介在 `profile_bio.description`，认证在 `is_blue_verified` 与 `verification.verified_type`（Milei 为 Government，Musk 为蓝标），关注在 `relationship_perspectives`（当前账号关注 Musk）。只渲染用户名的引用卡会丢掉姓名、认证标、简介和关注徽章。
 - 同日在趋势页 `2133431701900865947` 看到未起播的视频不是 `videoPlayer`，而是 `tweetPhoto` 里的封面加 `playButton`（文案 Play this video）。封面地址含 `amplify_video_thumb`，实体 `extended_entities.media` 里已有 mp4。时间线上这个按钮仍交给官方。抽屉里的克隆没有监听，原先又把它当成官方控件放过，所以点击没有反应，画廊也不开。首页 `2133513101504835634` 的封面则是普通 `/media/` 图片，地址里没有视频标记；只看地址会把它当成照片，画廊就停在静图上。有 `playButton` 或 `previewInterstitial` 时按视频打开，mp4 仍从这条实体的 `video_info.variants` 读取。同日在 `/home` 核对关闭：从时间线点进视频后，画廊左上角关闭把抽屉一起关掉；先开抽屉再点里面的播放按钮，这个关闭只收起画廊。抽屉自己的关闭也会收起画廊。沉浸式把抽屉层藏起来，画廊从左侧 600 铺到视口右缘，再按一次恢复。

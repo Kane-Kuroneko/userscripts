@@ -24,11 +24,12 @@ check('icon64', [falconIcon]);
 check('tag', ['twitter', 'media', 'reading']);
 check('namespace', ['http://tampermonkey.net/']);
 check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
-check('connect', ['pbs.twimg.com', 'video.twimg.com', '127.0.0.1']);
+check('connect', ['pbs.twimg.com', 'video.twimg.com']);
 assert.doesNotMatch(script, /\/i\/api\/|api\.(?:x|twitter)\.com|searchSafety|\bapiClient\b|\.graphQL\b|\bqueryId\b|\bwithEndpoint\b|\bgetEndpoint\b|x-csrf-token|\bBearer\s|document\.cookie/i, 'Direct X transport in release');
-assert.equal(script.match(/\bfetch\s*\(\s*url\s*,/g)?.length, 1, 'Expected the media download only');
-assert.equal(script.match(/(?<![\w.])fetch\s*\(/g)?.length, 1, 'Unexpected fetch outside media download');
-assert.equal(script.match(/\bGM\.xmlHttpRequest\s*\(/g)?.length, 2, 'Expected media and AI requests only');
+assert.doesNotMatch(script, /\bfetch\s*\(|\.dispatch\s*\(|fetchInitial|fetchCursor|fetchOneIfNeeded|fetchManyIfNeeded|webpackChunk_twitter|conversation_id:|\.pushState\(|\.replaceState\(|\.play\(|\.pause\(/, 'Ninja must leave navigation, playback and X actions to X');
+assert.equal(script.match(/\bGM\.xmlHttpRequest\s*\(/g)?.length, 1, 'Only the manual CDN save may issue a request');
+assert.equal(script.match(/\.click\s*\(/g)?.length, 1, 'Only the local blob download may click a link');
+assert.match(script, /anchor\.click\(\)/);
 assert.doesNotMatch(script, /\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\b|\.sendBeacon\s*\(/, 'Unexpected network transport');
 check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
@@ -48,7 +49,7 @@ for (const row of Object.values({ ...messages, ...publication })) {
 assert.equal(resolveLocale(['it', 'pt-PT']), 'pt-BR');
 assert.equal(resolveLocale(['ja-JP', 'en-US']), 'ja');
 assert.equal(resolveLocale(['it']), 'en');
-assert.equal(translate('de', 'blockedCount', { n: 12 }), 'Blockierte Konten: 12');
+assert.equal(translate('en', 'openOnX'), 'Open on X');
 const out = join(dist, 'publication');
 mkdirSync(out, { recursive: true });
 function readListing(locale: string) {
@@ -93,6 +94,7 @@ for (const locale of locales) {
          : [
             `## ${headingIcon} ${publicationText(locale, 'name')}`,
             ...paragraphs.map(key => publicationText(locale, key)),
+            publicationText(locale, 'archive'),
             showcase,
          ].join('\n\n');
    assert.equal(body.split(falconIcon).length, 2, `Expected one falcon in ${locale}`);

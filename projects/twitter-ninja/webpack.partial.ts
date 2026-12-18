@@ -19,15 +19,8 @@ class TwitterNinjaHeaders extends Headers {}
 Main(IsOptional(), IsMultiValue())(TwitterNinjaHeaders.prototype, 'tag');
 
 export const development: Configuration = {
-   entry: ['./projects/twitter-ninja/dev/reload.ts', './projects/twitter-ninja/index.tsx'],
+   entry: './projects/twitter-ninja/index.tsx',
    output: { path: path.resolve('projects/twitter-ninja/build/dev') },
-   plugins: [{ apply(compiler) {
-      compiler.hooks.thisCompilation.tap('TwitterNinjaDevBuild', compilation => {
-         compilation.hooks.processAssets.tap({ name: 'TwitterNinjaDevBuild', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT }, () => {
-            if (!compilation.errors.length) compilation.emitAsset('tn-build.json', new webpack.sources.RawSource(JSON.stringify({ hash: compilation.hash })));
-         });
-      });
-   } }],
 };
 
 const conf: Configuration = {
@@ -73,7 +66,6 @@ const conf: Configuration = {
             connect : [
                'pbs.twimg.com',
                'video.twimg.com',
-               '127.0.0.1',
             ],
             require: runtimeDependencies.map(asset => asset.url),
             grant: [
@@ -100,7 +92,6 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 
-import webpack from 'webpack';
 import { Configuration } from 'webpack';
 import path from 'node:path';
 import process from 'node:process';

@@ -21,7 +21,7 @@ export function installSaveActivation() {
          event.stopPropagation();
          if (type !== 'click' || !(event instanceof MouseEvent) || event.button !== 0) return;
          const button = target.closest('button');
-         if (button) actions.get(button)?.();
+         if (event.isTrusted && button && !button.disabled && button.isConnected) actions.get(button)?.();
       }, true);
    }
 }

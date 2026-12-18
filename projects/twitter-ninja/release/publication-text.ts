@@ -1,10 +1,47 @@
 import { locales, type Locale, type Row } from '../i18n/catalog';
 
 export const publication = {
-   privacy: ["Requests to X use your signed-in session. When AI evaluation is enabled, profile details and recent posts are sent to your configured model endpoint (local by default). Choosing Grok opens X/Grok with a link to the current post.", "访问 X 时沿用你当前的登录会话。开启 AI 评估后，账号资料和近期帖子会发送到你配置的模型端点（默认为本机）。选择 Grok 会将当前帖子的链接交给 X/Grok。", "X へのリクエストにはログイン中のセッションを使用します。AI 評価を有効にすると、プロフィール情報と最近の投稿が設定したモデルのエンドポイント（初期設定ではローカル）に送信されます。Grok を選ぶと、現在の投稿へのリンクを X/Grok で開きます。", "X 요청에는 로그인된 세션을 사용합니다. AI 평가를 켜면 프로필 정보와 최근 게시물이 설정한 모델 엔드포인트(기본값: 로컬)로 전송됩니다. Grok을 선택하면 현재 게시물 링크가 X/Grok에서 열립니다.", "Las solicitudes a X usan tu sesión iniciada. Al activar la evaluación con IA, los datos del perfil y las publicaciones recientes se envían al endpoint del modelo que configures (local de forma predeterminada). Al elegir Grok, se abre X/Grok con un enlace a la publicación actual.", "Les requêtes à X utilisent votre session ouverte. Lorsque l’évaluation par IA est activée, les informations du profil et les publications récentes sont envoyées au point de terminaison du modèle que vous avez configuré (local par défaut). Choisir Grok ouvre X/Grok avec un lien vers la publication actuelle.", "Anfragen an X verwenden deine angemeldete Sitzung. Wenn die KI-Bewertung aktiviert ist, werden Profilangaben und aktuelle Beiträge an den konfigurierten Modellendpunkt gesendet (standardmäßig lokal). Bei Auswahl von Grok wird X/Grok mit einem Link zum aktuellen Beitrag geöffnet.", "As solicitações ao X usam sua sessão iniciada. Quando a avaliação por IA está ativada, os dados do perfil e as publicações recentes são enviados ao endpoint do modelo configurado (local por padrão). Ao escolher Grok, o X/Grok é aberto com um link para a publicação atual."],
    name: ['Twitter Ninja · X Timeline Assistant', 'X 超级助手 · Twitter Ninja', 'X（Twitter）タイムラインアシスタント · Twitter Ninja', 'X(Twitter) 타임라인 도우미 · Twitter Ninja', 'Asistente para X (Twitter) · Twitter Ninja', 'Assistant de fil X (Twitter) · Twitter Ninja', 'X (Twitter) Timeline-Helfer · Twitter Ninja', 'Assistente de timeline do X (Twitter) · Twitter Ninja'],
-   description: ["Read tweets and replies in a side panel on X (Twitter). Browse and download photos and videos in the media gallery, save originals from the post one file at a time, and see bios and follow status in your timeline.", "X/Twitter 全能助手，大幅改进浏览体验。在时间线侧栏阅读推文和回复，在媒体画廊浏览和下载图片、视频，也可在帖子上逐个保存原图和视频，随时查看作者简介与关注关系。", "X（旧 Twitter）のタイムライン用ユーザースクリプト。投稿や返信をサイドパネルで読み、画像・動画ギャラリーでメディアを表示・保存し、投稿上から1件ずつ保存でき、プロフィールやフォロー状況を確認できます。", "X(구 Twitter) 타임라인 유저 스크립트입니다. 사이드 패널에서 게시물과 답글을 읽고, 사진·동영상 갤러리에서 재생·다운로드하며, 게시물에서 하나씩 저장하고, 프로필과 팔로우 상태를 확인할 수 있습니다.", "Mejora X (antes Twitter): lee tuits y respuestas en un panel lateral, explora una galería de fotos y vídeos, descarga medios uno por uno desde la publicación y consulta perfiles y seguimientos.", "Améliorez X (ex-Twitter) : lisez les posts et réponses dans un volet latéral, parcourez une galerie photo et vidéo, enregistrez les médias un par un depuis le post et consultez profils et abonnements.", "Dieses Userscript erweitert X (ehemals Twitter): Lies Beiträge und Antworten in einer Seitenleiste, nutze die Foto- und Videogalerie, sichere Medien einzeln am Beitrag und sieh Profiltexte und Folgebeziehungen.", "Melhore o X (antigo Twitter): leia posts e respostas em um painel lateral, explore uma galeria de fotos e vídeos, salve mídias uma a uma no post e confira perfis e relações de seguidores."],
-   setup: ["Select the blue falcon to choose features and the side panel position. Automatic blocking and AI evaluation are off by default.", "点击蓝色隼标设置功能和侧栏位置。自动拉黑与 AI 评估默认关闭。", "青いハヤブサのアイコンから機能とサイドパネルの位置を選べます。自動ブロックと AI 評価は初期設定でオフです。", "파란색 매 아이콘에서 기능과 사이드 패널 위치를 선택하세요. 자동 차단과 AI 평가는 기본적으로 꺼져 있습니다.", "Selecciona el halcón azul para elegir las funciones y la posición del panel. El bloqueo automático y la evaluación con IA están desactivados de forma predeterminada.", "Sélectionnez le faucon bleu pour choisir les fonctions et la position du volet. Le blocage automatique et l’évaluation par IA sont désactivés par défaut.", "Über das blaue Falkensymbol kannst du Funktionen und Position der Seitenleiste wählen. Automatisches Blockieren und KI-Bewertung sind standardmäßig ausgeschaltet.", "Selecione o falcão azul para escolher os recursos e o lado do painel. O bloqueio automático e a avaliação por IA vêm desativados."],
+   description: [
+      'X/Twitter assistant with a text side panel, loaded bios and follow badges. Read replies and play media on X. Save a selected photo or direct MP4.',
+      'X/Twitter 全能助手，改进时间线阅读体验。侧栏阅读本页文字，显示已有的作者简介与关注关系，在 X 查看评论、图片和视频，按需保存当前图片或 MP4。',
+      'X（旧 Twitter）の表示済みテキストをサイドパネルで読み、プロフィールとフォロー関係を確認。返信と動画は X で開き、画像や MP4 を個別に保存できます。',
+      'X(Twitter)의 글과 프로필, 팔로우 관계를 확인하세요. 답글과 재생은 X에서 그대로 이용하고 사진과 MP4를 개별 저장하세요.',
+      'Lee texto en el panel lateral de X/Twitter, consulta perfiles cargados y guarda fotos o MP4 individuales. X gestiona respuestas y reproducción.',
+      'Lisez le texte dans un volet latéral sur X/Twitter, consultez les profils chargés et enregistrez une photo ou un MP4. X gère les réponses et la lecture.',
+      'X/Twitter mit Textseitenleiste, geladenen Profilinfos und Folgebeziehungen. Antworten und Wiedergabe auf X. Einzelne Bilder oder MP4 speichern.',
+      'Leia textos no painel lateral do X/Twitter, veja perfis carregados e salve fotos ou MP4 individuais. O X gerencia respostas e reprodução.',
+   ],
+   setup: [
+      'Use the falcon on a post for a snapshot of rendered text. Open a post normally to see replies. The floating falcon opens settings.',
+      '点帖子操作栏的隼标阅读当前文字。正常打开帖子查看回复。点悬浮隼标打开设置。',
+      '投稿のハヤブサで表示済みの本文を読みます。返信は通常通り投稿を開いてください。浮動アイコンで設定できます。',
+      '게시물의 매 아이콘은 표시된 글을, 떠 있는 매 아이콘은 설정을 엽니다. 답글은 게시물을 열어 확인하세요.',
+      'Pulsa el halcón de una publicación para leer su texto o el flotante para configurar. Abre la publicación para ver respuestas.',
+      'Le faucon du post ouvre le texte affiché. Le faucon flottant ouvre les réglages. Ouvrez le post pour voir les réponses.',
+      'Der Falke am Beitrag öffnet den angezeigten Text, der schwebende Falke die Einstellungen. Für Antworten den Beitrag öffnen.',
+      'O falcão da publicação abre o texto exibido. O flutuante abre as configurações. Abra a publicação para ver respostas.',
+   ],
+   privacy: [
+      'No automatic blocking or background lookups. A manual save requests one current file from the media CDN. Streams are unavailable.',
+      '已移除自动拉黑和后台补查。手动保存时仅向媒体 CDN 请求当前文件，流媒体无法保存。',
+      '自動ブロックやバックグラウンド検索はありません。手動保存ではメディア CDN の現在のファイルだけを取得します。ストリームは対象外です。',
+      '자동 차단 및 백그라운드 조회가 없습니다. 수동 저장 시 미디어 CDN의 현재 파일 하나만 요청합니다. 스트림은 제외됩니다.',
+      'Sin bloqueo automático ni consultas en segundo plano. El guardado manual solicita un archivo actual a la CDN. No se admiten transmisiones.',
+      'Aucun blocage automatique ni recherche en arrière-plan. Chaque sauvegarde manuelle demande un fichier au CDN. Les flux sont exclus.',
+      'Keine automatischen Sperren oder Hintergrundabfragen. Manuelles Speichern lädt eine aktuelle Datei vom CDN. Streams sind ausgeschlossen.',
+      'Sem bloqueios automáticos ou consultas em segundo plano. Cada salvamento manual solicita um arquivo atual da CDN. Sem suporte a transmissões.',
+   ],
+   archive: [
+      'Previous interface (1.0.x)',
+      '旧版界面（1.0.x）',
+      '旧バージョンの画面（1.0.x）',
+      '이전 화면(1.0.x)',
+      'Interfaz anterior (1.0.x)',
+      'Ancienne interface (1.0.x)',
+      'Frühere Oberfläche (1.0.x)',
+      'Interface anterior (1.0.x)',
+   ],
 } as const satisfies Record<string, Row>;
 
 export const publicationText = (locale: Locale, key: keyof typeof publication) => publication[key][locales.indexOf(locale)];

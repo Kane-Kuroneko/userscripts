@@ -1,7 +1,7 @@
 {
    "name": "twitter-ninja",
    "version": "0.1.0",
-   "description": "Advanced X/Twitter enhancement userscript with AI-powered features",
+   "description": "Read rendered X posts and save selected media",
    "private": true,
    "scripts": {
       "dev": "npm --prefix ../.. run start:twitter-ninja",
@@ -14,8 +14,9 @@
       "react-select-search": "4.1.8"
    },
    "devDependencies": {
+      "@types/jsdom": "21.1.7",
+      "jsdom": "26.1.0",
       "mobx": "6.16.1",
-      "playwright-core": "1.56.1",
       "reaxes": "1.6.1",
       "reaxes-react": "0.2.1",
       "reaxes-utils": "2.2.1"
