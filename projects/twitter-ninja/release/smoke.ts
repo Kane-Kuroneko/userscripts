@@ -103,6 +103,8 @@ async function verify(locale: Locale) {
       assert.match(delay, /^(2[0-9]{2}|300)ms$/);
       assert.equal(find(panel + ' .tn-drawer-open').getAttribute('href'), 'https://x.com/i/web/status/10');
       assert.equal(find(panel + ' .tn-reply .tn-text').textContent, 'Reply 11');
+      assert.equal(find('.tn-focal .tn-post-stats a').getAttribute('href'), 'https://x.com/intent/tweet?in_reply_to=10');
+      assert.equal(find('.tn-reply .tn-post-stats a').getAttribute('href'), 'https://x.com/intent/tweet?in_reply_to=11');
       assert.equal(document.querySelectorAll('.tn-reply').length, 1);
       assert.equal(window.location.pathname, '/home');
       find('.tn-reply').click();
@@ -132,8 +134,44 @@ async function verify(locale: Locale) {
       assert.ok(find('.tn-save-pill span').textContent?.endsWith(' 2'));
       if (locale === 'en') {
          const original = find('article');
+         const longText = 'x'.repeat(489) + ' https://example.org/reader #thread';
+         Object.assign(tweets[11], { full_text: longText });
+         image.click();
+         await settle();
+         assert.equal(find('.tn-gallery-count').textContent, '1 / 2');
+         assert.equal(document.querySelector('#twitter-ninja-root video'), null);
+         const editor = document.createElement('textarea');
+         document.body.append(editor);
+         editor.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+         editor.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+         document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', isComposing: true }));
+         document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true }));
+         await settle();
+         assert.equal(find('.tn-gallery-count').textContent, '1 / 2');
+         editor.remove();
+         document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }));
+         await settle();
+         assert.equal(find('.tn-gallery-count').textContent, '2 / 2');
+         assert.equal(find('.tn-gallery video').getAttribute('src'), 'https://video.twimg.com/id.mp4');
+         find('.tn-player-seek').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+         await settle();
+         assert.equal(find('.tn-gallery-count').textContent, '2 / 2');
+         document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home' }));
+         await settle();
+         assert.equal(find('.tn-gallery-count').textContent, '1 / 2');
+         assert.equal(find('.tn-gallery video').getAttribute('preload'), 'none');
+         const reply = find('.tn-reply .tn-text');
+         assert.equal(reply.querySelector('a'), null);
+         find('.tn-reply .tn-expand-text').click();
+         await settle();
+         assert.equal(reply.querySelector('a')?.href, 'https://example.org/reader');
+         assert.equal(reply.querySelectorAll('a').length, 2);
+         assert.equal(document.querySelectorAll('.tn-drawer-content').length, 1);
+         find('.tn-gallery-bar button').click();
+         await settle();
+         assert.equal(document.querySelector('#twitter-ninja-root video'), null);
          const before = reads;
-         for (const path of ['/settings/search', '/settings/content_you_see', '/fixture/status/10/photo/1', '/fixture/status/10/video/1']) {
+         for (const path of ['/intent/tweet?in_reply_to=10', '/compose/post', '/settings/search', '/settings/content_you_see', '/fixture/status/10/photo/1', '/fixture/status/10/video/1']) {
             window.history.pushState(null, '', path);
             window.dispatchEvent(new window.Event('popstate'));
             window.dispatchEvent(new window.Event('focus'));

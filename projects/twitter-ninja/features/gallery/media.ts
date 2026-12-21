@@ -156,7 +156,7 @@ export function slidesFromParsed(media: readonly TweetMedia[]): GallerySlide[] {
             downloadUrl: photoUrl(item.url, 'orig'),
             width: item.width,
             height: item.height,
-            alt: '',
+            alt: meaningfulAlt(item.alt ?? ''),
          }];
       }
       return [{
@@ -166,7 +166,7 @@ export function slidesFromParsed(media: readonly TweetMedia[]): GallerySlide[] {
          downloadUrl: item.url,
          width: item.width,
          height: item.height,
-         alt: '',
+         alt: meaningfulAlt(item.alt ?? ''),
       }];
    });
 }

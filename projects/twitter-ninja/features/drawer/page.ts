@@ -21,7 +21,7 @@ function fromArticle(article: HTMLElement, id: string, entities?: LoadedEntities
    if (!post) return null;
    post.media = collectSlides(article).map(slide => ({
       kind: slide.kind, url: slide.downloadUrl || slide.full || slide.thumb,
-      poster: slide.thumb, width: slide.width, height: slide.height,
+      poster: slide.thumb, width: slide.width, height: slide.height, alt: slide.alt,
    }));
    return post.text || post.media.length ? post : null;
 }

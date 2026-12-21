@@ -190,15 +190,46 @@
    visibility: visible;
    transition: none;
 }
-.tn-hover-card .tn-signature { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tn-hover-card .tn-signature { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tn-hover-card .tn-signature a { color: var(--tn-accent); }
 .tn-hover-card > a { display: inline-block; color: var(--tn-accent); margin-top: 8px; }
 .tn-post-stats {
    margin-top: 12px;
    display: flex;
+   align-items: center;
    flex-wrap: wrap;
-   gap: 6px 16px;
+   justify-content: space-between;
+   gap: 4px 8px;
    color: var(--tn-muted);
-   font-size: 13px;
+   font: 13px/1.25 system-ui, sans-serif;
+   font-variant-numeric: tabular-nums;
+   cursor: default;
+}
+
+.tn-post-stats > * {
+   display: inline-flex;
+   align-items: center;
+   gap: 5px;
+   min-height: 32px;
+   color: inherit;
+}
+
+.tn-post-stats > [data-active="true"] { color: var(--tn-accent); }
+.tn-post-stats :is(a, button) {
+   justify-content: center;
+   min-width: 32px;
+   border-radius: 16px;
+   border: 0;
+   background: transparent;
+   padding: 0 4px;
+   box-sizing: border-box;
+   cursor: pointer;
+   text-decoration: none;
+   font: inherit;
+}
+.tn-post-stats :is(a, button):hover {
+   color: var(--tn-accent);
+   background: var(--tn-hover);
 }
 
 .tn-avatar-link {
@@ -256,6 +287,17 @@
 .tn-text a:hover {
    text-decoration: underline;
 }
+
+.tn-expand-text {
+   display: block;
+   padding: 4px 0;
+   border: 0;
+   font: inherit;
+   color: var(--tn-accent);
+   background: transparent;
+   cursor: pointer;
+}
+.tn-expand-text:hover { text-decoration: underline; }
 
 :is(.tn-focal-head, .tn-reply-head):has(.tn-signature) + .tn-text {
    margin-block-start: 8px;
@@ -335,8 +377,8 @@
    grid-template-columns: 1fr;
 }
 
-.tn-media img,
-.tn-media video {
+.tn-media-hit > img {
+   display: block;
    width: 100%;
    max-height: 510px;
    border-radius: 16px;
@@ -355,7 +397,27 @@
    cursor: zoom-in;
 }
 
-.tn-media-hit video { pointer-events: none; }
+.tn-media-video {
+   position: relative;
+   border-radius: 16px;
+   background: #101820;
+   cursor: pointer;
+   min-height: 90px;
+}
+.tn-media-video:not(:has(img)) { aspect-ratio: 16 / 9; }
+.tn-media-play {
+   display: grid;
+   place-items: center;
+   position: absolute;
+   inset: 0;
+   margin: auto;
+   width: 42px;
+   height: 42px;
+   color: white;
+   background: rgb(0 0 0 / 55%);
+   border: 2px solid white;
+   border-radius: 50%;
+}
 
 .tn-drawer-layer[data-open="false"] #twitter-ninja-drawer { pointer-events: none; }
 

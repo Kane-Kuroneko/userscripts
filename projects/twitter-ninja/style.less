@@ -124,8 +124,8 @@ article[data-testid="tweet"] .tn-signature {
    }
 }
 
-html:has(#twitter-ninja-root .tn-panel-layer),
-body:has(#twitter-ninja-root .tn-panel-layer) {
+html:has(#twitter-ninja-root :is(.tn-panel-layer, .tn-drawer-layer, .tn-gallery)),
+body:has(#twitter-ninja-root :is(.tn-panel-layer, .tn-drawer-layer, .tn-gallery)) {
    overflow: hidden !important;
    overscroll-behavior: none;
 }

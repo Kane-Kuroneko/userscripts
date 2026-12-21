@@ -4,6 +4,7 @@ export type TweetMediaKind = 'photo' | 'video' | 'gif';
 
 export interface TweetMedia {
    kind: TweetMediaKind;
+   alt?: string;
    url: string;
    poster: string;
    width: number;
@@ -101,6 +102,7 @@ interface HydratedUser {
 
 interface HydratedMedia {
    type?: string;
+   ext_alt_text?: string;
    media_url_https?: string;
    original_info?: { width?: number; height?: number };
    video_info?: { variants?: { content_type?: string; url?: string; bitrate?: number }[] };
@@ -156,6 +158,7 @@ const mediaOf = (tweet: HydratedTweet): TweetMedia[] => {
          .sort((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))[0];
       return [{
          kind: mediaKind(item.type),
+         alt: item.ext_alt_text,
          url: video?.url ?? url,
          poster: item.type === 'photo' ? '' : url,
          width: item.original_info?.width ?? 0,

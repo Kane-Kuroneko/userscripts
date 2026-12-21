@@ -23,13 +23,13 @@ check('icon', [falconIcon]);
 check('icon64', [falconIcon]);
 check('tag', ['twitter', 'media', 'reading']);
 check('namespace', ['http://tampermonkey.net/']);
-check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
+check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.download', 'GM.registerMenuCommand']);
 check('connect', ['pbs.twimg.com', 'video.twimg.com']);
 assert.doesNotMatch(script, /\/i\/api\/|api\.(?:x|twitter)\.com|searchSafety|safeSearch|searchSettings|fetchDataUsageSettings|updateDataUsageSettings|optInBlocking|\/settings\/search|\bapiClient\b|\.graphQL\b|\bqueryId\b|\bwithEndpoint\b|\bgetEndpoint\b|x-csrf-token|\bBearer\s|document\.cookie/i, 'Direct X transport in release');
 assert.doesNotMatch(script, /\bfetch\s*\(|\.dispatch\s*\(|fetchInitial|fetchCursor|fetchOneIfNeeded|fetchOneByScreenNameIfNeeded|fetchTweetDetail|fetchSearchGraphQL|fetchManyIfNeeded|webpackChunk_twitter|conversation_id:|\.pushState\(|\.replaceState\(/, 'Ninja must leave navigation and account actions to X');
 assert.equal(script.match(/\bGM\.xmlHttpRequest\s*\(/g)?.length, 1, 'Only the shared manual CDN transfer may issue a request');
-assert.equal(script.match(/\.click\s*\(/g)?.length, 1, 'Only the local blob download may click a link');
-assert.match(script, /anchor\.click\(\)/);
+assert.doesNotMatch(script, /\.click\s*\(|\.dispatchEvent\s*\(|new (?:Mouse|Pointer|Keyboard)Event\s*\(/, 'Synthetic input in release');
+assert.match(script, /GM\.download\(/, 'Missing download manager handoff');
 assert.doesNotMatch(script, /\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\b|\.sendBeacon\s*\(/, 'Unexpected network transport');
 check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;

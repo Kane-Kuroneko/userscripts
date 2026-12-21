@@ -21,6 +21,7 @@ export const reaxel_Drawer = reaxel(() => {
       if (pages[pages.length - 1]?.tweetId === id) return true;
       const page = createPage(id, article);
       if (!page) return false;
+      if (reaxel_Gallery.store.tweetId !== id) reaxel_Gallery.close();
       pages.push(page);
       setState({ depth: pages.length });
       return true;
@@ -28,6 +29,7 @@ export const reaxel_Drawer = reaxel(() => {
    const back = () => {
       if (store.closing) return;
       if (store.depth <= 1) return close();
+      reaxel_Gallery.close();
       pages.pop();
       setState({ depth: pages.length });
    };

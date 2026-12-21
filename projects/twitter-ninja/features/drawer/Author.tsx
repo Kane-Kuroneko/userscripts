@@ -5,6 +5,7 @@ import { TweetAuthor } from '../../core/tweet-parser';
 import { relation } from '../../platform/x/page-runtime';
 import { reaxel_Settings } from '../../state/settings';
 import { language, t } from '../../i18n';
+import { TextLinks } from './TextLinks';
 
 const profilePath = (handle: string) => /^\w{1,20}$/.test(handle) ? `/${handle}` : undefined;
 
@@ -22,7 +23,7 @@ export const AuthorAvatar = reaxper(({ author }: { author: TweetAuthor }) => {
          {image}
       </a>
       <div className="tn-hover-card">
-         <AuthorIdentity author={author} />
+         <AuthorIdentity author={author} linkBio />
          {author.followers != null && <div>{author.followers.toLocaleString(language())} {t('followers')}</div>}
          <a href={href} target="_blank" rel="noopener noreferrer">{t('viewProfile')} ↗</a>
       </div>
@@ -55,7 +56,7 @@ const FollowBadge = reaxper(({ author }: { author: TweetAuthor }) => {
    return key ? <span className="tn-badge" data-kind={key}>{t(key)}</span> : null;
 });
 
-export const AuthorIdentity = reaxper(({ author, trailing }: { author: TweetAuthor; trailing?: React.ReactNode }) => (
+export const AuthorIdentity = reaxper(({ author, trailing, linkBio = false }: { author: TweetAuthor; trailing?: React.ReactNode; linkBio?: boolean }) => (
    <div className="tn-author-info">
       <div className="tn-author-line">
          {author.name && <AuthorName author={author} />}
@@ -64,6 +65,8 @@ export const AuthorIdentity = reaxper(({ author, trailing }: { author: TweetAuth
          <FollowBadge author={author} />
          {trailing}
       </div>
-      {reaxel_Settings.store.showUserSignature && author.bio ? <div className="tn-signature" title={author.bio}>{author.bio}</div> : null}
+      {reaxel_Settings.store.showUserSignature && author.bio ? (
+         <div className="tn-signature" title={author.bio}>{linkBio ? <TextLinks text={author.bio} /> : author.bio}</div>
+      ) : null}
    </div>
 ));

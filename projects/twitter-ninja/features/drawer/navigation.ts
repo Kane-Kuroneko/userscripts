@@ -1,7 +1,7 @@
 import { galleryClickTarget, officialMediaControl } from '../gallery/media';
 import { openGalleryFrom, quotedIdFromStatus } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
-import { onReadingSurface, visibleContent } from '../../platform/x/surface';
+import { onReadingSurface, readerShortcut, visibleContent } from '../../platform/x/surface';
 import { reaxel_Settings } from '../../state/settings';
 import { reaxel_Drawer } from './reaxel';
 import { articleId, closestQuote, keepsTimelineClick, quotedId } from './tweet-target';
@@ -11,7 +11,7 @@ export function installDrawerNavigation() {
    const onClick = (event: MouseEvent) => {
       if (!reaxel_Settings.store.enableDrawerView || !onReadingSurface() || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target;
-      if (!(target instanceof Element)) return;
+      if (!(target instanceof Element) || window.getSelection()?.toString()) return;
       const article = target.closest('main article[data-testid="tweet"]');
       if (!(article instanceof HTMLElement) || !visibleContent(target) || keepsTimelineClick(target)) return;
       if (article.querySelector('[data-testid="previewInterstitial"]')) return;
@@ -24,7 +24,7 @@ export function installDrawerNavigation() {
          reaxel_Drawer.open(opened.tweetId, opened.article ?? undefined);
          return;
       }
-      if (officialMediaControl(target) || window.getSelection()?.toString()) return;
+      if (officialMediaControl(target)) return;
       const quote = closestQuote(target);
       const anchor = target.closest('a[href]');
       // The timestamp remains a native permalink, including when no snapshot is available.
@@ -36,8 +36,7 @@ export function installDrawerNavigation() {
       event.stopPropagation();
    };
    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !reaxel_Drawer.store.depth || document.querySelector('.tn-panel-layer') || reaxel_Gallery.store.opened) return;
-      if (Array.from(document.querySelectorAll('#layers [role="menu"], #layers [aria-modal="true"], #layers [data-testid="sheetDialog"]')).some(node => !node.closest('#twitter-ninja-root'))) return;
+      if (event.key !== 'Escape' || event.repeat || !reaxel_Drawer.store.depth || reaxel_Gallery.store.opened || !readerShortcut(event)) return;
       event.preventDefault();
       event.stopPropagation();
       reaxel_Drawer.close();

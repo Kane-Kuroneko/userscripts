@@ -88,3 +88,28 @@
 
 .tn-save-each:hover { background: rgba(255, 255, 255, .08); }
 .tn-save-each:disabled { opacity: .5; cursor: progress; }
+
+.tn-save-confirm {
+   max-width: min(420px, 85vw);
+   padding: 18px;
+   border: 0;
+   border-radius: 16px;
+   background: #0f1419;
+   color: white;
+   font: 600 14px/1.45 system-ui, sans-serif;
+}
+
+.tn-save-confirm::backdrop { background: rgb(0 0 0 / 45%); }
+.tn-save-confirm a, .tn-save-confirm button {
+   display: block;
+   padding: 10px 16px;
+   border-radius: 20px;
+   border: none;
+   color: inherit;
+   text-align: center;
+   cursor: pointer;
+   font: inherit;
+}
+.tn-save-confirm a { background: #0969aa; overflow-wrap: anywhere; text-decoration: none; }
+.tn-save-confirm button { margin-top: 8px; width: 100%; background: transparent; }
+.tn-save-confirm button:hover { background: rgb(255 255 255 / 12%); }

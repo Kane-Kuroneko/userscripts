@@ -102,7 +102,7 @@
 | 外链和页面活跃 | 外链逻辑结合可见性记录会话时长。活跃模块捕获键鼠、滚轮、触摸、复制、剪切、粘贴和页面生命周期事件，检查全页视频播放状态。启动分支可发送 become_active、become_inactive 和 duration_ms。无法由活跃回调推断每个输入都独立上传。[L04–L09](./x-official-telemetry-reaudit.jsonl#L119) · [F06](./x-official-telemetry-reaudit.jsonl#L138) |
 | 停留和已看 | 停留事件可带 visibility_start、visibility_end、首次曝光和可用的 fair_view_time。页面隐藏时有暂停逻辑。指定时间线记录帖子 ID 并更新长短期缓存。首页查询在短期列表非空时带 seenTweetIds，N01 实测该数组非空。单条样本无法说明具体哪次曝光产生了其中的 ID。[L10–L17](./x-official-telemetry-reaudit.jsonl#L125) · [N01](./x-official-telemetry-reaudit.jsonl#L143) |
 
-**对 Twitter Ninja 1.0.4 分支的复核。** 抽屉比较 pathname + search 来处理切页。媒体保存和画廊按钮也检查 event.isTrusted。下载用 GM.xmlHttpRequest 取媒体，再对追加到文档的本地 Blob 链接调用 click()。这次点击与用户按下保存控件是不同事件。未在该请求构造中看到附加页面历史、按键统计、点击间隔或 X 发帖参数。[抽屉](../features/drawer/navigation.ts#L10) · [媒体入口](../features/media-save/activate.ts#L27) · [画廊](../features/gallery/Gallery.tsx#L192) · [下载](../features/gallery/download.ts#L47)
+**对 Twitter Ninja 1.0.4 分支的复核。** 抽屉比较 pathname + search 来处理切页。媒体保存和画廊按钮也检查 event.isTrusted。初次复审的 7e7c566 使用 GM.xmlHttpRequest 取媒体后调用本地 Blob 链接的 click()。后续改造已删除这次程序点击，改为向管理器交付文件或由用户确认下载。未在该请求构造中看到附加页面历史、按键统计、点击间隔或 X 发帖参数。[抽屉](../features/drawer/navigation.ts#L10) · [媒体入口](../features/media-save/activate.ts#L25) · [画廊](../features/gallery/Gallery.tsx#L204) · [下载](../features/gallery/download.ts#L52)
 
 同页 document 和 window 监听器可能接触脚本相关交互，官方活跃逻辑也会查询文档内视频。是否命中取决于组件挂载、事件传播和实际运行条件。无法确认官方为某个脚本按钮创建了业务事件、把画廊视频计入时长、把匿名媒体请求关联到账号，或根据脚本等待时间给出某种处置。随机延迟对评估账号可信度没有可核实的依据。[脚本风险复审](./script-risk-review.md)
 

@@ -6,6 +6,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Gauge, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { readerShortcut } from '../../platform/x/surface';
 import { randomMs } from '../../core/timing';
 import { t } from '../../i18n';
 import type { GallerySlide } from './media';
@@ -22,7 +23,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    const started = useRef(false);
    const starting = useRef(false);
    const initialAt = useRef(startAt);
-   const [paused, setPaused] = useState(false);
+   const [paused, setPaused] = useState(true);
    const [ended, setEnded] = useState(false);
    const [current, setCurrent] = useState(startAt);
    const [duration, setDuration] = useState(0);
@@ -37,10 +38,11 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    useEffect(() => {
       const root = rootRef.current;
       if (!root) return;
+      root.inert = !active;
       const onFullscreen = () => setFullscreen(document.fullscreenElement === root);
       document.addEventListener('fullscreenchange', onFullscreen);
       return () => document.removeEventListener('fullscreenchange', onFullscreen);
-   }, [src]);
+   }, [src, active]);
 
    useEffect(() => {
       const video = videoRef.current;
@@ -57,53 +59,54 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
 
    useEffect(() => {
       const video = videoRef.current;
-      if (!video) return;
-      if (!active) {
-         video.pause();
-         return;
-      }
-      let cancel = false;
+      if (!video || !active || !src) return;
+      let disposed = false;
+      const play = () => {
+         starting.current = false;
+         void video.play().catch(() => {
+            if (!disposed) setPaused(true);
+         });
+      };
       const begin = () => {
-         if (cancel) return;
-         const node = videoRef.current;
-         if (!node) return;
          if (!started.current) {
             started.current = true;
-            if (gif) {
-               node.muted = true;
-               node.loop = true;
-            }
+            if (gif) video.muted = true;
             if (initialAt.current > 0) {
                starting.current = true;
-               node.currentTime = initialAt.current;
+               video.currentTime = initialAt.current;
                setCurrent(initialAt.current);
-               node.addEventListener('seeked', () => {
-                  starting.current = false;
-                  void node.play().catch(() => setPaused(true));
-               }, { once: true });
-               return;
+               if (video.seeking) {
+                  video.addEventListener('seeked', play, { once: true });
+                  return;
+               }
             }
          }
-         void node.play().catch(() => setPaused(true));
+         play();
       };
       if (video.readyState >= 1) begin();
       else video.addEventListener('loadedmetadata', begin, { once: true });
       return () => {
-         cancel = true;
+         disposed = true;
+         starting.current = false;
+         seeking.current = false;
+         holdPlay.current = false;
          video.removeEventListener('loadedmetadata', begin);
+         video.removeEventListener('seeked', play);
+         if (!video.paused) video.pause();
       };
    }, [active, gif, src]);
 
    useEffect(() => {
       if (!active || gif) return;
       const onKey = (event: KeyboardEvent) => {
-         if (event.key !== ' ' && event.code !== 'Space') return;
+         if (event.code !== 'Space' && event.key !== ' ') return;
+         if (event.repeat || !readerShortcut(event)) return;
          const target = event.target;
-         if (target instanceof Element && target.closest('input, textarea, select, button, a')) return;
+         if (target instanceof Element && target.closest('button, a, [role="button"]')) return;
          event.preventDefault();
          const video = videoRef.current;
          if (!video) return;
-         if (video.paused) void video.play();
+         if (video.paused) void video.play().catch(() => setPaused(true));
          else video.pause();
       };
       document.addEventListener('keydown', onKey);
@@ -129,7 +132,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
       const video = videoRef.current;
       if (!video || !src) return;
       if (video.ended) video.currentTime = 0;
-      if (video.paused) void video.play();
+      if (video.paused) void video.play().catch(() => setPaused(true));
       else video.pause();
    };
    const toggleMute = () => {
@@ -156,7 +159,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    };
 
    const length = Number.isFinite(duration) ? duration : 0;
-   const showBar = !gif && src && (paused || hover || settings || fullscreen);
+   const showBar = active && !gif && src && (paused || hover || settings || fullscreen);
    const detailed = hover && !paused;
    const timeText = playbackLabel(current, length, detailed);
    const PlayIcon = ended ? RotateCcw : paused ? Play : Pause;
@@ -175,7 +178,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
             src={src}
             poster={slide.thumb || undefined}
             playsInline
-            preload="metadata"
+            preload={active ? 'metadata' : 'none'}
             loop={gif}
             muted={gif}
             onClick={event => {
@@ -189,9 +192,9 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
             onPlay={() => { setPaused(false); setEnded(false); }}
             onPause={() => {
                if (starting.current) return;
-               if (seeking.current && holdPlay.current) {
+               if (active && seeking.current && holdPlay.current) {
                   const video = videoRef.current;
-                  if (video) void video.play();
+                  if (video) void video.play().catch(() => setPaused(true));
                   return;
                }
                setPaused(true);
@@ -202,7 +205,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
             onVolumeChange={event => { setMuted(event.currentTarget.muted); setVolume(event.currentTarget.volume); }}
             onRateChange={event => setRate(event.currentTarget.playbackRate)}
          /> : slide.thumb ? <img className="tn-player-video" src={slide.thumb} alt="" draggable={false} /> : null}
-         {src && (
+         {active && src && (
             <div className="tn-player-chrome">
                {(paused || ended) && (
                   <button type="button" className="tn-player-play" aria-label={ended ? t('replay') : t('play')} onClick={togglePlay}>
@@ -226,7 +229,6 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
                            holdPlay.current = !!video && !video.paused && !video.ended;
                            event.currentTarget.setPointerCapture(event.pointerId);
                         }}
-                        onInput={event => moveSeek(event.currentTarget.value)}
                         onChange={event => moveSeek(event.currentTarget.value)}
                         onPointerUp={event => { event.stopPropagation(); finishSeek(); }}
                         onLostPointerCapture={finishSeek}

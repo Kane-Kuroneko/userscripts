@@ -2,7 +2,7 @@ const quoteSelector = '[data-testid="quoteTweet"], div[role="link"], a[href*="/s
 
 /** 这些点击留给原有控件。抽屉监听在捕获阶段，按钮自己的 stopPropagation 来不及拦住它。 */
 export const keepsTimelineClick = (target: Element): boolean => {
-   return !!target.closest('button, [role="button"], [role="slider"], [role="group"], input, textarea, [contenteditable="true"], [data-testid="card.wrapper"], .tn-save, .tn-save-tray');
+   return !!target.closest('button, [role="button"], [role="slider"], [role="group"], [role="textbox"], input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-testid="card.wrapper"], .tn-save, .tn-save-tray');
 };
 
 export const closestQuote = (target: Element): HTMLElement | null => {

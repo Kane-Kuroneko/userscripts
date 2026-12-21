@@ -28,7 +28,6 @@ const recorded = (slide: GallerySlide, ids: readonly string[]) => {
 export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: number; place: 'top' | 'bottom'; source: () => Promise<SavePack>; preview?: () => GallerySlide[] }) => {
    const root = useRef<HTMLDivElement>(null);
    const tray = useRef<HTMLDivElement>(null);
-   const eat = useRef<((event: Event) => void) | null>(null);
    const [open, setOpen] = useState(false);
    const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
    const [pack, setPack] = useState<SavePack | null>(null);
@@ -61,17 +60,9 @@ export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: numb
       const outside = (event: Event) => {
          if (event.target instanceof Node && inside(event.target)) return;
          setOpen(false);
-         if (eat.current) document.removeEventListener('click', eat.current, true);
-         eat.current = (click: Event) => {
-            click.preventDefault();
-            click.stopPropagation();
-            if (eat.current) document.removeEventListener('click', eat.current, true);
-            eat.current = null;
-         };
-         document.addEventListener('click', eat.current, true);
       };
       const escape = (event: KeyboardEvent) => {
-         if (event.key !== 'Escape' || event.repeat) return;
+         if (event.key !== 'Escape' || event.repeat || event.isComposing || document.querySelector('.tn-save-confirm[open]')) return;
          event.preventDefault();
          event.stopPropagation();
          setOpen(false);
@@ -83,9 +74,6 @@ export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: numb
          window.removeEventListener('keydown', escape, true);
       };
    }, [open]);
-   useEffect(() => () => {
-      if (eat.current) document.removeEventListener('click', eat.current, true);
-   }, []);
 
    const save = async (indexes: number[], current: SavePack) => {
       const jobs = indexes.filter(index => current.slides[index] && canSave(current.slides[index]));
@@ -98,7 +86,8 @@ export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: numb
          await saveMedia(current, jobs, (done, total) => setSaving({ done, total }));
          showToast(t('savedFile'));
          setOpen(false);
-      } catch {
+      } catch (error) {
+         if (error instanceof DOMException && error.name === 'AbortError') return;
          showToast(t('failed', { action: t('download') }));
       } finally {
          setSaving(null);

@@ -15,16 +15,13 @@ export function bindSaveAction(node: HTMLButtonElement | null, action: () => voi
 export function installSaveActivation() {
    if (installed) return;
    installed = true;
-   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-      window.addEventListener(type, event => {
-         const target = event.target;
-         if (!(target instanceof Element)) return;
-         const button = target.closest('button');
-         if (!button || !actions.has(button) || !onReadingSurface()) return;
-         event.preventDefault();
-         event.stopPropagation();
-         if (type !== 'click' || !(event instanceof MouseEvent) || event.button !== 0) return;
-         if (event.isTrusted && !button.disabled && button.isConnected) actions.get(button)?.();
-      }, true);
-   }
+   window.addEventListener('click', event => {
+      const button = event.target instanceof Element ? event.target.closest('button') : null;
+      if (!button || event.defaultPrevented || event.button !== 0) return;
+      const action = actions.get(button);
+      if (!action || !onReadingSurface()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.isTrusted && !button.disabled && button.isConnected) action();
+   }, true);
 }

@@ -63,11 +63,23 @@ const LanguageSelect = reaxper(() => {
 export const SettingsPanel = reaxper(() => {
    const settings = reaxel_Settings.store;
    const panel = reaxel_SettingsPanel;
+   const opened = panel.store.opened;
+   React.useEffect(() => {
+      if (!opened) return;
+      const escape = (event: KeyboardEvent) => {
+         if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
+         if (document.querySelector('.tn-save-confirm[open], .tn-language-input[aria-expanded="true"]')) return;
+         event.preventDefault();
+         panel.close();
+      };
+      document.addEventListener('keydown', escape);
+      return () => document.removeEventListener('keydown', escape);
+   }, [opened, panel]);
    const set = <K extends keyof TwitterNinjaSettings>(key: K, value: TwitterNinjaSettings[K]): void => {
       reaxel_Settings.update({ [key]: value } as Partial<TwitterNinjaSettings>);
    };
 
-   if (!panel.store.opened) {
+   if (!opened) {
       return (
          <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} aria-label={`Twitter Ninja · ${t('settings')}`} onClick={panel.open} />
       );

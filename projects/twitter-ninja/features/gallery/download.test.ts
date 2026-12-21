@@ -44,3 +44,47 @@ test('downloads and clipboard reads wait separately and recover after a failed t
       'wait 350', photo.downloadUrl, 'settled',
    ]);
 });
+
+test('concurrent save and copy share one verified Blob, with a manual fallback only for unsupported downloads', async context => {
+   const previous = Object.getOwnPropertyDescriptor(globalThis, 'GM');
+   context.after(() => {
+      if (previous) Object.defineProperty(globalThis, 'GM', previous);
+      else Reflect.deleteProperty(globalThis, 'GM');
+   });
+   context.mock.method(globalThis, 'setTimeout', (fn: () => void) => queueMicrotask(fn));
+   const blob = new Blob(['test'], { type: 'image/jpeg' });
+   const events: string[] = [];
+   let failure = '';
+   const manager = {
+      info: { scriptHandler: 'Tampermonkey', version: '5.4.6226', downloadMode: 'browser' },
+      xmlHttpRequest: async () => {
+         events.push('request');
+         return { status: 200, response: blob };
+      },
+      download: async (options: { url: Blob; name: string }) => {
+         assert.equal(options.url, blob);
+         events.push(options.name);
+         if (failure) throw { error: failure };
+      },
+   };
+   Object.defineProperty(globalThis, 'GM', { configurable: true, value: manager });
+   const save = () => saveSlides([photo], '10', [0, 0], undefined, {
+      manualSave: async file => {
+         assert.equal(file, blob);
+         events.push('manual');
+      },
+      onSaved: () => events.push('saved'),
+   });
+   const [copy] = await Promise.all([imageBlob(photo), save(), save()]);
+   assert.equal(copy, blob);
+   assert.deepEqual(events.splice(0), ['request', 'x-10-1.jpg', 'saved', 'saved']);
+   failure = 'not_succeeded';
+   await assert.rejects(save(), { error: failure });
+   assert.deepEqual(events.splice(0), ['request', 'x-10-1.jpg']);
+   failure = 'not_permitted';
+   await save();
+   assert.deepEqual(events.splice(0), ['request', 'x-10-1.jpg', 'manual', 'saved']);
+   manager.info.version = '5.4.6225';
+   await save();
+   assert.deepEqual(events, ['request', 'manual', 'saved']);
+});

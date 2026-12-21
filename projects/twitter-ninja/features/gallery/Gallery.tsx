@@ -10,6 +10,7 @@ import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from '../drawer/reaxel';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
+import { readerShortcut } from '../../platform/x/surface';
 import { saveMedia } from '../media-save/save';
 import { imageBlob } from './download';
 import { canSave, resistEdge, settleDrag, type GallerySlide } from './media';
@@ -58,11 +59,19 @@ export const Gallery = reaxper(() => {
    const safeIndex = slides.length ? Math.min(index, slides.length - 1) : 0;
    const slide = slides[safeIndex];
    const go = useCallback((next: number) => {
+      window.cancelAnimationFrame(settleFrame.current);
+      drag.current.active = false;
       setDragging(false);
       setOffset(0);
       setIndex(Math.max(0, Math.min(slides.length - 1, next)));
    }, [slides.length]);
    const closeGallery = dismissDrawer ? reaxel_Drawer.close : gallery.close;
+
+   useLayoutEffect(() => {
+      drag.current.active = false;
+      skipClick.current = false;
+      return () => window.cancelAnimationFrame(settleFrame.current);
+   }, [token, opened]);
 
    useLayoutEffect(() => {
       const stage = stageRef.current;
@@ -77,14 +86,17 @@ export const Gallery = reaxper(() => {
    useEffect(() => {
       if (!opened) return;
       const onKey = (event: KeyboardEvent) => {
+         if (!readerShortcut(event)) return;
          if (event.key === 'Escape') {
+            if (event.repeat || document.fullscreenElement) return;
             event.preventDefault();
             event.stopPropagation();
             gallery.close();
             return;
          }
-         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+         if (slides.length < 2 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
          event.preventDefault();
+         event.stopPropagation();
          const next = event.key === 'Home' ? 0
             : event.key === 'End' ? slides.length - 1
                : event.key === 'ArrowLeft' ? safeIndex - 1
@@ -154,7 +166,8 @@ export const Gallery = reaxper(() => {
       try {
          await saveMedia({ tweetId, slides }, indexes, (done, total) => setSaving({ done, total }));
          showToast(t('savedFile'));
-      } catch {
+      } catch (error) {
+         if (error instanceof DOMException && error.name === 'AbortError') return;
          showToast(t('failed', { action: t('download') }));
       } finally {
          setSaving(null);
@@ -201,7 +214,7 @@ export const Gallery = reaxper(() => {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
+            onPointerCancel={() => go(safeIndex)}
          >
             {slides.length > 1 && <>
                <button type="button" className="tn-gallery-nav tn-gallery-prev" aria-label={t('previousMedia')} disabled={safeIndex === 0} onClick={() => go(safeIndex - 1)}><ChevronLeft size={28} /></button>
@@ -234,7 +247,7 @@ export const Gallery = reaxper(() => {
                   className="tn-gallery-thumb"
                   onClick={() => go(itemIndex)}
                >
-                  {item.thumb || item.full ? <img src={item.thumb || item.full} alt="" draggable={false} /> : <span />}
+                  {item.thumb ? <img src={item.thumb} alt="" draggable={false} /> : <span>{itemIndex + 1}</span>}
                </button>
             ))}
          </div>
@@ -242,14 +255,20 @@ export const Gallery = reaxper(() => {
    );
 });
 
-const SlideView = ({ slide, width, current, startAt }: { slide: GallerySlide; width: number; current: boolean; startAt: number }) => (
-   <div className="tn-gallery-slide" style={{ width: width || '100%' }}>
-      <div className="tn-gallery-frame">
-         {slide.kind === 'photo' ? (
-            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} />
-         ) : (
-            <GalleryPlayer slide={slide} active={current} startAt={startAt} />
-         )}
+function SlideView({ slide, width, current, startAt }: { slide: GallerySlide; width: number; current: boolean; startAt: number }) {
+   // Keep a visited player mounted for its position, volume and playback speed.
+   const [visited, setVisited] = useState(current);
+   if (current && !visited) setVisited(true);
+   const preview = visited && slide.kind === 'photo' ? slide.full || slide.thumb : slide.thumb;
+   return (
+      <div className="tn-gallery-slide" style={{ width: width || '100%' }} aria-hidden={!current}>
+         <div className="tn-gallery-frame">
+            {visited && slide.kind !== 'photo' ? (
+               <GalleryPlayer slide={slide} active={current} startAt={startAt} />
+            ) : preview ? (
+               <img src={preview} alt={slide.alt} draggable={false} />
+            ) : null}
+         </div>
       </div>
-   </div>
-);
+   );
+}

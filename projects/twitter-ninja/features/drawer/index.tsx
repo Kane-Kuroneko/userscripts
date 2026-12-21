@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Bookmark, ChartNoAxesColumn, ExternalLink, Heart, Link, MessageCircle, Play, Repeat2, Settings } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from './reaxel';
 import type { DrawerPage } from './page';
@@ -8,13 +9,13 @@ import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { randomMs } from '../../core/timing';
 import { isDarkTheme } from '../../core/theme';
 import { showToast } from '../../services/toast.service';
+import { TextLinks } from './TextLinks';
 import { AuthorAvatar, AuthorIdentity } from './Author';
 import { language, t } from '../../i18n';
 import { canSave, slidesFromParsed } from '../gallery/media';
 import { MediaSave } from '../media-save/SaveButton';
 import { stampFromParts } from '../media-save/stamp';
 import { reaxel_Gallery } from '../gallery/reaxel';
-import { continuationTime } from '../gallery/playback';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -33,39 +34,18 @@ const formatRelativeTime = (createdAt: string): string => {
    return new Date(ts).toLocaleDateString(language(), { month: 'short', day: 'numeric' });
 };
 
-const TOKEN_PATTERN = /(https?:\/\/[^\s]+|@[A-Za-z0-9_]{1,20}|#[^\s#]+)/g;
-
 const RichText = ({ text }: { text: string }) => {
+   const [expanded, setExpanded] = useState(false);
    if (!text) return null;
-   const parts = text.split(TOKEN_PATTERN);
-
+   const characters = Array.from(text);
+   const long = characters.length > 500;
+   const preview = long && !expanded ? characters.slice(0, 500).join('') : text;
    return (
       <div className="tn-text">
-         {parts.map((part, index) => {
-            if (!part) return null;
-            if (/^https?:\/\//.test(part)) {
-               return (
-                  <a key={index} href={part} target="_blank" rel="noopener noreferrer">
-                     {part}
-                  </a>
-               );
-            }
-            if (/^@[A-Za-z0-9_]{1,20}$/.test(part)) {
-               return (
-                  <a key={index} href={`/${part.slice(1)}`} target="_blank" rel="noopener noreferrer">
-                     {part}
-                  </a>
-               );
-            }
-            if (/^#/.test(part)) {
-               return (
-                  <a key={index} href={`/hashtag/${encodeURIComponent(part.slice(1))}`} target="_blank" rel="noopener noreferrer">
-                     {part}
-                  </a>
-               );
-            }
-            return <React.Fragment key={index}>{part}</React.Fragment>;
-         })}
+         <TextLinks text={preview} truncated={preview !== text} />
+         {long && <button className="tn-expand-text" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+            {t(expanded ? 'showLess' : 'showMore')}
+         </button>}
       </div>
    );
 };
@@ -87,8 +67,8 @@ const MediaStrip = ({ media, tweet }: { media: TweetMedia[]; tweet: Pick<ParsedT
                   open(index);
                }}>
                   <img
-                     src={item.url}
-                     alt=""
+                     src={slides[index].thumb || item.url}
+                     alt={item.alt || ''}
                      draggable={false}
                      loading="lazy"
                      style={visible.length === 1 && item.width > 0 && item.height > 0
@@ -97,21 +77,17 @@ const MediaStrip = ({ media, tweet }: { media: TweetMedia[]; tweet: Pick<ParsedT
                   />
                </button>
             ) : (
-               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('play')} onClick={event => {
+               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit tn-media-video" aria-label={t(canSave(slides[index]) ? 'play' : 'openOnX')} onClick={event => {
                   event.preventDefault();
                   event.stopPropagation();
                   if (!canSave(slides[index])) {
                      window.open('/i/web/status/' + tweet.id, '_blank', 'noopener,noreferrer');
                      return;
                   }
-                  const video = event.currentTarget.querySelector('video');
-                  const at = video instanceof HTMLVideoElement ? continuationTime(video.currentTime, video.duration) : 0;
-                  if (video instanceof HTMLVideoElement) video.pause();
-                  if (slides.length) reaxel_Gallery.open(slides, index, tweet.id, at);
+                  open(index);
                }}>
-                  {item.poster
-                     ? <img src={item.poster} alt="" draggable={false} />
-                     : <video src={item.url} poster={item.poster} muted playsInline preload="metadata" />}
+                  {slides[index].thumb && <img src={slides[index].thumb} alt={item.alt || ''} draggable={false} loading="lazy" />}
+                  <span className="tn-media-play"><Play size={20} fill="currentColor" /></span>
                </button>
             ),
          )}
@@ -129,16 +105,38 @@ const QuoteCard = reaxper(({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
    </div>
 ));
 
-const PostStats = ({ tweet }: { tweet: ParsedTweet }) => {
+async function copyLink(id: string) {
+   try {
+      await navigator.clipboard.writeText('https://x.com/i/web/status/' + id);
+      showToast(t('copied'));
+   } catch {
+      showToast(t('failed', { action: t('copyLink') }));
+   }
+}
+
+const PostStats = ({ tweet, compact = false }: { tweet: ParsedTweet; compact?: boolean }) => {
    const metrics = [
-      [t('reply'), tweet.replyCount], [t('repost'), tweet.retweetCount],
-      [t('like'), tweet.likes], [t('views'), tweet.views],
-   ] as const;
-   const counts = metrics.filter(([, count]) => count > 0);
-   if (!counts.length) return null;
-   return <div className="tn-post-stats">
-      {counts.map(([label, count]) => <span key={label}>{count.toLocaleString(language())} {label}</span>)}
-   </div>;
+      { label: t('repost'), count: tweet.retweetCount, Icon: Repeat2, selected: tweet.retweeted },
+      { label: t('like'), count: tweet.likes, Icon: Heart, selected: tweet.favorited },
+      { label: t('views'), count: tweet.views, Icon: ChartNoAxesColumn, selected: false },
+   ];
+   const format = new Intl.NumberFormat(language(), { notation: 'compact', maximumFractionDigits: 1 });
+   const replyLabel = t('replyOnX') + (tweet.replyCount ? ' · ' + tweet.replyCount.toLocaleString(language()) : '');
+   return (
+      <div className="tn-post-stats">
+         <a href={'https://x.com/intent/tweet?in_reply_to=' + tweet.id} target="_blank" rel="noopener noreferrer" aria-label={replyLabel} title={replyLabel}>
+            <MessageCircle size={17} />{tweet.replyCount > 0 && format.format(tweet.replyCount)}
+         </a>
+         {metrics.map(({ Icon, label, count, selected }) => (count > 0 || selected) && (
+            <span key={label} data-active={selected} title={label + ' · ' + count.toLocaleString(language())}>
+               <Icon size={17} aria-label={label} />{format.format(count)}
+            </span>
+         ))}
+         {tweet.bookmarked && <span data-active="true" title={t('bookmarked')}><Bookmark size={17} fill="currentColor" aria-label={t('bookmarked')} /></span>}
+         <button type="button" title={t('copyLink')} aria-label={t('copyLink')} onClick={() => void copyLink(tweet.id)}><Link size={17} /></button>
+         {compact && <a href={'https://x.com/i/web/status/' + tweet.id} target="_blank" rel="noopener noreferrer" aria-label={t('openOnX')} title={t('openOnX')}><ExternalLink size={17} /></a>}
+      </div>
+   );
 };
 
 const FocalCard = ({ tweet }: { tweet: ParsedTweet }) => (
@@ -158,7 +156,7 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
    <article className="tn-reply" data-depth={reply.depth} onClick={event => {
       if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (window.getSelection()?.toString() || !(event.target instanceof Element)) return;
-      if (event.target.closest('a, button, video, audio, input, [role="button"], .tn-actions, .tn-quote')) return;
+      if (event.target.closest('a, button, video, audio, input, [role="button"], .tn-post-stats, .tn-quote')) return;
       reaxel_Drawer.open(reply.id);
    }}>
       <AuthorAvatar author={reply} />
@@ -172,7 +170,7 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
          <RichText text={reply.text} />
          <MediaStrip media={reply.media} tweet={reply} />
          <QuoteCard quote={reply.quote} />
-         <PostStats tweet={reply} />
+         <PostStats tweet={reply} compact />
       </div>
    </article>
 ));
@@ -223,15 +221,7 @@ export const Drawer = reaxper(() => {
                   </svg>
                </button>
                <div className="tn-drawer-title">{t('post')}</div>
-               <button className="tn-drawer-close" type="button" aria-label={t('settings')} title={t('settings')} onClick={reaxel_SettingsPanel.open}>⚙</button>
-               <button className="tn-drawer-close" type="button" aria-label={t('copyLink')} title={t('copyLink')} onClick={async () => {
-                  try {
-                     await navigator.clipboard.writeText('https://x.com/i/web/status/' + drawer.pages[depth - 1].tweetId);
-                     showToast(t('copied'));
-                  } catch {
-                     showToast(t('failed', { action: t('copyLink') }));
-                  }
-               }}>⧉</button>
+               <button className="tn-drawer-close" type="button" aria-label={t('settings')} title={t('settings')} onClick={reaxel_SettingsPanel.open}><Settings size={18} /></button>
                <OpenOnX page={drawer.pages[depth - 1]} />
             </header>
 

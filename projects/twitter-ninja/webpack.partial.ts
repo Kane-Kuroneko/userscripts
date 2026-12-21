@@ -72,6 +72,7 @@ const conf: Configuration = {
                'GM.getValue',
                'GM.setValue',
                'GM.xmlHttpRequest',
+               'GM.download',
                'GM.registerMenuCommand',
             ],
          } ,
