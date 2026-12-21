@@ -15,27 +15,26 @@ interface Mount {
    root: Root;
    tweetId: string;
    place: 'top' | 'bottom';
-   hint: number;
+   signature: string;
    positioned: boolean;
 }
 
 export function installMediaSave() {
    installSaveActivation();
    const mounts = new Map<HTMLElement, Mount>();
-   let frame = 0;
-   const scan = () => {
-      frame = 0;
+   return (active: boolean) => {
       const live = new Set<HTMLElement>();
-      for (const scope of saveScopes()) {
+      for (const scope of active ? saveScopes() : []) {
          const box = mediaCluster(scope);
          if (!box) continue;
-         const hint = collectSlides(scope).length;
-         if (!hint) continue;
+         const slides = collectSlides(scope);
+         if (!slides.length) continue;
+         const signature = JSON.stringify(slides.map(slide => [slide.downloadUrl, slide.thumb]));
          const tweetId = saveScopeId(scope);
          const place = savePlace(box);
          live.add(box);
          const mount = mounts.get(box);
-         if (mount && mount.host.isConnected && mount.tweetId === tweetId && mount.place === place && mount.hint === hint) continue;
+         if (mount && mount.host.isConnected && mount.tweetId === tweetId && mount.place === place && mount.signature === signature) continue;
          const host = mount?.host ?? Object.assign(document.createElement('div'), { className: 'tn-save-host' });
          const positioned = mount?.positioned ?? getComputedStyle(box).position === 'static';
          if (!host.isConnected) {
@@ -44,8 +43,8 @@ export function installMediaSave() {
          }
          const root = mount?.root ?? createRoot(host);
          const target = scope;
-         mounts.set(box, { host, root, tweetId, place, hint, positioned });
-         root.render(<MediaSave hint={hint} place={place} preview={() => collectSlides(target)} source={() => loadScopeSlides(target)} />);
+         mounts.set(box, { host, root, tweetId, place, signature, positioned });
+         root.render(<MediaSave key={tweetId + signature} hint={slides.length} place={place} preview={() => collectSlides(target)} source={() => loadScopeSlides(target)} />);
       }
       for (const [box, mount] of mounts) {
          if (live.has(box) && box.isConnected && mount.host.isConnected) continue;
@@ -54,19 +53,5 @@ export function installMediaSave() {
          if (mount.positioned) delete box.dataset.tnSaveBox;
          mounts.delete(box);
       }
-   };
-   const schedule = () => { if (!frame) frame = requestAnimationFrame(scan); };
-   const observer = new MutationObserver(schedule);
-   scan();
-   observer.observe(document.body, { subtree: true, childList: true });
-   return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      mounts.forEach((mount, box) => {
-         mount.root.unmount();
-         mount.host.remove();
-         if (mount.positioned) delete box.dataset.tnSaveBox;
-      });
-      mounts.clear();
    };
 }

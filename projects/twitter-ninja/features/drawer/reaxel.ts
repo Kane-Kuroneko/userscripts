@@ -1,5 +1,4 @@
 import { createReaxable, reaxel } from 'reaxes';
-import type { ParsedReply } from '../../core/tweet-parser';
 import { reaxel_Gallery } from '../gallery/reaxel';
 import { createPage, type DrawerPage } from './page';
 import { reaxel_Settings } from '../../state/settings';
@@ -14,29 +13,23 @@ export const reaxel_Drawer = reaxel(() => {
    };
    const finishClose = () => {
       if (!store.closing) return;
-      pages.splice(0).forEach(page => page.dispose());
+      pages.length = 0;
       setState({ depth: 0, closing: false });
    };
-   const open = (id: string, article?: HTMLElement, quoteOf?: string) => {
-      if (store.closing || !reaxel_Settings.store.enableDrawerView || (!id && !quoteOf)) return;
-      if (id && pages[pages.length - 1]?.store.tweetId === id) return;
-      pages.push(createPage(id, article, quoteOf));
+   const open = (id: string, article?: HTMLElement) => {
+      if (store.closing || !reaxel_Settings.store.enableDrawerView || !/^\d+$/.test(id)) return false;
+      if (pages[pages.length - 1]?.tweetId === id) return true;
+      const page = createPage(id, article);
+      if (!page) return false;
+      pages.push(page);
       setState({ depth: pages.length });
+      return true;
    };
    const back = () => {
       if (store.closing) return;
       if (store.depth <= 1) return close();
-      pages.pop()?.dispose();
+      pages.pop();
       setState({ depth: pages.length });
    };
-   const prependPosted = (parentId: string, reply: ParsedReply) => {
-      if (store.closing) return;
-      const page = [...pages].reverse().find(item =>
-         item.store.tweetId === parentId
-         || item.store.focal?.id === parentId
-         || item.store.replies.some(existing => existing.id === parentId),
-      );
-      page?.prependReply(reply, parentId);
-   };
-   return { store, pages, open, close, finishClose, back, prependPosted };
+   return { store, pages, open, close, finishClose, back };
 });

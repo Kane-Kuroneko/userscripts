@@ -23,6 +23,7 @@ export interface TweetAuthor {
    followedBy: boolean;
    blocking: boolean;
    blockedBy: boolean;
+   followers?: number;
 }
 
 export const verifiedKind = (
@@ -61,12 +62,6 @@ export interface ParsedReply extends ParsedTweet {
    depth: number;
 }
 
-export interface ParsedConversation {
-   focal: ParsedTweet | null;
-   replies: ParsedReply[];
-   bottomCursor: string;
-}
-
 export function connectedReplies(replies: ParsedReply[], focalId: string, knownReplyIds: readonly string[], rootReplies: Set<string>) {
    const byId = new Map(replies.map(reply => [reply.id, reply]));
    const connected = new Set([focalId, ...knownReplyIds]);
@@ -100,6 +95,7 @@ interface HydratedUser {
    followed_by?: boolean;
    blocking?: boolean;
    blocked_by?: boolean;
+   followers_count?: number;
    muting?: boolean;
 }
 
@@ -117,6 +113,7 @@ export interface HydratedTweet {
    created_at?: string;
    display_text_range?: number[];
    user?: HydratedUser;
+   user_id_str?: string;
    quoted_status?: HydratedTweet | string;
    quoted_status_id_str?: string;
    conversation_id_str?: string;
@@ -179,6 +176,7 @@ function hydratedAuthor(tweet: HydratedTweet): TweetAuthor {
       followedBy: tweet.user?.followed_by === true,
       blocking: tweet.user?.blocking === true,
       blockedBy: tweet.user?.blocked_by === true,
+      followers: tweet.user?.followers_count,
    };
 }
 
@@ -208,8 +206,3 @@ export function parseHydratedTweet(tweet: HydratedTweet): ParsedTweet | null {
       quote: quoteId ? { ...hydratedAuthor(quote), id: quoteId, text: visibleText(quote) } : null,
    };
 }
-
-export const tweetEntities = (state: unknown): Record<string, unknown> | undefined => {
-   const tweets = (state as { entities?: { tweets?: { entities?: Record<string, unknown> } } })?.entities?.tweets?.entities;
-   return tweets && typeof tweets === 'object' ? tweets : undefined;
-};

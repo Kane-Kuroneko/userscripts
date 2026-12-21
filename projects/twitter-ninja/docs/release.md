@@ -22,9 +22,15 @@ Greasy Fork 的 HTML 清理器允许 color、background-color、border 这几个
 
 ## X 请求边界
 
-X 业务只能通过原生界面、页面业务动作或已加载的状态实现。缺少官方模块时暂停相应功能。禁止手写请求、直接调用底层客户端或自行拼装鉴权头。正式包的 @connect 仅允许图片和视频 CDN 以及本地模型地址。发布校验检查上述权限、私有接口特征和独立网络调用数量。冒烟测试仅模拟页面业务动作，对直连 X 的请求报错。
+正式包只读页面已加载的数据。完整会话、翻页和账号操作通过 X 原生界面完成。发布检查拒绝脚本调用 X 的内部接口、业务动作、路由写入和模拟点击。手动保存和复制共用一个 CDN 请求入口。唯一的脚本点击用于保存本地 Blob。
 
-发布前用 Chrome Beta 核对抽屉的首屏、分页、嵌套回复和原生搜索设置入口。切换账号、过滤开关和未加载状态用模拟数据覆盖。
+构建后从仓库根目录执行离线验证。冒烟测试使用 jsdom、合成页面及本地依赖。
+
+~~~bash
+npx --no-install tsc -p projects/twitter-ninja
+npx --no-install tsx --test projects/twitter-ninja/core/*.test.ts projects/twitter-ninja/features/*/*.test.ts
+npx --no-install tsx projects/twitter-ninja/release/smoke.ts
+~~~
 
 ## 用户脚本管理器兼容性
 
@@ -32,4 +38,4 @@ X 业务只能通过原生界面、页面业务动作或已加载的状态实现
 
 Violentmonkey 自 2.12.0 起提供 Greasemonkey 风格 GM.* 别名；本脚本使用返回 Promise 的 GM.xmlHttpRequest，因此建议最低使用 Violentmonkey 2.18.3。ScriptCat 的 API 文档与类型声明也提供本脚本使用的 Promise 风格 API、@grant、@connect 和 @require。因此静态审查表明当前元数据和 API 用法与 Violentmonkey 2.18.3 及 ScriptCat 的公开接口相匹配。
 
-仓库的浏览器烟测在测试页面中验证脚本功能，不会安装或启动各个脚本管理器。发布说明应将这项结论表述为基于公开 API 的兼容性审查；只有在 Violentmonkey 和 ScriptCat 中分别完成实际安装及功能验证后，才能声称经过管理器实测。此处的 ScriptCat 指脚本猫。若用户所说的“xxcat”指另一款名为 XCat 的产品，需按该产品文档单独核查。
+仓库的离线烟测在测试页面中验证脚本功能，不会安装或启动各个脚本管理器。发布说明应将这项结论表述为基于公开 API 的兼容性审查；只有在 Violentmonkey 和 ScriptCat 中分别完成实际安装及功能验证后，才能声称经过管理器实测。此处的 ScriptCat 指脚本猫。若用户所说的“xxcat”指另一款名为 XCat 的产品，需按该产品文档单独核查。

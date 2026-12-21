@@ -133,6 +133,7 @@ test('a repost uses the inner video file when the outer post has none', () => {
 });
 
 test('a quote keeps the quoted status id from either shape', () => {
+   assert.equal(quotedStatusId({ id_str: '12', quoted_status: '34' }), '34');
    assert.equal(quotedStatusId({ id_str: '10', quoted_status_id_str: '20', quoted_status: { id_str: '20' } }), '20');
    assert.equal(quotedStatusId({
       rest_id: '10',

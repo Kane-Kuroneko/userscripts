@@ -3,6 +3,8 @@
  * 图片地址只改 pbs.twimg.com 的 name 参数，不另请求接口。
  */
 
+import { visibleContent } from '../../platform/x/surface';
+import { playableVideoUrl } from './playback';
 import type { TweetMedia } from '../../core/tweet-parser';
 import { quoteCardOf } from '../drawer/tweet-target';
 
@@ -82,7 +84,13 @@ export function photoUrl(raw: string, size: 'small' | 'large' | 'orig'): string 
 }
 
 export function canSave(slide: GallerySlide): boolean {
-   return /^https?:\/\//i.test(slide.downloadUrl) && !/\.m3u8(\?|$)/i.test(slide.downloadUrl);
+   if (slide.kind !== 'photo') return !!playableVideoUrl(slide.downloadUrl);
+   try {
+      const url = new URL(slide.downloadUrl);
+      return url.origin === 'https://pbs.twimg.com' && !url.username && !url.password && url.pathname.startsWith('/media/');
+   } catch {
+      return false;
+   }
 }
 
 export function meaningfulAlt(value: string): string {
@@ -205,7 +213,8 @@ export function quotedStatusId(tweet: unknown): string {
    if (!record) return '';
    const legacy = asRecord(record.legacy);
    const own = record.rest_id ?? record.id_str ?? legacy?.id_str;
-   const direct = record.quoted_status_id_str ?? legacy?.quoted_status_id_str;
+   const direct = record.quoted_status_id_str ?? legacy?.quoted_status_id_str
+      ?? (typeof record.quoted_status === 'string' ? record.quoted_status : undefined);
    if (typeof direct === 'string' && /^\d+$/.test(direct) && direct !== own) return direct;
    const quoted = visibleTweet(record.quoted_status_result ?? record.quoted_status ?? legacy?.quoted_status_result ?? legacy?.quoted_status);
    if (!quoted || quoted === record) return '';
@@ -333,11 +342,12 @@ export function indexInScope(scope: Element, target: Element): number {
 }
 
 function hasPlayableMedia(node: Element): boolean {
-   if (node.getAttribute('data-testid') === 'tweetPhoto') return !!node.querySelector('img');
-   return !!node.querySelector('video, img');
+   const selector = node.getAttribute('data-testid') === 'tweetPhoto' ? 'img' : 'video, img';
+   return Array.from(node.querySelectorAll(selector)).some(visibleContent);
 }
 
 function belongsToScope(node: Element, scope: Element): boolean {
+   if (!visibleContent(node) || node.querySelector('[data-testid="previewInterstitial"]')) return false;
    const quote = quoteCardOf(node);
    return !quote || quote === scope || !scope.contains(quote);
 }
@@ -393,7 +403,7 @@ function playbackControlLabel(node: Element): string {
 
 function slideFromImage(img: HTMLImageElement | null, host: Element | null = null): GallerySlide[] {
    const raw = img ? largestImageUrl(img) : '';
-   if (!raw || !img) return [];
+   if (!raw || !img || !raw.startsWith('https://pbs.twimg.com/')) return [];
    const href = img.closest('a[href]')?.getAttribute('href') ?? '';
    const kind = kindFromPoster(raw, href, host ? playbackControlLabel(host) : '');
    const still = kind === 'photo';
@@ -414,7 +424,7 @@ function slideFromNode(node: Element): GallerySlide[] {
    const video = node instanceof HTMLVideoElement ? node : node.querySelector('video');
    const poster = video?.getAttribute('poster') || '';
    const source = [video?.currentSrc, video?.src, ...Array.from(video?.querySelectorAll('source') ?? []).map(item => item.src)]
-      .find(url => /^https?:\/\//i.test(url || '')) ?? '';
+      .find(url => playableVideoUrl(url ?? '')) ?? '';
    if (!poster && !source) return [];
    const label = `${node.getAttribute('aria-label') ?? ''} ${video?.getAttribute('aria-label') ?? ''}`;
    return [{

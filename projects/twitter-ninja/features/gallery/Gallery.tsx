@@ -17,6 +17,21 @@ import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
 import './style.less';
 
+async function clipboardPng(slide: GallerySlide) {
+   const blob = await imageBlob(slide);
+   if (blob.type === 'image/png') return blob;
+   const bitmap = await createImageBitmap(blob);
+   try {
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      if (!context) throw Error('Canvas unavailable');
+      context.drawImage(bitmap, 0, 0);
+      return await canvas.convertToBlob({ type: 'image/png' });
+   } finally {
+      bitmap.close();
+   }
+}
+
 export const Gallery = reaxper(() => {
    const gallery = reaxel_Gallery;
    const { opened, slides, start, tweetId, token, resumeAt, dismissDrawer } = gallery.store;
@@ -26,18 +41,6 @@ export const Gallery = reaxper(() => {
    const [dragging, setDragging] = useState(false);
    const [immersive, setImmersive] = useState(false);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
-   useEffect(() => {
-      if (!opened) return;
-      const foreign = (node: EventTarget | null): node is HTMLVideoElement => node instanceof HTMLVideoElement && !node.closest('.tn-player');
-      const stop = (event: Event) => { if (foreign(event.target)) event.target.pause(); };
-      document.querySelectorAll('video').forEach(video => { if (foreign(video)) video.pause(); });
-      document.addEventListener('play', stop, true);
-      document.addEventListener('playing', stop, true);
-      return () => {
-         document.removeEventListener('play', stop, true);
-         document.removeEventListener('playing', stop, true);
-      };
-   }, [opened]);
    const stageRef = useRef<HTMLDivElement>(null);
    const thumbsRef = useRef<HTMLDivElement>(null);
    const drag = useRef({ active: false, x: 0, t: 0, locked: false });
@@ -164,8 +167,8 @@ export const Gallery = reaxper(() => {
    const copyImage = async () => {
       if (!slide) return;
       try {
-         const blob = await imageBlob(slide);
-         await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+         // Start clipboard access during the click, before the transfer queue waits.
+         await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipboardPng(slide) })]);
          showToast(t('imageCopied'));
       } catch {
          showToast(t('failed', { action: t('copyImage') }));
@@ -186,9 +189,9 @@ export const Gallery = reaxper(() => {
                   {t(immersive ? 'exitImmersive' : 'immersive')}
                </button>
                <button type="button" className="tn-gallery-icon" aria-label={t('openOriginal')} disabled={!canSave(slide)} onClick={openOriginal}><SquareArrowOutUpRight size={18} /></button>
-               {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-label={t('copyImage')} disabled={!canSave(slide) || saving !== null} onClick={() => void copyImage()}><Copy size={18} /></button>}
-               <button type="button" className="tn-gallery-text" disabled={!canSave(slide) || saving !== null} onClick={() => void save([safeIndex])}><Download size={16} />{saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download')}</button>
-               {savable.length > 1 && <button type="button" className="tn-gallery-text" disabled={saving !== null} onClick={() => void save(savable)}>{t('downloadAll')}</button>}
+               {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-label={t('copyImage')} disabled={!canSave(slide) || saving !== null} onClick={event => { if (event.isTrusted) void copyImage(); }}><Copy size={18} /></button>}
+               <button type="button" className="tn-gallery-text" disabled={!canSave(slide) || saving !== null} onClick={event => { if (event.isTrusted) void save([safeIndex]); }}><Download size={16} />{saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download')}</button>
+               {savable.length > 1 && <button type="button" className="tn-gallery-text" disabled={saving !== null} onClick={event => { if (event.isTrusted) void save(savable); }}>{t('downloadAll')}</button>}
             </div>
          </header>
          <div

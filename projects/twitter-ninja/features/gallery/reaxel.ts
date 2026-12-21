@@ -29,16 +29,9 @@ export const reaxel_Gallery = reaxel(() => {
       });
       return sequence;
    };
-   const replace = (token: number, slides: readonly GallerySlide[], tweetId = '') => {
-      if (!store.opened || store.token !== token || !slides.length) return;
-      setState({
-         slides: slides.map(slide => ({ ...slide })),
-         ...(tweetId ? { tweetId } : {}),
-      });
-   };
    const close = () => {
       if (!store.opened) return;
       setState({ opened: false, slides: [], start: 0, tweetId: '', resumeAt: 0, dismissDrawer: false });
    };
-   return { store, open, replace, close };
+   return { store, open, close };
 });

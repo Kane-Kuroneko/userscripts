@@ -27,18 +27,18 @@ export function savePlace(box: Element): 'top' | 'bottom' {
 
 export async function loadScopeSlides(scope: Element): Promise<SavePack> {
    const slides = collectSlides(scope);
-   const tweetId = await resolveScopeId(scope);
-   return { tweetId, slides: await completeSlides(tweetId, slides), stamp: stampFromScope(scope) };
+   const tweetId = resolveScopeId(scope);
+   return { tweetId, slides: completeSlides(tweetId, slides), stamp: stampFromScope(scope) };
 }
 
-async function resolveScopeId(scope: Element): Promise<string> {
+function resolveScopeId(scope: Element): string {
    if (!isQuoteCard(scope)) return saveScopeId(scope);
    const linked = quotedId(scope);
    if (linked) return linked;
    const article = scope.closest('article');
    const outer = article instanceof HTMLElement ? articleId(article) : '';
    if (outer) {
-      const quoted = await quotedIdFromStatus(outer);
+      const quoted = quotedIdFromStatus(outer);
       if (quoted) return quoted;
    }
    return firstMediaStatusId(scope);

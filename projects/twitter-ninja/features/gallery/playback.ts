@@ -6,9 +6,13 @@
 export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 export function playableVideoUrl(url: string): string {
-   if (!/^https?:\/\//i.test(url)) return '';
-   if (/\.m3u8(\?|$)/i.test(url)) return '';
-   return url;
+   try {
+      const parsed = new URL(url);
+      if (parsed.origin !== 'https://video.twimg.com' || parsed.username || parsed.password) return '';
+      return /\.mp4$/i.test(parsed.pathname) ? url : '';
+   } catch {
+      return '';
+   }
 }
 
 export function formatClock(seconds: number): string {

@@ -1,25 +1,29 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React from 'react';
 import { reaxper } from 'reaxes-react';
 import { TweetAuthor } from '../../core/tweet-parser';
-import { relationshipLabel } from '../follow-badge';
-import { getCurrentUserId } from '../../platform/x/auth';
-import { blockActions } from '../../platform/x/block-actions';
-import { relationshipStore } from '../../services/relationship.service';
+import { relation } from '../../platform/x/page-runtime';
 import { reaxel_Settings } from '../../state/settings';
-import { t } from '../../i18n';
+import { language, t } from '../../i18n';
 
 const profilePath = (handle: string) => /^\w{1,20}$/.test(handle) ? `/${handle}` : undefined;
 
-export const AuthorAvatar = ({ author }: { author: TweetAuthor }) => {
-   const image = <img className="tn-avatar" src={author.avatar || undefined} loading="lazy" alt="" />;
+export const AuthorAvatar = reaxper(({ author }: { author: TweetAuthor }) => {
    const href = profilePath(author.handle);
+   const image = author.avatar
+      ? <img className="tn-avatar" src={author.avatar} loading="lazy" alt="" />
+      : <span className="tn-avatar tn-initial" aria-hidden="true">{author.handle.slice(0, 1).toUpperCase()}</span>;
    if (!href) return image;
-   return (
-      <a className="tn-avatar-link" data-tn-avatar={author.handle} href={href} target="_blank" rel="noopener noreferrer" aria-label={`@${author.handle}`}>
+   return <div className="tn-avatar-host">
+      <a className="tn-avatar-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={'@' + author.handle}>
          {image}
       </a>
-   );
-};
+      <div className="tn-hover-card">
+         <AuthorIdentity author={author} />
+         {author.followers != null && <div>{author.followers.toLocaleString(language())} {t('followers')}</div>}
+         <a href={href} target="_blank" rel="noopener noreferrer">{t('viewProfile')} ↗</a>
+      </div>
+   </div>;
+});
 
 export const AuthorName = ({ author, handle = false }: { author: TweetAuthor; handle?: boolean }) => {
    const href = profilePath(author.handle);
@@ -36,32 +40,15 @@ export const VerifiedMark = ({ author }: { author: TweetAuthor }) => author.veri
    </svg>
 ) : null;
 
-const noSubscription = () => () => {};
-
-const nativeFollowing = (author: TweetAuthor): boolean | undefined => {
-   const native = relationshipStore.read(author.handle);
-   return native && (!author.userId || native.userId === author.userId) ? native.following : undefined;
-};
-
 const FollowBadge = reaxper(({ author }: { author: TweetAuthor }) => {
-   const [override, setOverride] = useState<boolean | undefined>(() => nativeFollowing(author));
-   useEffect(() => relationshipStore.subscribe(key => {
-      if (key === author.handle.toLowerCase()) setOverride(nativeFollowing(author));
-   }), [author.handle, author.userId]);
-   let actions: ReturnType<typeof blockActions> | undefined;
-   try { actions = blockActions(); } catch { /* X 还没挂上用户模块时先用帖子里的关系。 */ }
-   const liveBlock = useSyncExternalStore(actions?.subscribe ?? noSubscription, () => author.userId ? actions?.read(author.userId) : undefined);
-   if (!reaxel_Settings.store.showFollowStatus || !author.handle || (author.userId && author.userId === getCurrentUserId())) return null;
-   const described = relationshipLabel({
-      following: override ?? author.following,
-      followedBy: author.followedBy,
-      blocking: liveBlock ?? author.blocking,
-      blockedBy: author.blockedBy,
+   if (!reaxel_Settings.store.showFollowStatus || !author.handle) return null;
+   const key = relation({
+      following: author.following,
+      followed_by: author.followedBy,
+      blocking: author.blocking,
+      blocked_by: author.blockedBy,
    });
-   if (!described) return null;
-   return <span className="tn-badge" data-kind={described.kind} title={`Twitter Ninja · @${author.handle} · ${described.text}`}>
-      <span className="tn-badge-label">{described.text}</span>
-   </span>;
+   return key ? <span className="tn-badge" data-kind={key}>{t(key)}</span> : null;
 });
 
 export const AuthorIdentity = reaxper(({ author, trailing }: { author: TweetAuthor; trailing?: React.ReactNode }) => (
@@ -76,44 +63,3 @@ export const AuthorIdentity = reaxper(({ author, trailing }: { author: TweetAuth
       {reaxel_Settings.store.showUserSignature && author.bio ? <div className="tn-signature" title={author.bio}>{author.bio}</div> : null}
    </div>
 ));
-
-export const bindGraftAuthors = (graft: HTMLElement): void => {
-   for (const avatar of Array.from(graft.querySelectorAll<HTMLElement>('[data-testid="Tweet-User-Avatar"]'))) {
-      const box = avatar.closest('[data-testid="quoteTweet"], div[role="link"]');
-      const name = (box ?? graft).querySelector('[data-testid="User-Name"]');
-      const container = avatar.querySelector('[data-testid^="UserAvatar-Container-"]');
-      const handle = container?.getAttribute('data-testid')?.slice('UserAvatar-Container-'.length) ?? '';
-      const href = profilePath(handle) ?? avatar.querySelector<HTMLAnchorElement>('a[href]')?.pathname;
-      if (!href || !/^\/\w{1,20}$/.test(href)) continue;
-
-      const configure = (anchor: HTMLAnchorElement) => {
-         anchor.setAttribute('data-tn-profile', '');
-         anchor.href = href;
-         anchor.target = '_blank';
-         anchor.rel = 'noopener noreferrer';
-         anchor.tabIndex = 0;
-         anchor.removeAttribute('aria-hidden');
-      };
-      const wrap = (node: Element) => {
-         const anchor = document.createElement('a');
-         configure(anchor);
-         anchor.className = 'tn-profile';
-         node.replaceWith(anchor);
-         anchor.append(node);
-         return anchor;
-      };
-      const avatarLink = avatar.querySelector<HTMLAnchorElement>('a[href]') ?? wrap(avatar);
-      configure(avatarLink);
-      avatarLink.dataset.tnAvatar = href.slice(1);
-      avatarLink.setAttribute('aria-label', `@${href.slice(1)}`);
-      if (!name) continue;
-      const links = Array.from(name.querySelectorAll<HTMLAnchorElement>('a[href]')).filter(link => link.pathname.toLowerCase() === href.toLowerCase());
-      links.forEach(configure);
-      if (!links.length && box) {
-         const display = name.firstElementChild;
-         if (display && !display.querySelector('time, a')) wrap(display);
-         const tag = Array.from(name.querySelectorAll('span')).find(node => !node.childElementCount && node.textContent?.toLowerCase() === `@${href.slice(1).toLowerCase()}`);
-         if (tag && !tag.closest('a')) wrap(tag);
-      }
-   }
-};

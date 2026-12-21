@@ -1,7 +1,3 @@
-/**
- * 图片和视频走公开 CDN。页面 fetch 被跨域拦住时，再用已声明的 GM 请求。
- */
-
 import { canSave, fileName, type GallerySlide } from './media';
 
 interface SaveOptions {
@@ -22,29 +18,32 @@ export async function saveSlides(
       onProgress?.(position + 1, jobs.length);
       const job = jobs[position];
       const filename = options.name?.(job.index, job.slide) || fileName(tweetId, job.index, job.slide.downloadUrl, job.slide.kind);
-      await saveFile(job.slide.downloadUrl, filename);
+      saveBlob(await fetchBlob(job.slide), filename);
       options.onSaved?.(job.index, job.slide);
-      if (position < jobs.length - 1) await wait(180);
    }
 }
 
 export async function imageBlob(slide: GallerySlide): Promise<Blob> {
    if (slide.kind !== 'photo' || !canSave(slide)) throw Error('Not an image');
-   const blob = await fetchBlob(slide.downloadUrl);
-   if (!blob.type.startsWith('image/')) throw Error(blob.type || 'Not an image');
-   return blob;
+   return fetchBlob(slide);
 }
 
-async function fetchBlob(url: string): Promise<Blob> {
-   const source = new URL(url);
-   if (source.protocol !== 'https:' || !['pbs.twimg.com', 'video.twimg.com'].includes(source.hostname)) throw Error('Unsupported media URL');
-   try {
-      const response = await fetch(url, { credentials: 'omit', mode: 'cors', redirect: 'error' });
-      if (response.ok) {
-         const blob = await response.blob();
-         if (blob.size > 0) return blob;
-      }
-   } catch { /* CDN 未开放跨域时改走脚本请求 */ }
+// One queue for timeline, drawer and gallery. Each transfer, including the first,
+// waits after the previous transfer settles. A failed job cannot poison the queue.
+let tail = Promise.resolve();
+function fetchBlob(slide: GallerySlide): Promise<Blob> {
+   if (!canSave(slide)) return Promise.reject(Error('Unsupported media URL'));
+   const { downloadUrl, kind } = slide;
+   const job = tail.then(async () => {
+      const delay = 220 + Math.floor(Math.random() * 261);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return requestFile(downloadUrl, kind);
+   });
+   tail = job.then(() => undefined, () => undefined);
+   return job;
+}
+
+async function requestFile(url: string, kind: GallerySlide['kind']): Promise<Blob> {
    const response = await GM.xmlHttpRequest({
       method: 'GET',
       url,
@@ -53,13 +52,12 @@ async function fetchBlob(url: string): Promise<Blob> {
       redirect: 'error',
       timeout: 120000,
    });
+   if (response.finalUrl && response.finalUrl !== url) throw Error('Unexpected redirect');
    if (response.status < 200 || response.status >= 300) throw Error(String(response.status || 'download failed'));
    if (!(response.response instanceof Blob) || response.response.size === 0) throw Error('Empty file');
+   const mime = kind === 'photo' ? /^image\/(?:jpeg|png|webp|avif|gif)$/i : /^video\/mp4$/i;
+   if (!mime.test(response.response.type)) throw Error('Unexpected media type');
    return response.response;
-}
-
-async function saveFile(url: string, filename: string) {
-   saveBlob(await fetchBlob(url), filename);
 }
 
 function saveBlob(blob: Blob, filename: string) {
@@ -72,8 +70,4 @@ function saveBlob(blob: Blob, filename: string) {
    anchor.click();
    anchor.remove();
    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
-}
-
-function wait(ms: number) {
-   return new Promise(resolve => window.setTimeout(resolve, ms));
 }

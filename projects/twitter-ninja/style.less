@@ -34,14 +34,14 @@
    color: #00a878;
 }
 
-.tn-badge[data-kind="follows-you"] {
+.tn-badge[data-kind="followsYou"] {
    background: rgba(120, 86, 255, 0.12);
    border-color: rgba(120, 86, 255, 0.35);
    color: #7856ff;
 }
 
 .tn-badge[data-kind="blocked"],
-.tn-badge[data-kind="blocked-by"] {
+.tn-badge[data-kind="blocksYou"] {
    background: rgba(244, 33, 46, 0.12);
    border-color: rgba(244, 33, 46, 0.35);
    color: #f4212e;
@@ -63,38 +63,6 @@
 
 article[data-testid="tweet"] .tn-signature {
    margin-block-end: 8px;
-}
-
-/* 引用卡头像原来只对齐一行姓名。简介插进来后，官方仍把小头像垂直居中，会悬在姓名和简介中间。
-   放大到和时间线头像一样的 40px，并贴住姓名行顶部。--tn-avatar-size 是放大前的边长。 */
-div:has(> [data-testid="Tweet-User-Avatar"]):has([data-tn-timeline-bio]) {
-   align-items: flex-start;
-
-   > [data-testid="Tweet-User-Avatar"] {
-      width: 40px;
-      height: 40px;
-      flex: 0 0 40px;
-      margin-inline-end: 8px;
-
-      > div {
-         transform: scale(calc(40 / var(--tn-avatar-size)));
-         transform-origin: top left;
-      }
-   }
-}
-
-.tn-reveal {
-   display: inline-flex;
-   align-items: center;
-   margin-top: 8px;
-   padding: 6px 14px;
-   border: 1px solid rgb(207, 217, 222);
-   border-radius: 999px;
-   background: transparent;
-   color: inherit;
-   font-size: 13px;
-   font-weight: 600;
-   cursor: pointer;
 }
 
 .tn-toast {
@@ -156,19 +124,8 @@ div:has(> [data-testid="Tweet-User-Avatar"]):has([data-tn-timeline-bio]) {
    }
 }
 
-html:root {
-   scrollbar-gutter: stable;
-}
-
-html:has(#twitter-ninja-root :is(.tn-drawer-layer, .tn-panel-layer, .tn-gallery)),
+html:has(#twitter-ninja-root .tn-panel-layer),
 body:has(#twitter-ninja-root .tn-panel-layer) {
    overflow: hidden !important;
    overscroll-behavior: none;
-}
-.tn-reply-page { display: block; margin: 0 auto; padding: 10px; background: transparent; border: 0; color: #1d9bf0; cursor: pointer; }
-.tn-discover {
-   display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 16px;
-   border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer;
-   &::after { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-   &[aria-expanded='true']::after { transform: rotate(225deg); }
 }

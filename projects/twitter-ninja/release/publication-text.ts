@@ -1,10 +1,47 @@
 import { locales, type Locale, type Row } from '../i18n/catalog';
 
 export const publication = {
-   privacy: ["Requests to X use your signed-in session. When AI evaluation is enabled, profile details and recent posts are sent to your configured model endpoint (local by default). Choosing Grok opens X/Grok with a link to the current post.", "访问 X 时沿用你当前的登录会话。开启 AI 评估后，账号资料和近期帖子会发送到你配置的模型端点（默认为本机）。选择 Grok 会将当前帖子的链接交给 X/Grok。", "X へのリクエストにはログイン中のセッションを使用します。AI 評価を有効にすると、プロフィール情報と最近の投稿が設定したモデルのエンドポイント（初期設定ではローカル）に送信されます。Grok を選ぶと、現在の投稿へのリンクを X/Grok で開きます。", "X 요청에는 로그인된 세션을 사용합니다. AI 평가를 켜면 프로필 정보와 최근 게시물이 설정한 모델 엔드포인트(기본값: 로컬)로 전송됩니다. Grok을 선택하면 현재 게시물 링크가 X/Grok에서 열립니다.", "Las solicitudes a X usan tu sesión iniciada. Al activar la evaluación con IA, los datos del perfil y las publicaciones recientes se envían al endpoint del modelo que configures (local de forma predeterminada). Al elegir Grok, se abre X/Grok con un enlace a la publicación actual.", "Les requêtes à X utilisent votre session ouverte. Lorsque l’évaluation par IA est activée, les informations du profil et les publications récentes sont envoyées au point de terminaison du modèle que vous avez configuré (local par défaut). Choisir Grok ouvre X/Grok avec un lien vers la publication actuelle.", "Anfragen an X verwenden deine angemeldete Sitzung. Wenn die KI-Bewertung aktiviert ist, werden Profilangaben und aktuelle Beiträge an den konfigurierten Modellendpunkt gesendet (standardmäßig lokal). Bei Auswahl von Grok wird X/Grok mit einem Link zum aktuellen Beitrag geöffnet.", "As solicitações ao X usam sua sessão iniciada. Quando a avaliação por IA está ativada, os dados do perfil e as publicações recentes são enviados ao endpoint do modelo configurado (local por padrão). Ao escolher Grok, o X/Grok é aberto com um link para a publicação atual."],
    name: ['Twitter Ninja · X Timeline Assistant', 'X 超级助手 · Twitter Ninja', 'X（Twitter）タイムラインアシスタント · Twitter Ninja', 'X(Twitter) 타임라인 도우미 · Twitter Ninja', 'Asistente para X (Twitter) · Twitter Ninja', 'Assistant de fil X (Twitter) · Twitter Ninja', 'X (Twitter) Timeline-Helfer · Twitter Ninja', 'Assistente de timeline do X (Twitter) · Twitter Ninja'],
-   description: ["Read tweets and replies in a side panel on X (Twitter). Browse and download photos and videos in the media gallery, save originals from the post one file at a time, and see bios and follow status in your timeline.", "X/Twitter 全能助手，大幅改进浏览体验。在时间线侧栏阅读推文和回复，在媒体画廊浏览和下载图片、视频，也可在帖子上逐个保存原图和视频，随时查看作者简介与关注关系。", "X（旧 Twitter）のタイムライン用ユーザースクリプト。投稿や返信をサイドパネルで読み、画像・動画ギャラリーでメディアを表示・保存し、投稿上から1件ずつ保存でき、プロフィールやフォロー状況を確認できます。", "X(구 Twitter) 타임라인 유저 스크립트입니다. 사이드 패널에서 게시물과 답글을 읽고, 사진·동영상 갤러리에서 재생·다운로드하며, 게시물에서 하나씩 저장하고, 프로필과 팔로우 상태를 확인할 수 있습니다.", "Mejora X (antes Twitter): lee tuits y respuestas en un panel lateral, explora una galería de fotos y vídeos, descarga medios uno por uno desde la publicación y consulta perfiles y seguimientos.", "Améliorez X (ex-Twitter) : lisez les posts et réponses dans un volet latéral, parcourez une galerie photo et vidéo, enregistrez les médias un par un depuis le post et consultez profils et abonnements.", "Dieses Userscript erweitert X (ehemals Twitter): Lies Beiträge und Antworten in einer Seitenleiste, nutze die Foto- und Videogalerie, sichere Medien einzeln am Beitrag und sieh Profiltexte und Folgebeziehungen.", "Melhore o X (antigo Twitter): leia posts e respostas em um painel lateral, explore uma galeria de fotos e vídeos, salve mídias uma a uma no post e confira perfis e relações de seguidores."],
-   setup: ["Select the blue falcon to choose features and the side panel position. Automatic blocking and AI evaluation are off by default.", "点击蓝色隼标设置功能和侧栏位置。自动拉黑与 AI 评估默认关闭。", "青いハヤブサのアイコンから機能とサイドパネルの位置を選べます。自動ブロックと AI 評価は初期設定でオフです。", "파란색 매 아이콘에서 기능과 사이드 패널 위치를 선택하세요. 자동 차단과 AI 평가는 기본적으로 꺼져 있습니다.", "Selecciona el halcón azul para elegir las funciones y la posición del panel. El bloqueo automático y la evaluación con IA están desactivados de forma predeterminada.", "Sélectionnez le faucon bleu pour choisir les fonctions et la position du volet. Le blocage automatique et l’évaluation par IA sont désactivés par défaut.", "Über das blaue Falkensymbol kannst du Funktionen und Position der Seitenleiste wählen. Automatisches Blockieren und KI-Bewertung sind standardmäßig ausgeschaltet.", "Selecione o falcão azul para escolher os recursos e o lado do painel. O bloqueio automático e a avaliação por IA vêm desativados."],
+   description: [
+      'Read X/Twitter posts and loaded replies in a side panel, see bios and follow badges, browse the gallery and save photos or MP4s.',
+      '在 X/Twitter 时间线侧栏阅读帖子和本页已加载的回复，显示作者简介与关系徽章，使用画廊浏览、播放和保存图片或 MP4。',
+      'X（旧 Twitter）の投稿と読み込み済みの返信をサイドパネルで確認。プロフィールとフォロー関係を表示し、ギャラリーから画像や MP4 を保存できます。',
+      'X(Twitter) 게시물과 로드된 답글을 사이드 패널에서 보고 프로필과 팔로우 관계를 확인하세요. 갤러리에서 사진과 MP4를 저장할 수 있습니다.',
+      'Lee publicaciones y respuestas cargadas de X/Twitter en un panel lateral. Consulta perfiles y guarda fotos o MP4 en la galería.',
+      'Lisez les publications et réponses chargées sur X/Twitter dans un volet latéral. Consultez les profils et enregistrez photos et MP4.',
+      'X/Twitter-Beiträge und geladene Antworten in der Seitenleiste lesen, Profile anzeigen und Bilder oder MP4 aus der Galerie speichern.',
+      'Leia posts e respostas carregadas no painel lateral do X/Twitter. Veja perfis e salve fotos ou MP4 na galeria.',
+   ],
+   setup: [
+      'Select the text for the panel, media for the gallery or the timestamp for the full conversation on X.',
+      '点击正文打开侧栏，点击媒体打开画廊，点击时间戳进入 X 原帖。',
+      '本文でサイドパネル、メディアでギャラリー、時刻で X の会話全体を開きます。',
+      '본문은 사이드 패널, 미디어는 갤러리, 게시 시각은 X의 전체 대화를 엽니다.',
+      'Pulsa el texto para abrir el panel, el contenido multimedia para la galería o la hora para ver la conversación en X.',
+      'Cliquez sur le texte pour ouvrir le volet, sur un média pour la galerie ou sur l’heure pour le fil complet sur X.',
+      'Text öffnet die Seitenleiste, Medien die Galerie und der Zeitstempel den vollständigen Thread auf X.',
+      'Clique no texto para abrir o painel, na mídia para a galeria ou no horário para a conversa completa no X.',
+   ],
+   privacy: [
+      'Use X for account actions. Manual downloads and image copies request media anonymously in sequence with a 220–480 ms delay per file.',
+      '账号操作由用户在 X 完成。下载和复制图片逐个匿名请求媒体文件，每次随机等待 220 至 480 毫秒。',
+      'アカウント操作は X で行います。保存と画像コピーは匿名で順番に行い、ファイルごとに 220～480 ミリ秒待ちます。',
+      '계정 작업은 X에서 처리합니다. 다운로드와 이미지 복사는 파일마다 220~480ms 대기 후 익명으로 순차 요청합니다.',
+      'Usa X para las acciones de cuenta. Las descargas y copias de imágenes se solicitan de forma anónima, en serie, con 220–480 ms de espera por archivo.',
+      'Les actions du compte se font sur X. Les téléchargements et copies se font anonymement, en série, avec une attente de 220 à 480 ms par fichier.',
+      'Kontoaktionen erfolgen auf X. Downloads und Bildkopien werden anonym nacheinander mit 220–480 ms Wartezeit je Datei angefordert.',
+      'Use o X para ações da conta. Downloads e cópias de imagens são solicitados anonimamente em sequência, com espera de 220 a 480 ms por arquivo.',
+   ],
+   archive: [
+      'Previous interface (1.0.x)',
+      '旧版界面（1.0.x）',
+      '旧バージョンの画面（1.0.x）',
+      '이전 화면(1.0.x)',
+      'Interfaz anterior (1.0.x)',
+      'Ancienne interface (1.0.x)',
+      'Frühere Oberfläche (1.0.x)',
+      'Interface anterior (1.0.x)',
+   ],
 } as const satisfies Record<string, Row>;
 
 export const publicationText = (locale: Locale, key: keyof typeof publication) => publication[key][locales.indexOf(locale)];

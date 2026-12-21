@@ -47,9 +47,9 @@ export function stampFor(tweetId: string, scope?: Element | null): MediaStamp {
    }
    if (/^\d+$/.test(tweetId)) {
       for (const page of reaxel_Drawer.pages) {
-         const focal = page.store.focal;
+         const focal = page.focal;
          if (focal?.id === tweetId) return stampFromParts(focal.name, focal.handle, focal.createdAt);
-         const reply = page.store.replies.find(item => item.id === tweetId);
+         const reply = page.replies.find(item => item.id === tweetId);
          if (reply) return stampFromParts(reply.name, reply.handle, reply.createdAt);
       }
       const link = document.querySelector(`a[href*="/status/${tweetId}"]`);

@@ -1,56 +1,46 @@
-import type React from 'react';
+import type { HydratedTweet } from '../../core/tweet-parser';
 
-type Load = (id: number) => any;
-let loader: Load | undefined;
-
-export function pageModules(): Load {
-   if (!loader) {
-      const page = typeof unsafeWindow === 'undefined' ? document.defaultView : unsafeWindow;
-      const chunks = page && Reflect.get(page, 'webpackChunk_twitter_responsive_web');
-      if (Array.isArray(chunks)) chunks.push([[`tn-runtime-${crypto.randomUUID()}`], {}, (load: Load) => { loader = load; }]);
-   }
-   if (!loader) throw Error('X page runtime unavailable');
-   return loader;
+type User = NonNullable<HydratedTweet['user']>;
+export type PageTweet = Omit<HydratedTweet, 'user'> & { user?: User | string };
+export interface LoadedEntities {
+   users?: { entities?: Record<string, User> };
+   tweets?: { entities?: Record<string, PageTweet> };
+}
+interface Provider {
+   memoizedProps?: { value?: { store?: {
+      getState(): { entities?: LoadedEntities };
+   } } };
+   return?: Provider;
 }
 
-interface Owner {
-   type?: { $$typeof?: symbol; Provider?: React.Provider<unknown> };
-   memoizedProps?: { value?: any };
-   return?: Owner;
-}
-
-interface Store {
-   getState: () => unknown;
-   dispatch: (action: unknown) => unknown;
-   subscribe: (listener: () => void) => () => void;
-}
-
-export function pageContext() {
-   const source = document.querySelector('#react-root main') ?? document.querySelector('main') ?? document.querySelector('[data-tn-runtime-root]');
-   const key = source && Object.keys(source).find(name => name.startsWith('__reactFiber$'));
-   let owner: Owner | undefined = source && key ? Reflect.get(source, key) : undefined;
-   const providers = new Map<React.Provider<unknown>, unknown>();
-   const stores: Store[] = [];
-   while (owner) {
-      const type = owner.type;
-      if (type?.$$typeof === Symbol.for('react.context') && type.Provider && !providers.has(type.Provider)) {
-         const value = owner.memoizedProps?.value;
-         providers.set(type.Provider, value);
-         const candidate = value?.store;
-         if (
-            typeof candidate?.getState === 'function'
-            && typeof candidate?.dispatch === 'function'
-            && typeof candidate?.subscribe === 'function'
-            && !stores.includes(candidate)
-         ) stores.push(candidate);
+export function loadedEntities(): LoadedEntities | undefined {
+   const source = document.querySelector('main');
+   if (!source) return;
+   try {
+      const key = Object.keys(source).find(name => name.startsWith('__reactFiber$'));
+      if (!key) return;
+      let owner: Provider | undefined = Reflect.get(source, key);
+      while (owner) {
+         const store = owner.memoizedProps?.value?.store;
+         const entities = store?.getState?.()?.entities;
+         if (entities) return entities;
+         owner = owner.return;
       }
-      owner = owner.return;
+   } catch { /* X may replace its provider during navigation. */ }
+}
+
+export function loadedUsers() {
+   const profiles = new Map<string, User>();
+   for (const user of Object.values(loadedEntities()?.users?.entities ?? {})) {
+      if (typeof user?.screen_name === 'string') profiles.set(user.screen_name.toLowerCase(), user);
    }
-   if (!stores.length) throw Error('X page context unavailable');
-   const store = stores.find(candidate => {
-      const state = candidate.getState() as { session?: unknown; entities?: unknown };
-      return state?.session && state?.entities;
-   }) ?? stores.find(candidate => (candidate.getState() as { session?: unknown })?.session);
-   if (!store) throw Error('X page store unavailable');
-   return { providers, stores, store };
+   return profiles;
+}
+
+export function relation(user: User) {
+   if (user.blocking === true) return 'blocked';
+   if (user.blocked_by === true) return 'blocksYou';
+   if (user.following === true && user.followed_by === true) return 'mutual';
+   if (user.following === true) return 'following';
+   if (user.followed_by === true) return 'followsYou';
 }
