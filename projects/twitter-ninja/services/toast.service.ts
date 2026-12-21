@@ -3,6 +3,8 @@
  * DOM 直接挂到 body，避免和 React 树的生命周期耦合。
  */
 
+import { randomMs } from '../core/timing';
+
 let container: HTMLElement | null = null;
 
 const ensureContainer = (): HTMLElement => {
@@ -14,7 +16,7 @@ const ensureContainer = (): HTMLElement => {
    return container;
 };
 
-export const showToast = (title: string, detail = '', timeout = 4200): void => {
+export const showToast = (title: string, detail = '', timeout = randomMs(3800, 4600)): void => {
    if (!document.body) return;
 
    const host = ensureContainer();

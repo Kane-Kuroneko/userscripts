@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { reaxper } from 'reaxes-react';
+import { randomMs } from '../../core/timing';
 import { TweetAuthor } from '../../core/tweet-parser';
 import { relation } from '../../platform/x/page-runtime';
 import { reaxel_Settings } from '../../state/settings';
@@ -8,12 +9,15 @@ import { language, t } from '../../i18n';
 const profilePath = (handle: string) => /^\w{1,20}$/.test(handle) ? `/${handle}` : undefined;
 
 export const AuthorAvatar = reaxper(({ author }: { author: TweetAuthor }) => {
+   const [hoverDelay, setHoverDelay] = useState(() => randomMs(200, 300));
    const href = profilePath(author.handle);
    const image = author.avatar
       ? <img className="tn-avatar" src={author.avatar} loading="lazy" alt="" />
       : <span className="tn-avatar tn-initial" aria-hidden="true">{author.handle.slice(0, 1).toUpperCase()}</span>;
    if (!href) return image;
-   return <div className="tn-avatar-host">
+   return <div className="tn-avatar-host"
+      style={{ '--tn-hover-delay': hoverDelay + 'ms' } as React.CSSProperties}
+      onMouseLeave={() => setHoverDelay(randomMs(200, 300))}>
       <a className="tn-avatar-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={'@' + author.handle}>
          {image}
       </a>

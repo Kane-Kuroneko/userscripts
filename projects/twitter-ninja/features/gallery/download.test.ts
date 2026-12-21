@@ -10,8 +10,8 @@ const photo: GallerySlide = {
 
 test('downloads and clipboard reads wait separately and recover after a failed transfer', async context => {
    const calls: string[] = [];
-   const random = context.mock.method(Math, 'random', () => 0.999999);
-   random.mock.mockImplementationOnce(() => 0);
+   const samples = [0, 0, 0.999999, 0.999999, 0.25, 0.75];
+   context.mock.method(Math, 'random', () => samples.shift());
    context.mock.method(globalThis, 'setTimeout', (fn: () => void, ms: number) => {
       calls.push('wait ' + ms);
       queueMicrotask(fn);
@@ -36,6 +36,11 @@ test('downloads and clipboard reads wait separately and recover after a failed t
    const copy = imageBlob(photo);
    await assert.rejects(save, /429/);
    assert.equal(await copy, blob);
+   assert.equal(await imageBlob(photo), blob);
    await assert.rejects(imageBlob({ ...photo, downloadUrl: 'https://x.com/media/a.jpg' }));
-   assert.deepEqual(calls, ['wait 220', video.downloadUrl, 'settled', 'wait 480', photo.downloadUrl, 'settled']);
+   assert.deepEqual(calls, [
+      'wait 220', video.downloadUrl, 'settled',
+      'wait 480', photo.downloadUrl, 'settled',
+      'wait 350', photo.downloadUrl, 'settled',
+   ]);
 });

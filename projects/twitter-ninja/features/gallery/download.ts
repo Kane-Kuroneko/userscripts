@@ -1,3 +1,4 @@
+import { randomMs } from '../../core/timing';
 import { canSave, fileName, type GallerySlide } from './media';
 
 interface SaveOptions {
@@ -35,7 +36,7 @@ function fetchBlob(slide: GallerySlide): Promise<Blob> {
    if (!canSave(slide)) return Promise.reject(Error('Unsupported media URL'));
    const { downloadUrl, kind } = slide;
    const job = tail.then(async () => {
-      const delay = 220 + Math.floor(Math.random() * 261);
+      const delay = randomMs(220, 480);
       await new Promise(resolve => setTimeout(resolve, delay));
       return requestFile(downloadUrl, kind);
    });
@@ -69,5 +70,5 @@ function saveBlob(blob: Blob, filename: string) {
    document.body.appendChild(anchor);
    anchor.click();
    anchor.remove();
-   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+   window.setTimeout(() => URL.revokeObjectURL(objectUrl), randomMs(4000, 5000));
 }

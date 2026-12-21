@@ -6,6 +6,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Gauge, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { randomMs } from '../../core/timing';
 import { t } from '../../i18n';
 import type { GallerySlide } from './media';
 import { PLAYBACK_RATES, playableVideoUrl, playbackLabel } from './playback';
@@ -17,7 +18,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    const videoRef = useRef<HTMLVideoElement>(null);
    const seeking = useRef(false);
    const holdPlay = useRef(false);
-   const seekStamp = useRef(0);
+   const ignoreClickUntil = useRef(0);
    const started = useRef(false);
    const starting = useRef(false);
    const initialAt = useRef(startAt);
@@ -120,7 +121,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    const finishSeek = () => {
       if (!seeking.current) return;
       seeking.current = false;
-      seekStamp.current = performance.now();
+      ignoreClickUntil.current = performance.now() + randomMs(320, 440);
       const video = videoRef.current;
       if (holdPlay.current && video) void video.play().catch(() => setPaused(true));
    };
@@ -178,7 +179,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
             loop={gif}
             muted={gif}
             onClick={event => {
-               if (seeking.current || performance.now() - seekStamp.current < 400) {
+               if (seeking.current || performance.now() < ignoreClickUntil.current) {
                   event.preventDefault();
                   event.stopPropagation();
                   return;

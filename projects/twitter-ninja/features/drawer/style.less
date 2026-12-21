@@ -182,9 +182,13 @@
    font-size: 14px;
    visibility: hidden;
 }
-.tn-avatar-host:is(:hover, :focus-within) .tn-hover-card {
+.tn-avatar-host:hover .tn-hover-card {
    visibility: visible;
-   transition: visibility 0s 250ms;
+   transition: visibility 0s var(--tn-hover-delay, 0s);
+}
+.tn-avatar-host:focus-within .tn-hover-card {
+   visibility: visible;
+   transition: none;
 }
 .tn-hover-card .tn-signature { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tn-hover-card > a { display: inline-block; color: var(--tn-accent); margin-top: 8px; }

@@ -5,6 +5,7 @@ import type { DrawerPage } from './page';
 import { reaxel_Settings } from '../../state/settings';
 import { reaxel_SettingsPanel } from '../settings/reaxel';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
+import { randomMs } from '../../core/timing';
 import { isDarkTheme } from '../../core/theme';
 import { showToast } from '../../services/toast.service';
 import { AuthorAvatar, AuthorIdentity } from './Author';
@@ -194,7 +195,7 @@ export const Drawer = reaxper(() => {
       if (!panel.animate) return drawer.finishClose();
       panel.inert = true;
       const style = getComputedStyle(panel);
-      const timing = { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' } as const;
+      const timing = { duration: randomMs(180, 220), easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' } as const;
       const slide = panel.animate([{ transform: style.transform }, { transform: `translateX(${style.getPropertyValue('--tn-slide-start').trim()})` }], timing);
       const fade = mask.animate([{ opacity: getComputedStyle(mask).opacity }, { opacity: 0 }], timing);
       let active = true;

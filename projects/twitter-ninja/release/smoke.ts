@@ -99,6 +99,8 @@ async function verify(locale: Locale) {
       assert.equal(find(panel + ' .tn-focal .tn-text').textContent, 'Text 10');
       assert.equal(find(panel + ' .tn-focal .tn-badge').textContent, translate(locale, 'blocksYou'));
       assert.equal(find(panel + ' .tn-focal .tn-signature').textContent, 'Loaded bio');
+      const delay = find(panel + ' .tn-avatar-host').style.getPropertyValue('--tn-hover-delay');
+      assert.match(delay, /^(2[0-9]{2}|300)ms$/);
       assert.equal(find(panel + ' .tn-drawer-open').getAttribute('href'), 'https://x.com/i/web/status/10');
       assert.equal(find(panel + ' .tn-reply .tn-text').textContent, 'Reply 11');
       assert.equal(document.querySelectorAll('.tn-reply').length, 1);

@@ -23,6 +23,8 @@
 
 .tn-badge::before,
 .tn-save-pill::after,
+.tn-save-each::after,
+.tn-gallery-count::before,
 .tn-drawer-title::before,
 .tn-toast strong::before {
    content: '';
@@ -48,8 +50,10 @@
    padding-inline-end: 6px;
    border-inline-end: 1px solid rgba(255, 255, 255, .35);
 }
+.tn-save-each::after { margin-inline: 6px 0; }
+.tn-gallery-count { white-space: nowrap; }
 .tn-drawer-title::before {
    width: 20px;
    height: 20px;
-   background-color: #1d9bf0;
+   background-color: var(--tn-accent);
 }
