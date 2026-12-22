@@ -12,9 +12,9 @@ import { showToast } from '../../services/toast.service';
 import { TextLinks } from './TextLinks';
 import { AuthorAvatar, AuthorIdentity } from './Author';
 import { language, t } from '../../i18n';
-import { canSave, slidesFromParsed } from '../gallery/media';
+import { hasMediaUrl, slidesFromParsed } from '../gallery/media';
 import { MediaSave } from '../media-save/SaveButton';
-import { stampFromParts } from '../media-save/stamp';
+import { usePageMedia } from '../media-save/timeline';
 import { reaxel_Gallery } from '../gallery/reaxel';
 import './style.less';
 
@@ -51,14 +51,14 @@ const RichText = ({ text }: { text: string }) => {
 };
 
 const MediaStrip = ({ media, tweet }: { media: TweetMedia[]; tweet: Pick<ParsedTweet, 'id' | 'name' | 'handle' | 'createdAt'> }) => {
-   if (media.length === 0) return null;
    const visible = media.filter(item => item.url).slice(0, 4);
    const slides = slidesFromParsed(visible);
-   const stamp = stampFromParts(tweet.name, tweet.handle, tweet.createdAt);
+   const group = usePageMedia(tweet.id, slides);
+   if (!slides.length) return null;
    const open = (index: number) => { if (slides.length) reaxel_Gallery.open(slides, index, tweet.id); };
    return (
       <div className="tn-media" data-count={Math.min(visible.length, 4)}>
-         {slides.some(canSave) && <MediaSave hint={slides.length} place={visible.some(item => item.kind !== 'photo') ? 'top' : 'bottom'} preview={() => slides} source={async () => ({ tweetId: tweet.id, slides, stamp })} />}
+         {group && <MediaSave group={group} place={visible.some(item => item.kind !== 'photo') ? 'top' : 'bottom'} />}
          {visible.map((item, index) =>
             item.kind === 'photo' ? (
                <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('gallery')} onClick={event => {
@@ -77,10 +77,10 @@ const MediaStrip = ({ media, tweet }: { media: TweetMedia[]; tweet: Pick<ParsedT
                   />
                </button>
             ) : (
-               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit tn-media-video" aria-label={t(canSave(slides[index]) ? 'play' : 'openOnX')} onClick={event => {
+               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit tn-media-video" aria-label={t(hasMediaUrl(slides[index]) ? 'play' : 'openOnX')} onClick={event => {
                   event.preventDefault();
                   event.stopPropagation();
-                  if (!canSave(slides[index])) {
+                  if (!hasMediaUrl(slides[index])) {
                      window.open('/i/web/status/' + tweet.id, '_blank', 'noopener,noreferrer');
                      return;
                   }

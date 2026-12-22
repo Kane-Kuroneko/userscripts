@@ -4,35 +4,18 @@
  */
 
 import { articleId, isQuoteCard, quotedId } from '../drawer/tweet-target';
-import { completeSlides, quotedIdFromStatus } from '../gallery/open';
-import { collectSlides, firstMediaStatusId, mediaCluster, type GallerySlide } from '../gallery/media';
-import type { MediaStamp } from './name';
-import { stampFromScope } from './stamp';
-
-export interface SavePack {
-   tweetId: string;
-   slides: GallerySlide[];
-   stamp?: MediaStamp;
-}
-
-export function saveScopeId(scope: Element): string {
-   if (isQuoteCard(scope)) return quotedId(scope) || firstMediaStatusId(scope);
-   const article = scope.closest('article');
-   return firstMediaStatusId(scope) || (article instanceof HTMLElement ? articleId(article) : '');
-}
+import { quotedIdFromStatus } from '../gallery/open';
+import { firstMediaStatusId, mediaCluster } from '../gallery/media';
 
 export function savePlace(box: Element): 'top' | 'bottom' {
    return box.querySelector('video, [data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="playButton"]') ? 'top' : 'bottom';
 }
 
-export async function loadScopeSlides(scope: Element): Promise<SavePack> {
-   const slides = collectSlides(scope);
-   const tweetId = resolveScopeId(scope);
-   return { tweetId, slides: completeSlides(tweetId, slides), stamp: stampFromScope(scope) };
-}
-
-function resolveScopeId(scope: Element): string {
-   if (!isQuoteCard(scope)) return saveScopeId(scope);
+export function resolveScopeId(scope: Element): string {
+   if (!isQuoteCard(scope)) {
+      const article = scope.closest('article');
+      return firstMediaStatusId(scope) || (article instanceof HTMLElement ? articleId(article) : '');
+   }
    const linked = quotedId(scope);
    if (linked) return linked;
    const article = scope.closest('article');
@@ -46,7 +29,7 @@ function resolveScopeId(scope: Element): string {
 
 export function saveScopes(root: ParentNode = document): Element[] {
    const list: Element[] = [];
-   root.querySelectorAll('article[data-testid="tweet"]').forEach(article => {
+   root.querySelectorAll('main article[data-testid="tweet"]').forEach(article => {
       const quotes = new Set<Element>();
       article.querySelectorAll('[data-testid="quoteTweet"], div[role="link"]').forEach(quote => {
          if (quote.closest('article') === article && isQuoteCard(quote)) quotes.add(quote);

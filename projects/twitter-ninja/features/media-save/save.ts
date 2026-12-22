@@ -7,7 +7,7 @@ import { randomMs } from '../../core/timing';
 import { t } from '../../i18n';
 import { downloadHistory } from './history';
 import { downloadNames, mediaIdentity, type MediaStamp } from './name';
-import type { SavePack } from './locate';
+import type { LocalGroup } from './local';
 import { stampFor } from './stamp';
 
 // Managers without Blob support can still save the same verified file locally.
@@ -47,18 +47,18 @@ async function manualSave(blob: Blob, filename: string) {
 }
 
 export async function saveMedia(
-   pack: SavePack,
+   group: LocalGroup,
    indexes: readonly number[],
    onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
-   const stamp: MediaStamp = pack.stamp ?? stampFor(pack.tweetId);
+   const stamp: MediaStamp = stampFor(group.tweetId, group.scope);
    const names = downloadNames(
-      pack.slides.map((slide, index) => ({ index, url: slide.downloadUrl || slide.thumb || slide.full, kind: slide.kind })),
+      group.files.map(({ src, kind }, index) => ({ index, url: src, kind })),
       stamp,
    );
-   await saveSlides(pack.slides, pack.tweetId, indexes, onProgress, {
+   await saveSlides(group, indexes, onProgress, {
       manualSave,
       name: index => names.get(index) ?? '',
-      onSaved: (_index, slide) => downloadHistory.remember([mediaIdentity(slide.downloadUrl) || mediaIdentity(slide.thumb) || mediaIdentity(slide.full)]),
+      onSaved: index => downloadHistory.remember([mediaIdentity(group.files[index].src)]),
    });
 }

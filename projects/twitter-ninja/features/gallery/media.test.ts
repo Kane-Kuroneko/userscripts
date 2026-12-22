@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-   canSave,
+   hasMediaUrl,
    fileName,
    meaningfulAlt,
    mediaOrdinal,
@@ -57,7 +57,7 @@ test('entity media keeps photos in order and the highest mp4', () => {
    assert.equal(slides[0].downloadUrl, 'https://pbs.twimg.com/media/One?format=jpg&name=orig');
    assert.equal(slides[0].full, 'https://pbs.twimg.com/media/One?format=jpg&name=large');
    assert.equal(slides[2].downloadUrl, 'https://video.twimg.com/high.mp4');
-   assert.equal(canSave(slides[2]), true);
+   assert.equal(hasMediaUrl(slides[2]), true);
    assert.equal(slides[3].kind, 'gif');
    assert.equal(fileName('2131684490506580020', 2, slides[2].downloadUrl, 'video'), 'x-2131684490506580020-3.mp4');
    assert.equal(fileName('2131684490506580020', 0, slides[0].downloadUrl, 'photo'), 'x-2131684490506580020-1.jpg');

@@ -63,15 +63,10 @@ const conf: Configuration = {
                "*://x.com/*" ,
                "*://twitter.com/*" ,
             ] ,
-            connect : [
-               'pbs.twimg.com',
-               'video.twimg.com',
-            ],
             require: runtimeDependencies.map(asset => asset.url),
             grant: [
                'GM.getValue',
                'GM.setValue',
-               'GM.xmlHttpRequest',
                'GM.download',
                'GM.registerMenuCommand',
             ],

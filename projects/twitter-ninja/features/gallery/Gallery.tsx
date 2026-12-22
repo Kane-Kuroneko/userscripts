@@ -12,14 +12,15 @@ import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { readerShortcut } from '../../platform/x/surface';
 import { saveMedia } from '../media-save/save';
-import { imageBlob } from './download';
-import { canSave, resistEdge, settleDrag, type GallerySlide } from './media';
+import { localBlob, type LocalGroup } from '../media-save/local';
+import { usePageMedia } from '../media-save/timeline';
+import { hasMediaUrl, resistEdge, settleDrag, type GallerySlide } from './media';
 import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
 import './style.less';
 
-async function clipboardPng(slide: GallerySlide) {
-   const blob = await imageBlob(slide);
+async function clipboardPng(group: LocalGroup, index: number) {
+   const blob = await localBlob(group, index);
    if (blob.type === 'image/png') return blob;
    const bitmap = await createImageBitmap(blob);
    try {
@@ -36,6 +37,7 @@ async function clipboardPng(slide: GallerySlide) {
 export const Gallery = reaxper(() => {
    const gallery = reaxel_Gallery;
    const { opened, slides, start, tweetId, token, resumeAt, dismissDrawer } = gallery.store;
+   const group = usePageMedia(tweetId, slides);
    const [index, setIndex] = useState(start);
    const [offset, setOffset] = useState(0);
    const [width, setWidth] = useState(0);
@@ -162,9 +164,10 @@ export const Gallery = reaxper(() => {
    };
 
    const save = async (indexes: number[]) => {
+      if (!group) return;
       setSaving({ done: 1, total: indexes.length });
       try {
-         await saveMedia({ tweetId, slides }, indexes, (done, total) => setSaving({ done, total }));
+         await saveMedia(group, indexes, (done, total) => setSaving({ done, total }));
          showToast(t('savedFile'));
       } catch (error) {
          if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -174,14 +177,13 @@ export const Gallery = reaxper(() => {
       }
    };
    const openOriginal = () => {
-      if (!slide || !canSave(slide)) return;
+      if (!slide || !hasMediaUrl(slide)) return;
       window.open(slide.downloadUrl, '_blank', 'noopener,noreferrer');
    };
    const copyImage = async () => {
-      if (!slide) return;
+      if (!group || slide?.kind !== 'photo') return;
       try {
-         // Start clipboard access during the click, before the transfer queue waits.
-         await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipboardPng(slide) })]);
+         await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipboardPng(group, safeIndex) })]);
          showToast(t('imageCopied'));
       } catch {
          showToast(t('failed', { action: t('copyImage') }));
@@ -189,7 +191,6 @@ export const Gallery = reaxper(() => {
    };
 
    if (!opened || !slide) return null;
-   const savable = slides.map((item, itemIndex) => canSave(item) ? itemIndex : -1).filter(itemIndex => itemIndex >= 0);
 
    return (
       <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging} data-immersive={immersive || undefined}>
@@ -201,10 +202,12 @@ export const Gallery = reaxper(() => {
                   {immersive ? <Shrink size={16} /> : <Expand size={16} />}
                   {t(immersive ? 'exitImmersive' : 'immersive')}
                </button>
-               <button type="button" className="tn-gallery-icon" aria-label={t('openOriginal')} disabled={!canSave(slide)} onClick={openOriginal}><SquareArrowOutUpRight size={18} /></button>
-               {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-label={t('copyImage')} disabled={!canSave(slide) || saving !== null} onClick={event => { if (event.isTrusted) void copyImage(); }}><Copy size={18} /></button>}
-               <button type="button" className="tn-gallery-text" disabled={!canSave(slide) || saving !== null} onClick={event => { if (event.isTrusted) void save([safeIndex]); }}><Download size={16} />{saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download')}</button>
-               {savable.length > 1 && <button type="button" className="tn-gallery-text" disabled={saving !== null} onClick={event => { if (event.isTrusted) void save(savable); }}>{t('downloadAll')}</button>}
+               <button type="button" className="tn-gallery-icon" aria-label={t('openOriginal')} disabled={!hasMediaUrl(slide)} onClick={openOriginal}><SquareArrowOutUpRight size={18} /></button>
+               {group && <>
+                  {slide.kind === 'photo' && <button type="button" className="tn-gallery-icon" aria-label={t('copyImage')} disabled={saving !== null} onClick={event => { if (event.isTrusted) void copyImage(); }}><Copy size={18} /></button>}
+                  <button type="button" className="tn-gallery-text" disabled={saving !== null} onClick={event => { if (event.isTrusted) void save([safeIndex]); }}><Download size={16} />{saving ? t('downloading', { n: saving.done, total: saving.total }) : t('download')}</button>
+                  {slides.length > 1 && <button type="button" className="tn-gallery-text" disabled={saving !== null} onClick={event => { if (event.isTrusted) void save(slides.map((_, i) => i)); }}>{t('downloadAll')}</button>}
+               </>}
             </div>
          </header>
          <div

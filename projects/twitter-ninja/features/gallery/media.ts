@@ -83,7 +83,7 @@ export function photoUrl(raw: string, size: 'small' | 'large' | 'orig'): string 
    }
 }
 
-export function canSave(slide: GallerySlide): boolean {
+export function hasMediaUrl(slide: GallerySlide): boolean {
    if (slide.kind !== 'photo') return !!playableVideoUrl(slide.downloadUrl);
    try {
       const url = new URL(slide.downloadUrl);
@@ -282,8 +282,8 @@ export function mergeSlides(current: readonly GallerySlide[], incoming: readonly
    if (incoming.length !== current.length) return incoming.map(slide => ({ ...slide }));
    return current.map((slide, index) => {
       const next = incoming[index];
-      const full = canSave(next) ? next.full : slide.full;
-      const downloadUrl = canSave(next) ? next.downloadUrl : slide.downloadUrl;
+      const full = hasMediaUrl(next) ? next.full : slide.full;
+      const downloadUrl = hasMediaUrl(next) ? next.downloadUrl : slide.downloadUrl;
       return {
          kind: next.kind || slide.kind,
          thumb: slide.thumb || next.thumb,
@@ -352,8 +352,8 @@ function belongsToScope(node: Element, scope: Element): boolean {
    return !quote || quote === scope || !scope.contains(quote);
 }
 
-function ownedMedia(scope: Element): Element[] {
-   const tested = Array.from(scope.querySelectorAll(MEDIA_QUERY)).filter(node => belongsToScope(node, scope) && hasPlayableMedia(node));
+export function ownedMedia(scope: Element, includePending = false): Element[] {
+   const tested = Array.from(scope.querySelectorAll(MEDIA_QUERY)).filter(node => belongsToScope(node, scope) && (includePending || hasPlayableMedia(node)));
    const compact = tested.filter(node => !tested.some(other => other !== node && other.contains(node)));
    if (compact.length) return compact;
    const seen = new Set<string>();
@@ -418,7 +418,7 @@ function slideFromImage(img: HTMLImageElement | null, host: Element | null = nul
    }];
 }
 
-function slideFromNode(node: Element): GallerySlide[] {
+export function slideFromNode(node: Element): GallerySlide[] {
    if (node instanceof HTMLImageElement) return slideFromImage(node);
    if (node.getAttribute('data-testid') === 'tweetPhoto') return slideFromImage(node.querySelector('img'), node);
    const video = node instanceof HTMLVideoElement ? node : node.querySelector('video');

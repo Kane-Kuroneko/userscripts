@@ -1,90 +1,142 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { imageBlob, saveSlides } from './download';
-import type { GallerySlide } from './media';
+import test, { type TestContext } from 'node:test';
+import { JSDOM } from 'jsdom';
+import { localBlob, readGroup } from '../media-save/local';
+import { saveSlides } from './download';
 
-const photo: GallerySlide = {
-   kind: 'photo', downloadUrl: 'https://pbs.twimg.com/media/a.jpg',
-   thumb: '', full: '', width: 0, height: 0, alt: '',
-};
-
-test('downloads and clipboard reads wait separately and recover after a failed transfer', async context => {
+function fixture(context: TestContext) {
+   const { window } = new JSDOM('<main><article data-testid="tweet"><a href="/u/status/10"><time></time></a><div data-testid="tweetPhoto"><img></div></article></main>', { url: 'https://x.com/home' });
    const calls: string[] = [];
-   const samples = [0, 0, 0.999999, 0.999999, 0.25, 0.75];
-   context.mock.method(Math, 'random', () => samples.shift());
-   context.mock.method(globalThis, 'setTimeout', (fn: () => void, ms: number) => {
-      calls.push('wait ' + ms);
-      queueMicrotask(fn);
-   });
-   const previous = Object.getOwnPropertyDescriptor(globalThis, 'GM');
-   context.after(() => {
-      if (previous) Object.defineProperty(globalThis, 'GM', previous);
-      else Reflect.deleteProperty(globalThis, 'GM');
-   });
-   const blob = new Blob(['sample'], { type: 'image/jpeg' });
-   const video = { ...photo, kind: 'video' as const, downloadUrl: 'https://video.twimg.com/a.mp4' };
-   const xmlHttpRequest = async (options: { url: string; anonymous: boolean; redirect: string }) => {
-      assert.equal(options.anonymous, true);
-      assert.equal(options.redirect, 'error');
-      calls.push(options.url);
-      await Promise.resolve();
-      calls.push('settled');
-      return { status: options.url === video.downloadUrl ? 429 : 200, response: blob };
-   };
-   Object.defineProperty(globalThis, 'GM', { configurable: true, value: { xmlHttpRequest } });
-   const save = saveSlides([video], '1', [0]);
-   const copy = imageBlob(photo);
-   await assert.rejects(save, /429/);
-   assert.equal(await copy, blob);
-   assert.equal(await imageBlob(photo), blob);
-   await assert.rejects(imageBlob({ ...photo, downloadUrl: 'https://x.com/media/a.jpg' }));
-   assert.deepEqual(calls, [
-      'wait 220', video.downloadUrl, 'settled',
-      'wait 480', photo.downloadUrl, 'settled',
-      'wait 350', photo.downloadUrl, 'settled',
-   ]);
-});
-
-test('concurrent save and copy share one verified Blob, with a manual fallback only for unsupported downloads', async context => {
-   const previous = Object.getOwnPropertyDescriptor(globalThis, 'GM');
-   context.after(() => {
-      if (previous) Object.defineProperty(globalThis, 'GM', previous);
-      else Reflect.deleteProperty(globalThis, 'GM');
-   });
-   context.mock.method(globalThis, 'setTimeout', (fn: () => void) => queueMicrotask(fn));
-   const blob = new Blob(['test'], { type: 'image/jpeg' });
-   const events: string[] = [];
-   let failure = '';
    const manager = {
       info: { scriptHandler: 'Tampermonkey', version: '5.4.6226', downloadMode: 'browser' },
-      xmlHttpRequest: async () => {
-         events.push('request');
-         return { status: 200, response: blob };
-      },
-      download: async (options: { url: Blob; name: string }) => {
-         assert.equal(options.url, blob);
-         events.push(options.name);
-         if (failure) throw { error: failure };
+      xmlHttpRequest: () => calls.push('request'),
+      download: async ({ url, name }: { url: Blob; name: string }) => {
+         assert.ok(url instanceof Blob);
+         assert.equal(url.type, 'image/png');
+         calls.push(name);
       },
    };
-   Object.defineProperty(globalThis, 'GM', { configurable: true, value: manager });
-   const save = () => saveSlides([photo], '10', [0, 0], undefined, {
-      manualSave: async file => {
-         assert.equal(file, blob);
-         events.push('manual');
-      },
-      onSaved: () => events.push('saved'),
+   const globals = {
+      window, document: window.document, location: window.location, GM: manager,
+      HTMLElement: window.HTMLElement, HTMLImageElement: window.HTMLImageElement,
+      HTMLVideoElement: window.HTMLVideoElement, HTMLMediaElement: window.HTMLMediaElement,
+   };
+   for (const [key, value] of Object.entries(globals)) {
+      const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+      Object.defineProperty(globalThis, key, { configurable: true, value });
+      context.after(() => {
+         if (previous) Object.defineProperty(globalThis, key, previous);
+         else Reflect.deleteProperty(globalThis, key);
+      });
+   }
+   context.after(() => window.close());
+   context.mock.method(globalThis, 'fetch', () => calls.push('fetch'));
+   const scope = window.document.querySelector('article')!;
+   const image = scope.querySelector('img')!;
+   Object.defineProperties(image, {
+      currentSrc: { value: 'https://pbs.twimg.com/media/a.jpg?name=small', configurable: true },
+      complete: { value: true }, naturalWidth: { value: 50 }, naturalHeight: { value: 40 },
    });
-   const [copy] = await Promise.all([imageBlob(photo), save(), save()]);
-   assert.equal(copy, blob);
-   assert.deepEqual(events.splice(0), ['request', 'x-10-1.jpg', 'saved', 'saved']);
-   failure = 'not_succeeded';
-   await assert.rejects(save(), { error: failure });
-   assert.deepEqual(events.splice(0), ['request', 'x-10-1.jpg']);
-   failure = 'not_permitted';
+   const png = new Blob(['pixels'], { type: 'image/png' });
+   const canvas = { drawImage() {}, getImageData() {} };
+   Object.assign(window.HTMLCanvasElement.prototype, {
+      getContext: () => canvas,
+      toBlob: (done: BlobCallback) => done(png),
+   });
+   return { scope, image, manager, canvas, calls, png, window, read: () => readGroup(scope, () => {}) };
+}
+
+test('saving and copying use rendered pixels only, share the handoff and preserve manual fallback', async context => {
+   const { read, calls, manager, png } = fixture(context);
+   const group = read()!;
+   const save = () => saveSlides(group, [0, 0], undefined, {
+      manualSave: async file => {
+         assert.equal(file, png);
+         calls.push('manual');
+      },
+      onSaved: () => calls.push('saved'),
+   });
+   const [copy] = await Promise.all([localBlob(group, 0), save(), save()]);
+   assert.equal(copy, png);
+   assert.deepEqual(calls.splice(0), ['x-10-1.png', 'saved', 'saved']);
+   manager.download = async () => { throw { error: 'not_succeeded' }; };
+   await assert.rejects(save(), { error: 'not_succeeded' });
+   assert.deepEqual(calls, []);
+   manager.download = async () => { throw { error: 'not_permitted' }; };
    await save();
-   assert.deepEqual(events.splice(0), ['request', 'x-10-1.jpg', 'manual', 'saved']);
+   assert.deepEqual(calls.splice(0), ['manual', 'saved']);
    manager.info.version = '5.4.6225';
    await save();
-   assert.deepEqual(events, ['request', 'manual', 'saved']);
+   assert.deepEqual(calls, ['manual', 'saved']);
+});
+
+test('a pending sibling, detached node or changed source invalidates the entire group', async context => {
+   const { scope, read, calls, image } = fixture(context);
+   const group = read()!;
+   scope.insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"></div>');
+   assert.equal(read(), undefined);
+   await assert.rejects(saveSlides(group, [0]), /changed/);
+   scope.lastElementChild!.remove();
+   Object.defineProperty(image, 'currentSrc', { value: 'https://pbs.twimg.com/media/new.jpg' });
+   await assert.rejects(localBlob(group, 0), /changed/);
+   const next = read()!;
+   scope.remove();
+   await assert.rejects(saveSlides(next, [0]), /changed/);
+   assert.deepEqual(calls, []);
+});
+
+test('missing native media and video posters cannot substitute for the loaded post', context => {
+   const { scope, read } = fixture(context);
+   const media = [{ type: 'photo' }, { type: 'video' }];
+   const entities = { tweets: { entities: { 10: { extended_entities: { media } } } } };
+   const store = { getState: () => ({ entities }) };
+   Object.assign(scope.closest('main')!, { __reactFiber$test: { memoizedProps: { value: { store } } } });
+   assert.equal(read(), undefined);
+   media.shift();
+   assert.equal(read(), undefined);
+});
+
+test('unreadable pixels and cache misses never trigger a transfer', async context => {
+   const { read, canvas, calls, window } = fixture(context);
+   canvas.getImageData = () => { throw new Error('tainted'); };
+   Object.assign(window, { caches: { match: async (url: string) => { calls.push(url); } } });
+   assert.equal(read(), undefined);
+   await new Promise(resolve => setImmediate(resolve));
+   assert.equal(read(), undefined);
+   assert.deepEqual(calls, ['https://pbs.twimg.com/media/a.jpg?name=small']);
+});
+
+test('video requires full native buffering and a complete matching cached MP4', async context => {
+   const { scope, read, calls, window } = fixture(context);
+   scope.insertAdjacentHTML('beforeend', '<div data-testid="videoPlayer"><video></video></div>');
+   const video = scope.querySelector('video')!;
+   let end = 9;
+   let status = 206;
+   const src = 'https://video.twimg.com/clip.mp4';
+   const blob = new Blob(['movie'], { type: 'video/mp4' });
+   Object.defineProperties(video, {
+      currentSrc: { value: src }, readyState: { value: 4 }, duration: { value: 10 },
+      buffered: { value: { length: 1, start: () => 0, end: () => end } },
+   });
+   Object.assign(window, { caches: { match: async (url: string) => {
+      calls.push(url);
+      return { url, status, headers: new Map(), blob: async () => blob };
+   } } });
+   assert.equal(read(), undefined);
+   assert.deepEqual(calls, []);
+   end = 10;
+   assert.equal(read(), undefined);
+   await new Promise(resolve => setImmediate(resolve));
+   assert.equal(read(), undefined);
+   end = 0;
+   assert.equal(read(), undefined);
+   status = 200;
+   end = 10;
+   assert.equal(read(), undefined);
+   await new Promise(resolve => setImmediate(resolve));
+   const group = read()!;
+   assert.equal(await localBlob(group, 1), blob);
+   end = 3;
+   await assert.rejects(saveSlides(group, [0]), /changed/);
+   assert.deepEqual(calls, [src, src]);
 });

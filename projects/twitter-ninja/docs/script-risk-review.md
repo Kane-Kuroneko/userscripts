@@ -1,8 +1,55 @@
-# Twitter Ninja 1.0.4 本地阅读分支风险复审
+# Twitter Ninja 1.2.0 风险复审
 
-本次正式包中发现一个显式网络入口，供手动保存和复制图片共用。未发现脚本主动提交 X 账号动作、请求 X 业务接口或向统计服务发送点击日志。**仍有三类可核实的风险**，分别是同页交互进入官方监听范围、浏览和下载产生额外媒体流量、网页脚本与 X 自动化规则存在适用范围上的不确定性。
+## 当前构建的媒体保存复核
+
+**下载和复制只使用 X 原生帖子中已加载且本地可读的整组媒体。** 旧包 e5659d7 的保存和复制会向 CDN 另发 GET。现已移除该请求、请求调度、GM.xmlHttpRequest 权限及两条 @connect。下方 e5659d7 的网络行为和测试数据仅作为修复前记录。
+
+| 场景 | 当前代码和证据 |
+| --- | --- |
+| 判定整组 | 仅从 main 内的原生帖子和独立引用卡注册。对照可用的帖子实体数量，检查组内占位、来源和加载状态。抽屉与画廊按帖子、数量、媒体种类与标识匹配原生组。单项保存和复制同样受整组条件约束。[原生组](../features/media-save/local.ts#L86) · [挂载与订阅](../features/media-save/timeline.tsx#L22) |
+| 图片 | 检查实际加载来源、完成状态、尺寸和画布可读性。可读像素按页面加载尺寸导出 PNG。跨域限制下仅接受同一资源的可读本地缓存文件。下载选择条用现有图片绘制缩略图。[图片检查](../features/media-save/local.ts#L23) · [导出](../features/media-save/local.ts#L146) · [选择条](../features/media-save/SaveButton.tsx#L23) |
+| 视频和动图 | 要求实际 MP4 来源、有限时长、连续缓冲覆盖全片以及对应的 Cache Storage 完整文件。缓存检查拒绝重定向、分段响应、空文件及不符的类型。仅有封面、播放器地址、流媒体或浏览器内部 HTTP 缓存时无法导出。[缓存检查](../features/media-save/local.ts#L47) |
+| 保存交接 | 点击后及批次中重新核验整个原生组。来源变化或节点移除会阻止后续交接。支持的管理器接收 Blob，兼容路径由用户点击本地 Blob 链接。单独关闭画廊时，已启动的本地批次仍可继续。浏览画廊、播放和用户主动打开原图仍可加载远程媒体。[重新核验](../features/media-save/local.ts#L137) · [保存](../features/gallery/download.ts#L12) · [打开原图](../features/gallery/Gallery.tsx#L179) |
+
+正式包 234,942 字节，SHA-256 为 `9e3e220a6ff4dbcb14c255b7c42fc7f7c474e9ae1bb4c8f7411cd891658f8306`。第 25–28 行声明四项权限，第 2294 行查询本地缓存，第 2460 行调用 GM.download，第 2596 行生成本地 Blob 链接。类型检查、21 项测试、8 种语言离线冒烟以及[发布检查](../release/prepare.ts#L26)通过。
+
+Chrome Beta 通过 BrowserMCP 打开本地合成页，使用真实渲染的两张 160 × 120 图片、模拟的媒体地址和 GM 接口。第二张未就绪时按钮数为 0。两张就绪后点击逐个保存，模拟管理器分别收到 906 字节和 915 字节的 PNG Blob。移除第一张图片的来源后按钮数恢复为 0。该标签页请求记录只含本地页面和浏览器扩展资源。未在真实账号上验证 CDN 的跨域读取权限、缓存命中率和管理器磁盘写入。
+
+## 修复前记录 · e5659d7
+
+**在 e5659d7 中未发现 Ninja 自动提交账号互动或主动制造浏览量的实现。** 已确认脚本会随 X 页面变化更新控件，点击一次全部下载可触发多个媒体请求，切回已暂停的视频也会再次请求播放。X 的公开规则明确涉及网页脚本。现有前端证据无法确定账号被误判的概率，也无法认定一次具体处置属于误判。
 
 X 将 “Use non-API-based forms of automation, such as scripting the X website” 列入禁止项。本分支读取页面状态、改动 DOM，并可在一次用户操作后依次保存多项媒体。规则没有为此实现提供明确许可，无法由客户端代码确定平台是否采取账号措施，也没有证据表明调整等待分布可以降低这种风险。[X 自动化规则](https://help.x.com/en/rules-and-policies/x-automation)
+
+### 源码与正式包复核
+
+本轮通过 BrowserMCP 在 Chrome Beta 直接核对两份 X 帮助中心原文。前端实现依据本分支保存的 [2026-12-21 官方 JS 摘录和请求样本](./x-official-telemetry-reaudit.jsonl)。本轮未重新抓取线上 JS，也未进行账号操作。以下按对用户操作的影响排序。
+
+### 1. 网页脚本的规则适用范围
+
+脚本在顶层页面加载后安装观察器。正文节点或指定属性变化时，脚本合并到动画帧内检查页面，再读取已加载实体、更新作者简介与关注标记、挂载或移除保存控件。关闭抽屉功能后，媒体控件仍会按阅读页面条件更新。此路径没有自动翻页、加载下一批帖子或执行关注动作。X 的自动化规则明确列举网页脚本，未对这组本地阅读功能逐项定性。[启动](../index.tsx#L50) · [更新调度](../app/features.ts#L49) · [页面实体](../platform/x/page-runtime.ts#L16) · [控件挂载](../features/media-save/timeline.tsx#L22) · [自动化规则](https://help.x.com/en/rules-and-policies/x-automation)
+
+### 2. 关闭画廊后，多文件保存仍可继续
+
+时间线多文件入口先展开选择条。用户点击逐个保存或画廊的全部下载后，脚本为当前媒体组构造任务列表，逐项等待保存完成。关闭画廊只清空展示状态，关闭缩略条也只改变显示状态。只要原文档仍在运行，保存循环可在界面关闭后发起下一项请求。兼容模式下，取消文件确认框会抛出 AbortError 并中断该批次。[选择条](../features/media-save/SaveButton.tsx#L97) · [全部下载](../features/gallery/Gallery.tsx#L204) · [画廊关闭](../features/gallery/reaxel.ts#L32) · [逐项保存](../features/gallery/download.ts#L17) · [确认框取消](../features/media-save/save.ts#L40)
+
+同一文档按完整下载 URL 复用尚未完成的传输，结束后移除记录。已下载标记仅改变按钮显示，允许再次保存。某项返回 429 会使当前循环退出，已单独排队的其他任务仍可运行。未见自动重试或跨帖批量抓取入口。这里能确认的是额外媒体流量，无法从首页请求样本推导出 CDN 请求对应的账号或浏览量。[按钮状态](../features/media-save/SaveButton.tsx#L120) · [传输队列与响应处理](../features/gallery/download.ts#L33) · [N01](./x-official-telemetry-reaudit.jsonl#L143)
+
+### 3. 手动暂停后切回视频，播放器会再次尝试播放
+
+从时间线进入画廊时只复制播放进度。首次选中后，播放器保留在文档中。切走会暂停，切回时 active 再次生效，元数据就绪后 begin() 会走到 play()，没有保留用户手动暂停的意图。切换浏览器标签页时，播放器也没有依据文档可见性主动暂停的逻辑。浏览器可能拒绝播放。普通视频播放结束后没有自动切到下一条的处理，动图设置为静音循环。[读取进度](../features/gallery/open.ts#L34) · [保留播放器](../features/gallery/Gallery.tsx#L258) · [播放和清理](../features/gallery/Player.tsx#L60) · [循环和结束处理](../features/gallery/Player.tsx#L175)
+
+X 的页面活跃模块检查文档内视频，并按开关记录活跃和空闲时长。时间线停留与已看记录另有帖子 ID 和可见性处理。归档样本没有把 Ninja 播放、页面活跃、帖子曝光和公开浏览量串成一条因果链。无法据此认定重复计数或虚假浏览。[L08–L09](./x-official-telemetry-reaudit.jsonl#L123) · [L10–L17](./x-official-telemetry-reaudit.jsonl#L125)
+
+### 4. 键盘操作可能同时影响底层页面
+
+抽屉和画廊声明了模态语义，并锁定页面滚动。打开时未见把焦点移入对话框、限制 Tab 范围或使底层 X 页面失去交互能力的代码。画廊处理方向键等少数按键，播放器遇到焦点位于按钮或链接上的空格键会直接返回。若焦点留在底层按钮，用户按键可能仍作用于原控件。尚无实测证据表明发生过误点赞、误转发或其他账号操作。[抽屉](../features/drawer/index.tsx#L205) · [画廊快捷键](../features/gallery/Gallery.tsx#L86) · [空格键](../features/gallery/Player.tsx#L99) · [滚动锁定](../style.less#L127)
+
+### 5. 虚假互动与正式包核对
+
+X 真实性规则的 Engagement Spam 条款涉及操纵流量、协调放大浏览量和自动引流等行为。抽屉中的点赞、转发、浏览量和书签是展示元素。回复链接只携带目标帖子 ID，提交由用户在 X 完成。抽屉内容来自已加载实体及页面节点。未发现模拟点击、自动提交、写入已看列表、自动刷新或多账号协同逻辑。[X 真实性规则](https://help.x.com/en/rules-and-policies/authenticity) · [互动区](../features/drawer/index.tsx#L117) · [内容来源](../features/drawer/page.ts#L36)
+
+本地 dist/publication/twitter-ninja.user.js 的版本、字节数和 SHA-256 与下文构建记录一致。第 29 行是权限声明，第 2142 行是唯一的 GM.xmlHttpRequest 调用，第 2174 行将 Blob 交给下载管理器，第 4101 行为回复链接。第 36–41 行声明的六个外部依赖未在本轮逐行审查。下文测试与合成页面结果沿用上轮记录。
 
 ## 官方 URL 与可信判断复审
 
@@ -19,7 +66,7 @@ X 将 “Use non-API-based forms of automation, such as scripting the X website�
 | [K01–L04，点击与时序](./x-official-telemetry-reaudit.jsonl#L104) | 移除程序生成的下载点击。媒体按钮只处理注册按钮的 click，不再取消四类按下和抬起事件。关闭缩略条后不再拦截下一次点击。手动保存共用已校验的文件，支持时由 GM.download 接收 Blob。兼容模式显示下载和关闭选项，取消时停止当前批次。浏览器最终是否写入磁盘无法由用户点击本身确认。[保存](../features/media-save/save.ts#L14) · [管理器支持范围](https://www.tampermonkey.net/documentation.php?locale=zh&q=GM_download) |
 | [L05–L17，活跃与停留](./x-official-telemetry-reaudit.jsonl#L120) | 阅读时锁定底层滚动。抽屉只显示视频封面或播放按钮。画廊切换和关闭时移除旧的媒体加载及定位回调。官方时间线仍在同一文档，无法确定遮罩下的曝光计时结果。[画廊](../features/gallery/Gallery.tsx#L258) · [播放器](../features/gallery/Player.tsx#L58) |
 
-## 逐项核对
+## e5659d7 逐项核对
 
 下表中 M、C 后接的数字是本次官方静态文件中的 UTF-16 字符偏移，从零计。E 编号对应上一轮 Chrome Beta 审查附件。官方源码中的条件路径仅证明实现存在，实际触发取决于页面状态、功能开关和具体事件。
 
@@ -47,11 +94,11 @@ X 将 “Use non-API-based forms of automation, such as scripting the X website�
 
 M 564270 对应旧 E016，当前文本仍有 `let i=Date.now(),n={_category_:t,format_version:2,triggered_on:i,...r}` 和 `client_event_sequence_number:e`。C 70539 有 `referrer:e,controller_data:e&&t?.details?.timelinesDetails?.controllerData`。旧证据按 E 编号加 4 定位到原工作区 `projects/twitter-ninja/docs/x-official-telemetry-evidence.jsonl` 的行号。
 
-## 延迟与验证记录
+## e5659d7 延迟与验证记录
 
 - [随机等待](../core/timing.ts)对两次均匀采样取平均，映射到闭区间并取整。手动传输 220–480 ms，鼠标悬浮 200–300 ms，拖动进度后的误触保护 320–440 ms，关闭抽屉 180–220 ms，提示条 3.8–4.6 秒，兼容模式下载点击后 Blob 地址释放 4–5 秒。区间来自交互设计，未用真人行为样本校准。
 - 网络超时为 120 秒。纯 CSS 动画时长、媒体进度单位及语言选择组件内部的事件循环调度属于独立机制。正式包中的 `react-select-search` 还包含可选的异步选项防抖，本项目提供本地选项，未设置 `getOptions`。
-- 当前构建包 231,352 字节，SHA-256 为 `475d17d9e9e31dfef79dfa4936a16b64a74e4d4a6f16bc8d7c175bc843363ad3`。类型检查、18 个单元测试、8 种语言离线冒烟与发布检查通过。发布检查拒绝脚本调用 click、dispatchEvent 和构造键鼠输入事件。[发布检查](../release/prepare.ts#L26)
+- e5659d7 构建包 231,352 字节，SHA-256 为 `475d17d9e9e31dfef79dfa4936a16b64a74e4d4a6f16bc8d7c175bc843363ad3`。类型检查、18 个单元测试、8 种语言离线冒烟与发布检查通过。发布检查拒绝脚本调用 click、dispatchEvent 和构造键鼠输入事件。[发布检查](../release/prepare.ts#L26)
 - Chrome Beta 本地合成页面使用模拟 GM 接口。单次保存记录一次匿名传输入口调用、一次 Blob 交接、一次记录写入，页面观察到零次合成点击。模拟旧版时出现本地下载确认框，Esc 取消后无额外交接及记录，原页面按钮可点击。测试了长文展开、简介链接、画廊切换和 Esc 关闭。外部媒体由测试页 CSP 阻止，实际 CDN 传输、管理器落盘、官方账号操作和服务端判定未实测。
 
 ### 改造前基线 7e7c566

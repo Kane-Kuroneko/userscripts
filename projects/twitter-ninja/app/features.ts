@@ -48,7 +48,7 @@ function decorateAuthors(active: boolean) {
 
 export async function installFeatures() {
    await downloadHistory.load();
-   const updateMedia = installMediaSave();
+   const updateMedia = installMediaSave(() => schedule());
    const updateReader = installDrawerNavigation();
    const settings = reaxel_Settings.store;
    let frame = 0;
@@ -73,7 +73,7 @@ export async function installFeatures() {
       subtree: true, childList: true, attributes: true,
       attributeFilter: ['href', 'src', 'srcset', 'hidden', 'inert', 'aria-hidden', 'aria-modal', 'data-testid'],
    });
-   for (const event of ['load', 'loadedmetadata', 'emptied', 'error', 'fullscreenchange', 'enterpictureinpicture', 'leavepictureinpicture']) {
+   for (const event of ['load', 'loadstart', 'progress', 'suspend', 'canplaythrough', 'durationchange', 'loadedmetadata', 'emptied', 'error', 'fullscreenchange', 'enterpictureinpicture', 'leavepictureinpicture']) {
       document.addEventListener(event, schedule, true);
    }
    // Navigation API covers same-document transitions without patching X history methods.

@@ -1,6 +1,6 @@
 import { articleId, quoteCardOf, quotedId } from '../drawer/tweet-target';
 import { loadedEntities } from '../../platform/x/page-runtime';
-import { canSave, collectSlides, indexInScope, mergeSlides, nestedStatusId, quotedStatusId, slidesFromEntity, tweetIdFromHref, type GallerySlide } from './media';
+import { hasMediaUrl, collectSlides, indexInScope, mergeSlides, nestedStatusId, quotedStatusId, slidesFromEntity, tweetIdFromHref, type GallerySlide } from './media';
 import { continuationTime } from './playback';
 import { reaxel_Gallery } from './reaxel';
 
@@ -23,7 +23,7 @@ export function openGalleryFrom(target: Element, dismissDrawer = false): OpenedM
    const tweetId = quote ? fromQuote || linked || quotedIdFromStatus(parentId) : linked || parentId;
    const ready = completeSlides(tweetId, slides);
    const index = indexInScope(scope, target);
-   if (!ready[index] || !canSave(ready[index])) return null;
+   if (!ready[index] || !hasMediaUrl(ready[index])) return null;
    reaxel_Gallery.open(ready, index, tweetId, resumeAt, dismissDrawer);
    return {
       tweetId,
@@ -38,7 +38,7 @@ function continuationFrom(target: Element): number {
 }
 
 function needsFile(slides: readonly GallerySlide[]) {
-   return slides.some(slide => slide.kind !== 'photo' && !canSave(slide));
+   return slides.some(slide => slide.kind !== 'photo' && !hasMediaUrl(slide));
 }
 
 /** Read the loaded MP4 variants only when the visible group lacks a file. */
@@ -62,7 +62,7 @@ function readEntitySlides(tweetId: string): GallerySlide[] {
    try {
       const selected = selectTweet(tweetId);
       const slides = slidesFromEntity(selected);
-      if (slides.some(slide => slide.kind !== 'photo' && canSave(slide))) return slides;
+      if (slides.some(slide => slide.kind !== 'photo' && hasMediaUrl(slide))) return slides;
       const nested = nestedStatusId(selected);
       if (!nested || nested === tweetId) return slides;
       const inner = slidesFromEntity(selectTweet(nested));

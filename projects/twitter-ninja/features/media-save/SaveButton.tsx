@@ -9,29 +9,34 @@ import { Check, Download } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { t } from '../../i18n';
 import { showToast } from '../../services/toast.service';
-import { canSave, type GallerySlide } from '../gallery/media';
 import { bindSaveAction } from './activate';
 import { downloadHistory } from './history';
 import { mediaIdentity } from './name';
 import { saveMode } from './plan';
 import { saveMedia } from './save';
-import type { SavePack } from './locate';
+import { requireCurrent, type LocalFile, type LocalGroup } from './local';
 import './style.less';
 
-const kindKey = (kind: GallerySlide['kind']): 'kindVideo' | 'kindGif' | 'kindPhoto' => kind === 'video' ? 'kindVideo' : kind === 'gif' ? 'kindGif' : 'kindPhoto';
+const recorded = (file: LocalFile, ids: readonly string[]) => ids.includes(mediaIdentity(file.src));
 
-const recorded = (slide: GallerySlide, ids: readonly string[]) => {
-   const id = mediaIdentity(slide.downloadUrl) || mediaIdentity(slide.thumb) || mediaIdentity(slide.full);
-   return !!id && ids.includes(id);
-};
+// Reuse the native image pixels. An <img src> here could cause another request when opening the tray.
+function Tile({ file, position }: { file: LocalFile; position: number }) {
+   const ref = useRef<HTMLCanvasElement>(null);
+   useLayoutEffect(() => {
+      const image = file.node;
+      if (!(image instanceof HTMLImageElement) || !image.complete || image.currentSrc !== file.src) return;
+      const { naturalWidth: width, naturalHeight: height } = image;
+      const size = Math.min(width, height);
+      if (size) ref.current?.getContext('2d')?.drawImage(image, (width - size) / 2, (height - size) / 2, size, size, 0, 0, 48, 48);
+   }, [file]);
+   return file.node instanceof HTMLImageElement ? <canvas ref={ref} width={48} height={48} /> : <span>{position}</span>;
+}
 
-export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: number; place: 'top' | 'bottom'; source: () => Promise<SavePack>; preview?: () => GallerySlide[] }) => {
+export const MediaSave = reaxper(({ group, place }: { group: LocalGroup; place: 'top' | 'bottom' }) => {
    const root = useRef<HTMLDivElement>(null);
    const tray = useRef<HTMLDivElement>(null);
    const [open, setOpen] = useState(false);
    const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
-   const [pack, setPack] = useState<SavePack | null>(null);
-   const [busy, setBusy] = useState(false);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
 
    useLayoutEffect(() => {
@@ -75,15 +80,10 @@ export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: numb
       };
    }, [open]);
 
-   const save = async (indexes: number[], current: SavePack) => {
-      const jobs = indexes.filter(index => current.slides[index] && canSave(current.slides[index]));
-      if (!jobs.length) {
-         showToast(t('nothingToSave'));
-         return;
-      }
-      setSaving({ done: 1, total: jobs.length });
+   const save = async (indexes: number[]) => {
+      setSaving({ done: 1, total: indexes.length });
       try {
-         await saveMedia(current, jobs, (done, total) => setSaving({ done, total }));
+         await saveMedia(group, indexes, (done, total) => setSaving({ done, total }));
          showToast(t('savedFile'));
          setOpen(false);
       } catch (error) {
@@ -94,57 +94,52 @@ export const MediaSave = reaxper(({ hint, place, source, preview }: { hint: numb
       }
    };
 
-   const onPill = async () => {
-      if (busy || saving) return;
-      if (open) {
+   const onPill = () => {
+      if (saving) return;
+      try {
+         requireCurrent(group);
+      } catch {
          setOpen(false);
+         showToast(t('nothingToSave'));
          return;
       }
-      setBusy(true);
-      try {
-         const next = await source();
-         setPack(next);
-         if (saveMode(next.slides.length) === 'direct') {
-            const ready = next.slides.map((slide, index) => canSave(slide) ? index : -1).filter(index => index >= 0);
-            await save(ready, next);
-            return;
-         }
-         setOpen(true);
-      } catch {
-         showToast(t('failed', { action: t('download') }));
-      } finally {
-         setBusy(false);
-      }
+      if (saveMode(group.files.length) === 'direct') void save([0]);
+      else setOpen(!open);
    };
 
    const recordedIds = downloadHistory.store.ids;
-   const slides = pack?.slides.length ? pack.slides : preview?.() ?? [];
-   const marked = slides.length > 0 && slides.every(slide => recorded(slide, recordedIds));
-   const count = slides.length || hint;
+   const { files } = group;
+   const marked = files.every(file => recorded(file, recordedIds));
+   const count = files.length;
    const label = saving ? t('downloading', { n: saving.done, total: saving.total }) : marked ? t('downloaded') : t('download');
 
    return (
       <div className="tn-save" data-place={place} ref={root}>
-         <button type="button" className="tn-save-pill" data-saved={marked && !saving ? 'true' : 'false'} aria-expanded={open} aria-label={label} title={`Twitter Ninja · ${label}`} disabled={busy || saving !== null} ref={node => bindSaveAction(node, () => void onPill())}>
+         <button type="button" className="tn-save-pill" data-saved={marked && !saving ? 'true' : 'false'} aria-expanded={open} aria-label={label} title={`Twitter Ninja · ${label}`} disabled={saving !== null} ref={node => bindSaveAction(node, onPill)}>
             {marked && !saving ? <Check size={15} /> : <Download size={15} />}
             <span>{saving ? t('downloading', { n: saving.done, total: saving.total }) : marked ? t('downloaded') : count > 1 ? `${t('download')} ${count}` : t('download')}</span>
          </button>
          {open && anchor && createPortal(
             <div className="tn-save-tray" role="group" aria-label={t('download')} ref={tray} style={{ top: anchor.top, left: anchor.left, transform: place === 'bottom' ? 'translateY(-100%)' : undefined }}>
-               {slides.map((slide, index) => (
-                  <button
-                     key={`${slide.thumb || slide.downloadUrl}-${index}`}
-                     type="button"
-                     className="tn-save-tile"
-                     data-saved={recorded(slide, recordedIds) ? 'true' : 'false'}
-                     disabled={!canSave(slide) || saving !== null}
-                     aria-label={recorded(slide, recordedIds) ? `${t('downloaded')} ${t('saveItem', { kind: t(kindKey(slide.kind)), n: index + 1 })}` : t('saveItem', { kind: t(kindKey(slide.kind)), n: index + 1 })}
-                     ref={node => bindSaveAction(node, () => { if (pack) void save([index], pack); })}
-                  >
-                     {slide.thumb ? <img src={slide.thumb} alt="" /> : <span>{t(kindKey(slide.kind))}</span>}
-                  </button>
-               ))}
-               <button type="button" className="tn-save-each" disabled={saving !== null} ref={node => bindSaveAction(node, () => { if (pack) void save(slides.map((_, item) => item), pack); })}>
+               {files.map((file, index) => {
+                  const kind = t(file.kind === 'photo' ? 'kindPhoto' : 'kindVideo');
+                  const saved = recorded(file, recordedIds);
+                  const itemLabel = t('saveItem', { kind, n: index + 1 });
+                  return (
+                     <button
+                        key={file.src + index}
+                        type="button"
+                        className="tn-save-tile"
+                        data-saved={saved ? 'true' : 'false'}
+                        disabled={saving !== null}
+                        aria-label={saved ? t('downloaded') + ' · ' + itemLabel : itemLabel}
+                        ref={node => bindSaveAction(node, () => void save([index]))}
+                     >
+                        <Tile file={file} position={index + 1} />
+                     </button>
+                  );
+               })}
+               <button type="button" className="tn-save-each" disabled={saving !== null} ref={node => bindSaveAction(node, () => void save(files.map((_, item) => item)))}>
                   {t('saveEach')}
                </button>
             </div>,

@@ -44,8 +44,16 @@ async function verify(locale: Locale) {
       window.HTMLElement.prototype.scrollIntoView = () => {};
       const forbidden = () => { failures.push('Unexpected transport or account action'); };
       const writes: string[] = [];
+      const canvas = { drawImage() {}, getImageData() {} };
+      Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => canvas });
+      const mp4 = 'https://video.twimg.com/id.mp4';
+      const cached = new window.Blob(['video'], { type: 'video/mp4' });
+      const caches = { match: async (url: string) => {
+         assert.equal(url, mp4);
+         return { url, status: 200, headers: new Map(), blob: async () => cached };
+      } };
       Object.assign(window, {
-         fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
+         caches, fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
          GM: {
             getValue: async (key: string) => key.endsWith('history') ? '[]' : JSON.stringify({
                autoBlockEnabled: true, autoBlockMutualBlockers: true, aiAutoEvaluate: true, aiEnabled: true,
@@ -66,15 +74,16 @@ async function verify(locale: Locale) {
          return { entities: { users: { entities: { 1: profile } }, tweets: { entities: tweets } } };
       } };
       Object.assign(find('main'), { __reactFiber$fixture: { memoizedProps: { value: { store } } } });
-      find('article').insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img></div><div data-testid="videoPlayer"><video></video></div>');
+      find('article').insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img></div><div data-testid="videoPlayer" hidden><video></video></div>');
       const image = find('img');
       const video = find('video');
       Object.defineProperties(image, {
          currentSrc: { value: 'https://pbs.twimg.com/media/id?name=small&format=png' },
-         naturalWidth: { value: 160 }, complete: { value: true },
+         naturalWidth: { value: 160 }, naturalHeight: { value: 100 }, complete: { value: false, configurable: true },
       });
       Object.defineProperties(video, {
-         currentSrc: { value: 'blob:https://x.com/stream', configurable: true }, readyState: { value: 2 },
+         currentSrc: { value: 'blob:https://x.com/stream', configurable: true }, readyState: { value: 2, configurable: true },
+         duration: { value: 8 }, buffered: { value: { length: 1, start: () => 0, end: () => 8 } },
          play: { value: forbidden }, pause: { value: forbidden },
       });
       for (const source of libraries) window.eval(source);
@@ -82,6 +91,10 @@ async function verify(locale: Locale) {
       await settle();
       assert.equal(find('.tn-badge').textContent, translate(locale, 'blocksYou'));
       assert.equal(find('.tn-signature').textContent, 'Loaded bio');
+      assert.equal(document.querySelector('.tn-save-pill'), null);
+      Object.defineProperty(image, 'complete', { value: true });
+      image.dispatchEvent(new window.Event('load'));
+      await settle();
       assert.equal(find('.tn-save-pill span').textContent, translate(locale, 'download'));
       const clicks: string[] = [];
       document.addEventListener('click', event => {
@@ -128,8 +141,15 @@ async function verify(locale: Locale) {
       await settle();
       assert.equal(document.querySelector(panel), null);
       assert.equal(window.location.pathname, '/fixture/status/10');
-      Object.defineProperty(video, 'currentSrc', { value: 'https://video.twimg.com/id.mp4' });
+      video.closest('div')!.hidden = false;
+      await settle();
+      assert.equal(document.querySelector('.tn-save-pill'), null);
+      Object.defineProperty(video, 'currentSrc', { value: mp4 });
       video.dispatchEvent(new window.Event('loadedmetadata'));
+      await settle();
+      assert.equal(document.querySelector('.tn-save-pill'), null);
+      Object.defineProperty(video, 'readyState', { value: 4 });
+      video.dispatchEvent(new window.Event('progress'));
       await settle();
       assert.ok(find('.tn-save-pill span').textContent?.endsWith(' 2'));
       if (locale === 'en') {
@@ -140,6 +160,17 @@ async function verify(locale: Locale) {
          await settle();
          assert.equal(find('.tn-gallery-count').textContent, '1 / 2');
          assert.equal(document.querySelector('#twitter-ninja-root video'), null);
+         assert.ok(find('.tn-gallery-tools').textContent?.includes('Download'));
+         assert.ok(find('.tn-drawer-content .tn-save-pill'));
+         Object.defineProperty(image, 'complete', { value: false });
+         image.dispatchEvent(new window.Event('error'));
+         await settle();
+         assert.equal(document.querySelector('.tn-save-pill'), null);
+         assert.equal(find('.tn-gallery-tools').textContent?.includes('Download'), false);
+         Object.defineProperty(image, 'complete', { value: true });
+         image.dispatchEvent(new window.Event('load'));
+         await settle();
+         assert.ok(find('.tn-gallery-tools').textContent?.includes('Download'));
          const editor = document.createElement('textarea');
          document.body.append(editor);
          editor.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -193,19 +224,20 @@ async function verify(locale: Locale) {
          find('#layers').remove();
          await settle();
          assert.equal(document.querySelectorAll('.tn-save-pill').length, 1);
-         video.hidden = true;
+         video.closest('div')!.hidden = true;
          await settle();
          assert.equal(find('.tn-save-pill span').textContent, 'Download');
          image.setAttribute('aria-hidden', 'true');
          await settle();
          assert.equal(document.querySelector('.tn-save-pill'), null);
          image.removeAttribute('aria-hidden');
-         video.hidden = false;
+         video.closest('div')!.hidden = false;
          await settle();
          original.insertAdjacentHTML('beforeend', '<div data-testid="quoteTweet"><div data-testid="tweetPhoto"><img id="nested"></div></div>');
          Object.defineProperties(find('#nested'), {
-            currentSrc: { value: 'https://pbs.twimg.com/media/nested.jpg' }, complete: { value: true }, naturalWidth: { value: 42 },
+            currentSrc: { value: 'https://pbs.twimg.com/media/nested.jpg' }, complete: { value: true }, naturalWidth: { value: 42 }, naturalHeight: { value: 42 },
          });
+         find('#nested').insertAdjacentHTML('beforebegin', '<a href="/fixture/status/55"><time>1h</time></a>');
          await settle();
          assert.equal(original.querySelectorAll('.tn-save-pill').length, 2);
          assert.equal(find('[data-testid="quoteTweet"] .tn-save-pill span').textContent, 'Download');
