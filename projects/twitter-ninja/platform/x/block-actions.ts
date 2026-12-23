@@ -1,5 +1,6 @@
 import { getCurrentUserId } from './auth';
-import { pageContext, pageModules } from './page-runtime';
+import { runtime } from './page-bridge';
+import { scriptDispatch } from './runtime-catalog';
 
 export function xActionError(action: string, cause: unknown) {
    const error = cause as { status?: number; statusCode?: number; code?: number; message?: string; errors?: { code?: number; message?: string }[]; response?: { status?: number; data?: { errors?: { code?: number; message?: string }[] } } } | null;
@@ -11,8 +12,12 @@ export function xActionError(action: string, cause: unknown) {
 }
 
 export function blockActions() {
-   const { store } = pageContext();
-   const users = pageModules()(41738)?.Ay;
+   const found = runtime();
+   const { store } = found;
+   if (!found.catalog.users || found.catalog.ambiguous.includes('users')) throw Error('X block actions unavailable');
+   const users = found.catalog.users.slot === 'root'
+      ? found.load(/^\d+$/.test(found.catalog.users.id) ? Number(found.catalog.users.id) : found.catalog.users.id)
+      : found.load(/^\d+$/.test(found.catalog.users.id) ? Number(found.catalog.users.id) : found.catalog.users.id)?.[found.catalog.users.slot];
    if (!['select', 'fetchOneIfNeeded', 'block', 'unblock'].every(key => typeof users?.[key] === 'function')) throw Error('X block actions unavailable');
    const read = (id: string): boolean | undefined => {
       const user = users.select(store.getState(), id);
@@ -29,16 +34,20 @@ export function blockActions() {
          const viewer = getCurrentUserId();
          if (!viewer || id === viewer || !/^\d+$/.test(id)) throw Error('Invalid block target');
          if (read(id) === undefined) {
-            try { await store.dispatch(users.fetchOneIfNeeded(id)); }
+            try { await scriptDispatch(store, users.fetchOneIfNeeded(id)); }
             catch (error) { throw xActionError('X · user lookup', error); }
          }
          const previous = read(id);
          if (previous === undefined || getCurrentUserId() !== viewer || !valid()) throw Error('X block target unavailable');
          if (previous !== blocked) {
-            try { await store.dispatch(blocked ? users.block(id, {}) : users.unblock(id, {})); }
+            try { await scriptDispatch(store, blocked ? users.block(id, {}) : users.unblock(id, {})); }
             catch (error) { throw xActionError(blocked ? 'X · block' : 'X · unblock', error); }
          }
          return read(id) === blocked;
       },
    };
+}
+
+export async function setUserBlocked(id: string, blocked: boolean, valid: () => boolean = () => true) {
+   return blockActions().set(id, blocked, valid);
 }

@@ -1,0 +1,90 @@
+[data-tn-save-box] { position: relative; }
+
+.tn-media { position: relative; }
+
+.tn-save-host {
+   position: absolute;
+   inset: 0;
+   z-index: 3;
+   pointer-events: none;
+}
+
+.tn-save {
+   position: absolute;
+   z-index: 3;
+   inset-inline-end: 8px;
+   display: flex;
+   pointer-events: none;
+}
+
+.tn-save[data-place="bottom"] { inset-block-end: 8px; }
+.tn-save[data-place="top"] { inset-block-start: 8px; }
+
+.tn-save-pill,
+.tn-save-tile,
+.tn-save-each { pointer-events: auto; }
+
+.tn-save-pill {
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;
+   height: 32px;
+   padding: 0 10px 0 8px;
+   border: 0;
+   border-radius: 999px;
+   background: rgba(15, 20, 25, .75);
+   color: #fff;
+   font: 600 12px/1 system-ui, sans-serif;
+   cursor: pointer;
+   backdrop-filter: blur(8px);
+}
+
+.tn-save-pill:hover { background: rgba(15, 20, 25, .9); }
+.tn-save-pill[data-saved='true'] { background: rgba(29, 155, 240, .88); }
+.tn-save-pill:disabled { opacity: .65; cursor: progress; }
+
+.tn-save-tray {
+   position: fixed;
+   z-index: 100001;
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: flex-end;
+   gap: 6px;
+   width: max-content;
+   max-width: 220px;
+   padding: 6px;
+   border-radius: 14px;
+   background: rgba(15, 20, 25, .88);
+   box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+
+.tn-save-tile {
+   width: 48px;
+   height: 48px;
+   padding: 0;
+   overflow: hidden;
+   border: 0;
+   border-radius: 8px;
+   background: rgba(255, 255, 255, .08);
+   color: #fff;
+   cursor: pointer;
+}
+
+.tn-save-tile img { width: 100%; height: 100%; object-fit: cover; }
+.tn-save-tile span { display: grid; width: 100%; height: 100%; place-items: center; font: 600 11px/1 system-ui, sans-serif; }
+.tn-save-tile[data-saved='true'] { box-shadow: inset 0 0 0 2px #1d9bf0; }
+.tn-save-tile:disabled { opacity: .4; cursor: default; }
+
+.tn-save-each {
+   flex: 1 0 100%;
+   height: 28px;
+   border: 0;
+   border-radius: 8px;
+   background: transparent;
+   color: #fff;
+   font: 600 12px/1 system-ui, sans-serif;
+   cursor: pointer;
+}
+
+.tn-save-each:hover { background: rgba(255, 255, 255, .08); }
+.tn-save-each:disabled { opacity: .5; cursor: progress; }

@@ -1,6 +1,7 @@
 /**
  * 抽屉视图
- * 原帖保留 X 的真实 DOM（媒体、引用卡、富文本），操作栏由 React 接管；
+ * 原帖保留 X 的真实 DOM（媒体、引用卡、富文本）。克隆没有 React 监听：
+ * 操作栏、引用、链接和翻译按钮由抽屉接管，翻译点击转回官方按钮。
  * 回复区用解析后的数据渲染等价富文本，避免克隆不存在的节点。
  */
 
@@ -15,13 +16,21 @@ import { reaxel_SettingsPanel } from '../settings/reaxel';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
 import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
+import { activateGraftTranslation } from './graft-translation';
 import { openPostInGrok } from './grok';
-import { AuthorAvatar, AuthorName } from './Author';
+import { showToast } from '../../services/toast.service';
+import { AuthorAvatar, AuthorIdentity } from './Author';
 import { AuthorHoverCard } from './AuthorHoverCard';
 import { ItemTools } from './ItemTools';
 import { blockActions } from '../../platform/x/block-actions';
 import { mergeReplies, SearchStatus, useReplySearch } from '../hidden-content/search-replies';
 import { language, t } from '../../i18n';
+import { galleryClickTarget, officialMediaControl, slidesFromParsed } from '../gallery/media';
+import { MediaSave } from '../media-save/SaveButton';
+import { stampFromParts } from '../media-save/stamp';
+import { openGalleryFrom } from '../gallery/open';
+import { reaxel_Gallery } from '../gallery/reaxel';
+import { continuationTime } from '../gallery/playback';
 import './style.less';
 
 const formatRelativeTime = (createdAt: string): string => {
@@ -77,23 +86,45 @@ const RichText = ({ text }: { text: string }) => {
    );
 };
 
-const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
+const MediaStrip = ({ media, tweet }: { media: TweetMedia[]; tweet: Pick<ParsedTweet, 'id' | 'name' | 'handle' | 'createdAt'> }) => {
    if (media.length === 0) return null;
+   const visible = media.slice(0, 4);
+   const slides = slidesFromParsed(visible);
+   const stamp = stampFromParts(tweet.name, tweet.handle, tweet.createdAt);
+   const open = (index: number) => { if (slides.length) reaxel_Gallery.open(slides, index, tweet.id); };
    return (
-      <div className="tn-media" data-count={Math.min(media.length, 4)}>
-         {media.slice(0, 4).map((item, index) =>
+      <div className="tn-media" data-count={Math.min(visible.length, 4)}>
+         <MediaSave hint={slides.length} place={visible.some(item => item.kind !== 'photo') ? 'top' : 'bottom'} preview={() => slides} source={async () => ({ tweetId: tweet.id, slides, stamp })} />
+         {visible.map((item, index) =>
             item.kind === 'photo' ? (
-               <img
-                  key={`${item.url}-${index}`}
-                  src={item.url}
-                  alt=""
-                  loading="lazy"
-                  style={media.length === 1 && item.width > 0 && item.height > 0
-                     ? { aspectRatio: `${item.width} / ${item.height}` }
-                     : undefined}
-               />
+               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('gallery')} onClick={event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  open(index);
+               }}>
+                  <img
+                     src={item.url}
+                     alt=""
+                     draggable={false}
+                     loading="lazy"
+                     style={visible.length === 1 && item.width > 0 && item.height > 0
+                        ? { aspectRatio: `${item.width} / ${item.height}` }
+                        : undefined}
+                  />
+               </button>
             ) : (
-               <video key={`${item.url}-${index}`} src={item.url} poster={item.poster} controls preload="none" />
+               <button key={`${item.url}-${index}`} type="button" className="tn-media-hit" aria-label={t('play')} onClick={event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const video = event.currentTarget.querySelector('video');
+                  const at = video instanceof HTMLVideoElement ? continuationTime(video.currentTime, video.duration) : 0;
+                  if (video instanceof HTMLVideoElement) video.pause();
+                  if (slides.length) reaxel_Gallery.open(slides, index, tweet.id, at);
+               }}>
+                  {item.poster
+                     ? <img src={item.poster} alt="" draggable={false} />
+                     : <video src={item.url} poster={item.poster} muted playsInline preload="metadata" />}
+               </button>
             ),
          )}
       </div>
@@ -102,7 +133,7 @@ const MediaStrip = ({ media }: { media: TweetMedia[] }) => {
 
 const QuoteCard = reaxper(({ quote }: Pick<ParsedTweet, 'quote'>) => quote && (
    <div className="tn-quote">
-      {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorName author={quote} handle /></div>}
+      {quote.handle && <div className="tn-quote-author"><AuthorAvatar author={quote} /><AuthorIdentity author={quote} /></div>}
       <a className="tn-quote-detail" href={`/i/web/status/${quote.id}`} aria-label={t('quote')} onClick={event => {
          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
          event.preventDefault();
@@ -118,17 +149,12 @@ const FocalCard = ({ tweet }: { tweet: ParsedTweet | null }) => (
    <article className="tn-focal">
       <header className="tn-focal-head">
          {tweet && <AuthorAvatar author={tweet} />}
-         <div className="tn-author-info">
-            {tweet && <>
-               <div className="tn-author-line"><AuthorName author={tweet} /><AuthorName author={tweet} handle /></div>
-               <Signature bio={tweet.bio} />
-            </>}
-         </div>
+         {tweet ? <AuthorIdentity author={tweet} /> : <div className="tn-author-info" />}
          <ItemTools tweet={tweet} focal />
       </header>
       {tweet && <>
       <RichText text={tweet.text} />
-      <MediaStrip media={tweet.media} />
+      <MediaStrip media={tweet.media} tweet={tweet} />
       <QuoteCard quote={tweet.quote} /></>}
    </article>
 );
@@ -143,22 +169,15 @@ const ReplyRow = reaxper(({ reply }: { reply: ParsedReply }) => (
       <AuthorAvatar author={reply} />
       <div className="tn-reply-body">
          <header className="tn-reply-head">
-            <div className="tn-author-info">
-               <div className="tn-author-line">
-                  <AuthorName author={reply} />
-                  <AuthorName author={reply} handle />
-                  <a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
-                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                     event.preventDefault();
-                     reaxel_Drawer.open(reply.id);
-                  }}>{formatRelativeTime(reply.createdAt)}</a>
-               </div>
-               <Signature bio={reply.bio} />
-            </div>
+            <AuthorIdentity author={reply} trailing={<a className="tn-time tn-profile" href={`/i/web/status/${reply.id}`} aria-label={`${t('reply')} · @${reply.handle}`} onClick={event => {
+               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+               event.preventDefault();
+               reaxel_Drawer.open(reply.id);
+            }}>{formatRelativeTime(reply.createdAt)}</a>} />
             <ItemTools tweet={reply} />
          </header>
          <RichText text={reply.text} />
-         <MediaStrip media={reply.media} />
+         <MediaStrip media={reply.media} tweet={reply} />
          <QuoteCard quote={reply.quote} />
          <TweetActions tweet={reply} compact />
       </div>
@@ -191,10 +210,32 @@ const GraftedPost = reaxper(({ page }: { page: DrawerPage }) => {
    const handleContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
       if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('.tn-item-tools')) return;
+      if (target.closest('.tn-item-tools, .tn-save')) return;
       if (target.closest('a[data-tn-profile]')) return;
+      const deadPlay = target.closest('[data-testid="playButton"]');
+      if (deadPlay) {
+         event.preventDefault();
+         event.stopPropagation();
+         openGalleryFrom(deadPlay);
+         return;
+      }
+      if (officialMediaControl(target)) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.getSelection()?.toString()) return;
-      if (target.closest('[data-testid="videoPlayer"], video, [data-testid="videoComponent"]')) return;
+      const media = galleryClickTarget(target);
+      if (media) {
+         event.preventDefault();
+         event.stopPropagation();
+         openGalleryFrom(target);
+         return;
+      }
+
+      const translation = target.closest('[data-tn-translation]');
+      if (translation) {
+         event.preventDefault();
+         event.stopPropagation();
+         if (!activateGraftTranslation(translation)) showToast(t('unavailable'));
+         return;
+      }
 
       const box = closestQuote(target);
       if (target.closest('button[aria-label*="grok" i], [role="button"][aria-label*="grok" i]')) {
@@ -322,7 +363,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
    const search = useReplySearch(page.store.tweetId, active);
    let relations: ReturnType<typeof blockActions> | undefined;
    if (!reveal && replies.length) {
-      try { relations = blockActions(); } catch { /* Use relationship flags from TweetDetail when the page store is unavailable. */ }
+      try { relations = blockActions(); } catch { /* Use relationship flags from the loaded author when the page store is unavailable. */ }
    }
    const visibility = useSyncExternalStore(relations?.subscribe ?? noSubscription, () => reveal ? '' : replies.map(reply =>
       (relations?.read(reply.authorId) ?? reply.authorBlocked) || (relations?.readMuted(reply.authorId) ?? reply.authorMuted) ? '0' : '1',
@@ -341,7 +382,7 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
             {!loading && error && (
                <div className="tn-replies-state tn-replies-error">
                   <span>{error}</span>
-                  <button type="button" onClick={() => page.store.cursor ? page.loadMore() : page.reload()}>{t('retry')}</button>
+                  <button type="button" className="tn-load-more" onClick={page.store.cursor ? page.loadMore : page.reload}>{t('retry')}</button>
                </div>
             )}
             {!loading && !error && !visibleReplies.length && (!search || search.store.started && !search.store.loading && !search.store.error && !search.store.cursor) && (

@@ -7,6 +7,9 @@ import { initSignature, stopSignature } from '../features/signature';
 import { initHiddenContent, stopHiddenContent, translateRevealButtons } from '../features/hidden-content';
 import { initAutoBlock, stopAutoBlock } from '../features/auto-block';
 import { installDrawerNavigation } from '../features/drawer/navigation';
+import { reaxel_Gallery } from '../features/gallery/reaxel';
+import { downloadHistory } from '../features/media-save/history';
+import { installMediaSave } from '../features/media-save/timeline';
 import { installTimelineBlock } from '../features/quick-block/timeline';
 import { installNativeReplies } from '../features/hidden-content/native-replies';
 
@@ -28,7 +31,9 @@ export function installFeatures() {
    const reveal = () => settings.showBlockedMutedReplies && canRevealReplies();
    bind(() => settings.collapseDiscover || reveal(), () => { stopNativeReplies = installNativeReplies(settings.collapseDiscover, reveal()); }, () => stopNativeReplies?.(), () => [settings.collapseDiscover, reveal()]);
    bind(() => settings.showQuickBlock, () => { stopTimelineBlock = installTimelineBlock(); }, () => stopTimelineBlock?.());
-   bind(() => settings.enableDrawerView, () => { stopNavigation = installDrawerNavigation(); }, () => stopNavigation?.());
+   void downloadHistory.load();
+   installMediaSave();
+   bind(() => settings.enableDrawerView, () => { stopNavigation = installDrawerNavigation(); }, () => { stopNavigation?.(); reaxel_Gallery.close(); });
    bind(() => settings.showUserSignature, initSignature, stopSignature);
    bind(() => settings.showFollowStatus, initFollowBadge, stopFollowBadge);
    bind(() => settings.showHiddenContent, initHiddenContent, stopHiddenContent);

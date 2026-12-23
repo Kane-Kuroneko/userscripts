@@ -41,11 +41,16 @@ jobs:
          - name: Build and verify installable bundle
            env:
               NODE_ENV: production
+              GREASYFORK_UPLOAD: 'true'
               TWITTER_NINJA_CONTRIBUTION_URL: ${{ vars.TWITTER_NINJA_CONTRIBUTION_URL }}
            run: |
               npm run build:twitter-ninja
               npx --no-install tsx projects/twitter-ninja/release/prepare.ts
-         - name: Smoke-test eight locales in headless Chrome
+         - name: Install Chromium for synthetic browser tests
+           working-directory: projects/twitter-ninja
+           run: npx playwright install --with-deps chromium
+         - run: npx --no-install tsx --test projects/twitter-ninja/core/*.test.ts projects/twitter-ninja/{features,platform}/*/*.test.ts
+         - name: Verify native navigation and eight locales in offline DOM fixtures
            run: npx --no-install tsx projects/twitter-ninja/release/smoke.ts
          - uses: actions/upload-artifact@v4
            with:
@@ -57,7 +62,7 @@ jobs:
       needs: verify
       if: github.event_name == 'push' && github.ref_type == 'tag'
       runs-on: ubuntu-latest
-      concurrency: twitter-ninja-publication
+      concurrency: userscripts-latest-release
       permissions:
          contents: write
       steps:
@@ -68,24 +73,16 @@ jobs:
            with:
               name: twitter-ninja
               path: publication
-         - name: Publish versioned release and stable sync branch
+         - name: Publish versioned GitHub Release
            env:
               GH_TOKEN: ${{ github.token }}
            run: |
-              branch=twitter-ninja-dist
               version=${GITHUB_REF_NAME#twitter-ninja/v}
-              if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-                 git worktree add -b "$branch" "$RUNNER_TEMP/feed" "origin/$branch"
-                 previous=$(awk '$2 == "@version" {print $3; exit}' "$RUNNER_TEMP/feed/twitter-ninja.user.js")
-                 [[ -n "$previous" && "$(printf '%s\n' "$previous" "$version" | sort -V | tail -1)" == "$version" ]]
-                 if [[ "$previous" == "$version" ]]; then diff -qr --exclude=.git publication "$RUNNER_TEMP/feed"; fi
-              else
-                 git worktree add --orphan -b "$branch" "$RUNNER_TEMP/feed"
-              fi
               if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
                  mkdir -p "$RUNNER_TEMP/published"
                  assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
                  for file in publication/*; do
+                    [[ -f "$file" ]] || continue
                     name=${file##*/}
                     if grep -Fxq "$name" <<< "$assets"; then
                        gh release download "$GITHUB_REF_NAME" --pattern "$name" --dir "$RUNNER_TEMP/published"
@@ -95,17 +92,10 @@ jobs:
                     fi
                  done
               else
-                 gh release create "$GITHUB_REF_NAME" publication/* --verify-tag --latest=false --title "Twitter Ninja $version" --notes-file publication/info.en.md
+                 # Both Greasy Fork scripts use this repository's releases/latest/download URLs.
+                 mkdir switch520
+                 gh release download --pattern 'main.*js' --dir switch520
+                 test -s switch520/main.user.js
+                 gh release create "$GITHUB_REF_NAME" publication/twitter-ninja.user.js publication/info.*.html switch520/*.js \
+                    --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.html
               fi
-              cp publication/* "$RUNNER_TEMP/feed/"
-              cd "$RUNNER_TEMP/feed"
-              git add twitter-ninja.user.js info.*.md info.zh-CN.html
-              if ! git diff --cached --quiet; then
-                 git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Twitter Ninja $version"
-                 git push origin "HEAD:refs/heads/$branch"
-              fi
-         - name: Notify Greasy Fork after stable files exist
-           env:
-              HOOK_URL: ${{ secrets.TWITTER_NINJA_GF_WEBHOOK_URL }}
-              HOOK_SECRET: ${{ secrets.TWITTER_NINJA_GF_WEBHOOK_SECRET }}
-           run: node projects/twitter-ninja/release/notify.mjs "$RUNNER_TEMP/feed"

@@ -1,0 +1,56 @@
+// Shared by the native timeline mounts and the React drawer. Embed both marks in the script.
+.tn-fab::before,
+.tn-panel-brand::before {
+   content: '';
+   display: inline-block;
+   width: 30px;
+   height: 30px;
+   background: data-uri('image/svg+xml;base64', 'falcon.svg') center / contain no-repeat;
+}
+
+.tn-panel-brand::before {
+   width: 20px;
+   height: 20px;
+   vertical-align: middle;
+   margin-inline-end: 6px;
+}
+
+.tn-panel-layer[data-theme='dark'] .tn-panel-brand::before {
+   background-color: white;
+   background-size: 16px;
+   border-radius: 50%;
+}
+
+.tn-badge::before,
+.tn-save-pill::after,
+.tn-read::before,
+.tn-drawer-title::before,
+.tn-toast strong::before {
+   content: '';
+   display: inline-block;
+   flex: none;
+   width: 16px;
+   height: 16px;
+   vertical-align: -3px;
+   margin-inline-end: 6px;
+   background-color: currentColor;
+   mask: data-uri('image/svg+xml;base64', 'falcon-mono.svg') center / contain no-repeat;
+   pointer-events: none;
+}
+
+.tn-badge::before {
+   width: 13px;
+   height: 13px;
+   margin: 0;
+}
+
+.tn-save-pill::after { margin: 0; }
+.tn-save-pill > span {
+   padding-inline-end: 6px;
+   border-inline-end: 1px solid rgba(255, 255, 255, .35);
+}
+.tn-drawer-title::before {
+   width: 20px;
+   height: 20px;
+   background-color: #1d9bf0;
+}

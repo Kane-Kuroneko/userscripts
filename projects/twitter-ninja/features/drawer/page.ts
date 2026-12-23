@@ -1,12 +1,14 @@
 /**
  * 抽屉状态机
- * 采用 DOM 嫁接渲染原帖（保留媒体与引用卡），评论走 TweetDetail。
+ * 采用 DOM 嫁接渲染原帖（保留媒体与引用卡），评论由 X 的会话时间线加载。
  */
 
 import { createReaxable } from 'reaxes';
 import { twitterAPI, TweetDetailResult } from '../../services/api.service';
 import { ParsedReply, ParsedTweet } from '../../core/tweet-parser';
+import { placePostedReplies } from './posted-reply';
 import { bindGraftAuthors } from './Author';
+import { bindGraftTranslation } from './graft-translation';
 import { closestQuote } from './tweet-target';
 import { t } from '../../i18n';
 
@@ -28,14 +30,14 @@ const cloneArticle = (article: HTMLElement) => {
    const clone = article.cloneNode(true) as HTMLElement;
    const outer = (selector: string) => Array.from(clone.querySelectorAll<HTMLElement>(selector)).find(node => !closestQuote(node));
    const initialBio = outer('[data-tn-timeline-bio]')?.textContent ?? '';
-   clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal, .tn-timeline-block').forEach(node => node.remove());
+   clone.querySelectorAll('.tn-badge, [data-tn-timeline-bio], .tn-reveal, .tn-timeline-block, .tn-save-host').forEach(node => node.remove());
    for (const mark of ['data-tn-badge', 'data-tn-signature', 'data-tn-hidden']) {
       clone.querySelectorAll(`[${mark}]`).forEach(node => node.removeAttribute(mark));
    }
    clone.removeAttribute('id');
    clone.removeAttribute('tabindex');
    clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
-   /* 克隆后的按钮没有 React 事件，留着只会误导用户；操作栏统一由 TweetActions 承担 */
+   /* 操作栏的 React 监听不会跟着克隆走，整组交给 TweetActions。翻译按钮留着，稍后绑回官方按钮。 */
    clone.querySelectorAll('[role="group"]').forEach(group => {
       if (group.querySelector('[data-testid="reply"], [data-testid="like"], [data-testid="retweet"]')) {
          group.remove();
@@ -68,6 +70,7 @@ const cloneArticle = (article: HTMLElement) => {
    }
    if (caret && grok) grok.remove();
    if (anchor) anchor.replaceWith(tools);
+   bindGraftTranslation(article, clone);
    wrapper.appendChild(clone);
    return { element: wrapper, tools: anchor ? tools : null, bio: name ? bio : null, initialBio };
 };
@@ -87,7 +90,25 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
       error: '',
    });
    const seenCursors = new Set<string>();
+   const postedReplies: ParsedReply[] = [];
+   let disposed = false;
    let buffered: TweetDetailResult | null = null;
+
+   const withPosted = (replies: ParsedReply[]) => {
+      const merged = placePostedReplies(postedReplies, replies, store.focal?.id || store.tweetId);
+      const counts = new Map(store.replies.map(reply => [reply.id, reply.replyCount]));
+      if (store.focal) counts.set(store.focal.id, store.focal.replyCount);
+      return merged.map(reply => {
+         const previous = counts.get(reply.id);
+         return previous === undefined ? reply : { ...reply, replyCount: Math.max(reply.replyCount, previous) };
+      });
+   };
+
+   const keptFocal = (incoming: ParsedTweet | null) => {
+      if (!incoming) return store.focal;
+      if (!store.focal || store.focal.id !== incoming.id) return incoming;
+      return { ...incoming, replyCount: Math.max(incoming.replyCount, store.focal.replyCount) };
+   };
 
    const loadPage = async (tweetId: string, cursor: string): Promise<void> => {
       const token = (requestToken += 1);
@@ -119,8 +140,8 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
       if (cursor) seenCursors.add(cursor);
 
       setState({
-         focal: result.focal ?? store.focal,
-         replies: nextReplies,
+         focal: keptFocal(result.focal ?? store.focal),
+         replies: withPosted(nextReplies),
          cursor: cursorAdvanced ? nextCursor : '',
          hasMore: false,
          loading: false,
@@ -175,8 +196,16 @@ export const createPage = (initialId: string, article?: HTMLElement, quoteOf?: s
       await loadPage(store.tweetId, '');
    };
 
+   const prependReply = (reply: ParsedReply, parentId: string) => {
+      if (disposed || postedReplies.some(item => item.id === reply.id)) return;
+      postedReplies.push(reply);
+      const focal = store.focal?.id === parentId ? { ...store.focal, replyCount: store.focal.replyCount + 1 } : store.focal;
+      const replies = withPosted(store.replies).map(item => item.id === parentId ? { ...item, replyCount: item.replyCount + 1 } : item);
+      setState({ focal, replies });
+   };
+
    void reload();
-   return { store, graft, slots, loadMore, reload, dispose: () => { requestToken++; } };
+   return { store, graft, slots, loadMore, reload, prependReply, dispose: () => { disposed = true; requestToken++; } };
 };
 
 export type DrawerPage = ReturnType<typeof createPage>;

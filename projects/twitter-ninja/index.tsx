@@ -4,11 +4,11 @@ import { observePageLanguage, t } from './i18n';
 
 import './style.less';
 
-import { installGraphqlHarvester } from './platform/x/graphql';
+import { installPageHook } from './platform/x/page-bridge';
 import { reaxel_SettingsPanel } from './features/settings/reaxel';
 import { reaxel_Settings } from './state/settings';
 import { Drawer } from './features/drawer';
-import { openRequestedQuote } from './features/drawer/quote-compose';
+import { Gallery } from './features/gallery/Gallery';
 import { SettingsPanel } from './features/settings/SettingsPanel';
 import { installFeatures } from './app/features';
 import { installRelationshipObserver } from './services/relationship.service';
@@ -25,7 +25,7 @@ window.addEventListener(
    true,
 );
 
-installGraphqlHarvester();
+installPageHook();
 installRelationshipObserver();
 installDetailBlockNavigation();
 
@@ -47,6 +47,7 @@ const mountReactUI = (): void => {
       <>
          <SettingsPanel />
          <Drawer />
+         <Gallery />
       </>,
    );
 };
@@ -73,8 +74,6 @@ const registerMenuCommands = (): void => {
 const bootstrap = async (): Promise<void> => {
    await whenBodyReady();
    observePageLanguage();
-   openRequestedQuote();
-
    try {
       await reaxel_Settings.load();
    } catch (error) {

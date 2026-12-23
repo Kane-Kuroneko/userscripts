@@ -6,7 +6,10 @@ import React from 'react';
 import { useSelect } from 'react-select-search';
 import { reaxel_SettingsPanel } from './reaxel';
 import { reaxper } from 'reaxes-react';
-import { canRevealReplies, checkSearchFilter, reaxel_Settings, searchGate, TwitterNinjaSettings } from '../../state/settings';
+import { canRevealReplies, checkSearchFilter, reaxel_Settings, TwitterNinjaSettings } from '../../state/settings';
+import { pageComposeHistory } from '../drawer/official-reply';
+import { downloadHistory } from '../media-save/history';
+import { reaxel_VideoAutoplay } from '../../platform/x/video-autoplay';
 import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
@@ -105,10 +108,28 @@ const LanguageSelect = reaxper(() => {
    </div>;
 });
 
+const VideoAutoplayToggle = reaxper(() => {
+   const autoplay = reaxel_VideoAutoplay.store;
+   if (autoplay.status === 'missing') return null;
+   const on = autoplay.value !== 'Off';
+   const hint = autoplay.value === 'Off' ? t('videoAutoplayOff') : autoplay.value === 'WiFiOnly' ? t('videoAutoplayWifi') : t('videoAutoplayOn');
+   return <ToggleRow
+      label={t('videoAutoplay')}
+      hint={autoplay.status === 'ready' ? hint : undefined}
+      disabled={autoplay.status !== 'ready'}
+      checked={autoplay.status === 'ready' && on}
+      onChange={next => { void reaxel_VideoAutoplay.choose(next ? 'Always' : 'Off'); }}
+   />;
+});
+
 export const SettingsPanel = reaxper(() => {
    const settings = reaxel_Settings.store;
    const panel = reaxel_SettingsPanel;
-   React.useLayoutEffect(() => { if (panel.store.opened) void checkSearchFilter(); }, [panel.store.opened]);
+   React.useLayoutEffect(() => {
+      if (!panel.store.opened) return;
+      void checkSearchFilter();
+      void reaxel_VideoAutoplay.load();
+   }, [panel.store.opened]);
 
    const set = <K extends keyof TwitterNinjaSettings>(key: K, value: TwitterNinjaSettings[K]): void => {
       reaxel_Settings.update({ [key]: value } as Partial<TwitterNinjaSettings>);
@@ -116,9 +137,7 @@ export const SettingsPanel = reaxper(() => {
 
    if (!panel.store.opened) {
       return (
-         <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} onClick={panel.open}>
-            <span aria-hidden="true">🥷</span>
-         </button>
+         <button className="tn-fab" type="button" title={`Twitter Ninja · ${t('settings')}`} aria-label={`Twitter Ninja · ${t('settings')}`} onClick={panel.open} />
       );
    }
 
@@ -168,6 +187,7 @@ export const SettingsPanel = reaxper(() => {
                   checked={settings.enableDrawerView}
                   onChange={next => set('enableDrawerView', next)}
                />
+               <VideoAutoplayToggle />
                <ToggleRow
                   label={t('hidden')}
                   hint={t('reveal')}
@@ -178,10 +198,16 @@ export const SettingsPanel = reaxper(() => {
                <ToggleRow label={t('collapseDiscover')} checked={settings.collapseDiscover} onChange={next => set('collapseDiscover', next)} />
                <ToggleRow label={t('showBlockedMutedReplies')} hint={t('blockedMutedRepliesHint')} disabled={!canRevealReplies()} checked={canRevealReplies() && settings.showBlockedMutedReplies} onChange={next => { if (canRevealReplies()) set('showBlockedMutedReplies', next); }} />
                {!canRevealReplies() && <div className="tn-filter-info" role="status"><span aria-hidden="true">ⓘ</span><div>
-                  <a href="/settings/search" target="_blank" rel="noopener noreferrer">{t('searchFilterHint')}</a>
-                  <button type="button" disabled={searchGate.status === 'checking'} onClick={() => void checkSearchFilter(searchGate.status === 'locked')}>
-                     {searchGate.status === 'checking' ? '…' : t(searchGate.status === 'locked' ? 'disableFilter' : 'retry')}
-                  </button>
+                  <a href="/settings/search" onClick={event => {
+                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                     const history = pageComposeHistory();
+                     panel.close();
+                     if (history) {
+                        history.push({ pathname: '/settings/search' });
+                        event.preventDefault();
+                     }
+                  }}>{t('searchFilterHint')}</a>
+                  <button type="button" onClick={checkSearchFilter}>{t('retry')}</button>
                </div></div>}
 
                <h3 className="tn-panel-group">{t('side')}</h3>
@@ -204,6 +230,18 @@ export const SettingsPanel = reaxper(() => {
 
                </div>
                <div className="tn-panel-card">
+               <h3 className="tn-panel-group">{t('downloads')}</h3>
+               <ToggleRow
+                  label={t('rememberDownloads')}
+                  hint={t('rememberDownloadsHint')}
+                  checked={settings.rememberDownloads}
+                  onChange={next => set('rememberDownloads', next)}
+               />
+               <div className="tn-filter-info" role="status">
+                  <span>{t('downloadHistory', { n: downloadHistory.store.ids.length })}</span>
+                  <button type="button" onClick={() => { if (downloadHistory.store.ids.length && confirm(t('clearDownloadsConfirm'))) downloadHistory.clear(); }}>{t('clearDownloads')}</button>
+               </div>
+
                <h3 className="tn-panel-group">{t('automation')}</h3>
                <ToggleRow
                   label={t('autoBlock')}

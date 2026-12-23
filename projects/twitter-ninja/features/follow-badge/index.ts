@@ -1,6 +1,6 @@
 /**
  * 关注关系徽章
- * 关系数据来自 UserByScreenName 的 legacy 字段，单次请求同时拿到资料与关系。
+ * 关系数据来自 X 用户实体，不自己发 GraphQL。
  * 徽章必须与 @handle 处在同一横向 flex 行内，不能塞进 handle 的纵向包装层。
  */
 
@@ -67,7 +67,7 @@ const mountBadge = (cell: HTMLElement, badge: HTMLElement): boolean => {
    return false;
 };
 
-const describe = (state: Partial<RelationshipState>): { text: string; kind: string } | null => {
+export const relationshipLabel = (state: Partial<RelationshipState>): { text: string; kind: string } | null => {
    if (state.blocking) return { text: t('blocked'), kind: 'blocked' };
    if (state.blockedBy) return { text: t('blocksYou'), kind: 'blocked-by' };
    if (state.following && state.followedBy) return { text: t('mutual'), kind: 'mutual' };
@@ -93,11 +93,9 @@ const updateCell = (
    if (!badge) {
       badge = document.createElement('span');
       badge.className = 'tn-badge';
-      const dot = document.createElement('i');
-      dot.className = 'tn-badge-dot';
       const label = document.createElement('span');
       label.className = 'tn-badge-label';
-      badge.append(dot, label);
+      badge.append(label);
       if (!mountBadge(cell, badge)) {
          cell.setAttribute(MARK, 'failed');
          return;
@@ -105,7 +103,7 @@ const updateCell = (
    }
 
    badge.dataset.kind = described.kind;
-   badge.title = `@${handle} · ${described.text}`;
+   badge.title = `Twitter Ninja · @${handle} · ${described.text}`;
    const label = badge.querySelector('.tn-badge-label');
    if (label) label.textContent = described.text;
    cell.dataset.tnHandle = handle.toLowerCase();
@@ -137,7 +135,7 @@ const applyBadge = async (cell: HTMLElement, handle: string): Promise<void> => {
 
    cellProfiles.set(cell, profile);
    const relation = relationshipStore.resolve(handle, profile);
-   updateCell(cell, handle, describe({ ...relation, blocking: blocks?.read(profile.userId) ?? relation.blocking }));
+   updateCell(cell, handle, relationshipLabel({ ...relation, blocking: blocks?.read(profile.userId) ?? relation.blocking }));
 };
 
 const renderBadge = (cell: HTMLElement, handle: string): void => {
@@ -167,7 +165,7 @@ const scan = (): void => {
       if (profile && handle.toLowerCase() === node.dataset.tnHandle) {
          const live = blocks?.read(profile.userId);
          if (live !== undefined && (mark === 'blocked') !== live) {
-            updateCell(node, handle, describe({ ...relationshipStore.resolve(handle, profile), blocking: live }));
+            updateCell(node, handle, relationshipLabel({ ...relationshipStore.resolve(handle, profile), blocking: live }));
             return;
          }
       }
@@ -217,7 +215,7 @@ export function translateBadges() {
       const label = badge.querySelector('.tn-badge-label');
       if (!key || !label) return;
       label.textContent = t(key);
-      badge.title = `@${badge.closest<HTMLElement>('[data-tn-handle]')?.dataset.tnHandle} · ${label.textContent}`;
+      badge.title = `Twitter Ninja · @${badge.closest<HTMLElement>('[data-tn-handle]')?.dataset.tnHandle} · ${label.textContent}`;
    });
 }
 

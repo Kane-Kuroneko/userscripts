@@ -1,4 +1,6 @@
 import { createReaxable, reaxel } from 'reaxes';
+import type { ParsedReply } from '../../core/tweet-parser';
+import { reaxel_Gallery } from '../gallery/reaxel';
 import { createPage, type DrawerPage } from './page';
 import { reaxel_Settings } from '../../state/settings';
 
@@ -7,6 +9,7 @@ export const reaxel_Drawer = reaxel(() => {
    const { store, setState } = createReaxable({ depth: 0, closing: false });
 
    const close = () => {
+      reaxel_Gallery.close();
       if (store.depth && !store.closing) setState({ closing: true });
    };
    const finishClose = () => {
@@ -26,5 +29,14 @@ export const reaxel_Drawer = reaxel(() => {
       pages.pop()?.dispose();
       setState({ depth: pages.length });
    };
-   return { store, pages, open, close, finishClose, back };
+   const prependPosted = (parentId: string, reply: ParsedReply) => {
+      if (store.closing) return;
+      const page = [...pages].reverse().find(item =>
+         item.store.tweetId === parentId
+         || item.store.focal?.id === parentId
+         || item.store.replies.some(existing => existing.id === parentId),
+      );
+      page?.prependReply(reply, parentId);
+   };
+   return { store, pages, open, close, finishClose, back, prependPosted };
 });

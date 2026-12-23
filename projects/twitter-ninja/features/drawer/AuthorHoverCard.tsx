@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { twitterAPI, UserProfile } from '../../services/api.service';
+import { setUserFollowing } from '../../platform/x/follow-actions';
 import { relationshipStore } from '../../services/relationship.service';
 import { showToast } from '../../services/toast.service';
 import { getKnownFollowers, type KnownFollowers } from '../../services/known-followers';
@@ -58,8 +59,8 @@ const Profile = reaxper(({ handle, author }: { handle: string; author?: TweetAut
       const next = !profile.following;
       setIntent(next ? (profile.protected ? 'requested' : 'following') : 'follow');
       try {
-         const result = await twitterAPI.setFollowing(profile.userId, next, handle);
-         twitterAPI.patchProfile(handle, { followRequested: result.requested });
+         const result = await setUserFollowing(profile.userId, next);
+         twitterAPI.patchProfile(handle, { following: result.following, followingKnown: true, followRequested: result.requested });
          relationshipStore.update(handle, profile.userId, result.following);
          setProfile(current => current && { ...current, following: result.following, followingKnown: true, followRequested: result.requested });
       } catch (error) {

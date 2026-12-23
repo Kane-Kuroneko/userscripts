@@ -48,7 +48,20 @@ export const QuickBlock = reaxper(({ tweet, validate }: { tweet: BlockTarget; va
          setSaving(false);
       }
    };
-   return <button type="button" className="tn-item-icon tn-quick-block" data-author-id={id} aria-pressed={blocked} disabled={saving} aria-label={label} title={label} onClick={event => { event.stopPropagation(); void block(event.currentTarget); }}>{blocked ? <LockOpen size={18} /> : <Ban size={18} />}</button>;
+   return (
+      <button
+         type="button"
+         className="tn-item-icon tn-quick-block"
+         data-author-id={id}
+         aria-pressed={blocked}
+         disabled={saving}
+         aria-label={label}
+         title={`Twitter Ninja · ${label}`}
+         onClick={event => { event.stopPropagation(); void block(event.currentTarget); }}
+      >
+         {blocked ? <LockOpen size={22} /> : <Ban size={22} strokeWidth={1.8} />}
+      </button>
+   );
 });
 
 export const PostMore = reaxper(({ tweet, focal }: { tweet: ParsedTweet | null; focal: boolean }) => {
@@ -131,7 +144,15 @@ export const PostMore = reaxper(({ tweet, focal }: { tweet: ParsedTweet | null; 
 });
 
 export const ItemTools = reaxper(({ tweet, focal = false }: { tweet: ParsedTweet | null; focal?: boolean }) => <div className="tn-item-tools" aria-busy={!tweet}>
-   {reaxel_Settings.store.showQuickBlock && getCurrentUserId() && <span className="tn-block-cell">{tweet ? <QuickBlock tweet={tweet} /> : <button type="button" className="tn-item-icon" disabled aria-label={t('quickBlock')}><Ban size={18} /></button>}</span>}
+   {reaxel_Settings.store.showQuickBlock && getCurrentUserId() && (
+      <span className="tn-block-cell">
+         {tweet ? <QuickBlock tweet={tweet} /> : (
+            <button type="button" className="tn-item-icon tn-quick-block" disabled aria-label={t('quickBlock')}>
+               <Ban size={22} strokeWidth={1.8} />
+            </button>
+         )}
+      </span>
+   )}
    <button type="button" className="tn-item-icon" data-tone="grok" disabled={!tweet} title={t('analyze')} aria-label={t('analyze')} onClick={() => tweet && openPostInGrok(tweet.id)}>
       <svg viewBox="0 0 33 32" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12.745 20.54l10.97-8.19c.539-.4 1.307-.244 1.564.38 1.349 3.288.746 7.241-1.938 9.955-2.683 2.714-6.417 3.31-9.83 1.954l-3.728 1.745c5.347 3.697 11.84 2.782 15.898-1.324 3.219-3.255 4.216-7.692 3.284-11.693l.008.009c-1.351-5.878.332-8.227 3.782-13.031L33 0l-4.54 4.59v-.014L12.743 20.544m-2.263 1.987c-3.837-3.707-3.175-9.446.1-12.755 2.42-2.449 6.388-3.448 9.852-1.979l3.72-1.737c-.67-.49-1.53-1.017-2.515-1.387-4.455-1.854-9.789-.931-13.41 2.728-3.483 3.523-4.579 8.94-2.697 13.561 1.405 3.454-.899 5.898-3.22 8.364C1.49 30.2.666 31.074 0 32l10.478-9.466" /></svg>
    </button><PostMore tweet={tweet} focal={focal} />

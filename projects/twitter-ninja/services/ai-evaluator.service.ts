@@ -26,7 +26,12 @@ type Connection = Pick<typeof reaxel_Settings.store, 'aiEndpoint' | 'aiModel'>;
 
 class AIEvaluator {
    private async callLLM(prompt: string, settings: Connection): Promise<string> {
+      const endpoint = new URL(settings.aiEndpoint);
+      if (!['http:', 'https:'].includes(endpoint.protocol) || /(^|\.)(x|twitter)\.com\.?$/i.test(endpoint.hostname)) {
+         throw Error(t('aiRequestFailed', { endpoint: endpoint.origin }));
+      }
       const response = await GM.xmlHttpRequest({
+         redirect: 'error',
          method: 'POST',
          url: settings.aiEndpoint,
          anonymous: true,

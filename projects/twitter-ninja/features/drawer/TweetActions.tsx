@@ -1,16 +1,20 @@
 /**
  * 推文操作栏
- * 抽屉里的原帖与每条回复共用同一套按钮，状态与 X 的 GraphQL mutation 对齐。
+ * 抽屉里的原帖与每条回复共用同一套按钮。
+ * 原页还有官方按钮时点击它；没有时派发 X 推文实体的 like / bookmark。
+ * 普通转发派发同一实体的 retweet / unretweet，不打开新页面。
+ * 回复打开当前页的官方编辑框，不代为发布。
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { reaxper } from 'reaxes-react';
 import { showToast } from '../../services/toast.service';
 import { ParsedTweet } from '../../core/tweet-parser';
 import { language, t } from '../../i18n';
 import { activateNative, useNativeActions } from './native-actions';
-import { twitterAPI } from '../../services/api.service';
-import { useOptimisticAction } from './optimistic-action';
+import { openOfficialQuote, openOfficialReply } from './official-reply';
+import { watchPostedReply } from './posted-reply-watch';
+import { postActions, readPost, togglePostAction, type PostAction } from '../../platform/x/post-actions';
 import { RepostMenu } from './RepostMenu';
 
 const formatCount = (value: number): string => {
@@ -45,34 +49,64 @@ interface TweetActionsProps {
    compact?: boolean;
 }
 
+const postSnapshots = new Map<string, ReturnType<typeof readPost>>();
+const samePost = (prev: ReturnType<typeof readPost>, next: ReturnType<typeof readPost>) =>
+   prev?.favorited === next?.favorited && prev?.bookmarked === next?.bookmarked && prev?.favoriteCount === next?.favoriteCount
+   && prev?.retweeted === next?.retweeted && prev?.retweetCount === next?.retweetCount && (prev === undefined) === (next === undefined);
+
+const usePostState = (id: string) => useSyncExternalStore(subscribePost, () => {
+   const next = readPost(id);
+   const prev = postSnapshots.get(id);
+   if ((prev !== undefined && samePost(prev, next)) || (prev === undefined && next === undefined)) return prev;
+   postSnapshots.set(id, next);
+   return next;
+});
+
+const postListeners = new Set<() => void>();
+let unsubscribePost: (() => void) | undefined;
+
+const subscribePost = (listener: () => void) => {
+   postListeners.add(listener);
+   if (!unsubscribePost) {
+      try { unsubscribePost = postActionsSubscribe(); }
+      catch { unsubscribePost = () => undefined; }
+   }
+   return () => {
+      postListeners.delete(listener);
+      if (postListeners.size) return;
+      unsubscribePost?.();
+      unsubscribePost = undefined;
+      postSnapshots.clear();
+   };
+};
+
+const postActionsSubscribe = () => postActions().subscribe(() => postListeners.forEach(notify => notify()));
+
 export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsProps) => {
    const native = useNativeActions(tweet.id);
-   const replyLike = useOptimisticAction('like', tweet.id, tweet.favorited);
-   const liked = native?.like ? native.liked : replyLike.active;
-   const likes = Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited));
-   const [retweeted, setRetweeted] = useState(tweet.retweeted);
-   const [retweets, setRetweets] = useState(tweet.retweetCount);
-   const replyBookmark = useOptimisticAction('bookmark', tweet.id, tweet.bookmarked);
-   const bookmarked = native?.bookmark ? native.bookmarked : replyBookmark.active;
-   const retweetBusy = useRef(false);
-
-   const toggleRetweet = async (): Promise<void> => {
-      if (retweetBusy.current) return;
-      retweetBusy.current = true;
-      const next = !retweeted;
-      setRetweeted(next);
-      setRetweets(value => Math.max(0, value + (next ? 1 : -1)));
-      try {
-         const result = await twitterAPI.setRetweet(tweet.id, next);
-         if (!result.ok) throw new Error(result.error);
-         if (next) showToast(t('reposted'), `@${tweet.handle}`);
-      } catch (error) {
-         setRetweeted(!next);
-         setRetweets(retweets);
-         showToast(t('failed', { action: t('repost') }), String(error));
-      } finally {
-         retweetBusy.current = false;
-      }
+   const entity = usePostState(tweet.id);
+   const liked = native?.like ? native.liked : entity ? entity.favorited : tweet.favorited;
+   const likes = native?.like || !entity || entity.favoriteCount === undefined
+      ? Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited))
+      : Math.max(0, entity.favoriteCount);
+   const bookmarked = native?.bookmark ? native.bookmarked : entity ? entity.bookmarked : tweet.bookmarked;
+   const retweeted = entity ? entity.retweeted : tweet.retweeted;
+   const retweets = entity && entity.retweetCount !== undefined
+      ? Math.max(0, entity.retweetCount)
+      : Math.max(0, tweet.retweetCount + Number(retweeted) - Number(tweet.retweeted));
+   const reply = () => {
+      const opened = openOfficialReply(tweet);
+      if (opened === 'opened') watchPostedReply(tweet.id);
+      else if (opened === 'unavailable') showToast(t('failed', { action: t('reply') }));
+   };
+   const quote = () => {
+      if (openOfficialQuote(tweet.id) === 'unavailable') showToast(t('failed', { action: t('quoteAction') }));
+   };
+   const actionLabel = (action: PostAction) => t(action === 'retweet' ? 'repost' : action);
+   const toggle = (action: PostAction) => {
+      void togglePostAction(tweet.id, action).catch(error => {
+         showToast(t('failed', { action: actionLabel(action) }), error instanceof Error ? error.message : '');
+      });
    };
 
    const share = async (): Promise<void> => {
@@ -87,21 +121,20 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
 
    return (
       <div className="tn-actions" data-compact={compact ? 'true' : 'false'}>
-         <a
-            href={`https://x.com/intent/tweet?in_reply_to=${encodeURIComponent(tweet.id)}`}
-            target="_blank"
-            rel="noopener noreferrer"
+         <button
+            type="button"
             className="tn-action"
             aria-label={t('reply')}
-            title={`${t('reply')} · X`}
+            title={t('reply')}
+            onClick={reply}
          >
             <span className="tn-action-ring">
                <Icon name="reply" />
             </span>
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
-         </a>
+         </button>
 
-         <RepostMenu id={tweet.id} handle={tweet.handle} active={retweeted} onRepost={toggleRetweet}>
+         <RepostMenu active={retweeted} onRepost={() => toggle('retweet')} onQuote={quote}>
             <span className="tn-action-ring">
                <Icon name="retweet" />
             </span>
@@ -115,7 +148,9 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             data-active={liked ? 'true' : 'false'}
             aria-label={t('like')}
             aria-pressed={liked}
-            onClick={() => native?.like ? activateNative(native.like, tweet.id) : replyLike.toggle()}
+            data-action-source={native?.like ? 'native-button' : 'entity'}
+            title={t('like')}
+            onClick={() => native?.like ? activateNative(native.like, tweet.id) : toggle('like')}
          >
             <span className="tn-action-ring">
                <Icon name={liked ? 'liked' : 'like'} />
@@ -139,12 +174,12 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             type="button"
             className="tn-action"
             data-tone="bookmark"
-            data-action-source={native?.bookmark ? 'native-button' : 'x-web-client'}
+            data-action-source={native?.bookmark ? 'native-button' : 'entity'}
             data-active={bookmarked ? 'true' : 'false'}
             aria-label={t('bookmark')}
             title={t('bookmark')}
             aria-pressed={bookmarked}
-            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : replyBookmark.toggle()}
+            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : toggle('bookmark')}
          >
             <span className="tn-action-ring">
                <Icon name={bookmarked ? 'bookmarked' : 'bookmark'} />
