@@ -450,12 +450,30 @@
 
 .tn-replies-state {
    display: flex;
+   flex-direction: column;
    align-items: center;
    gap: 10px;
    padding: 20px 16px;
    color: var(--tn-muted);
    font-size: 14px;
 }
+
+.tn-conversation-link {
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;
+   border: 0;
+   border-radius: 999px;
+   padding: 9px 16px;
+   background: var(--tn-fg);
+   color: var(--tn-bg);
+   font: inherit;
+   font-weight: 700;
+   text-decoration: none;
+   cursor: pointer;
+}
+
+.tn-conversation-link:hover { opacity: .85; }
 
 .tn-reply {
    cursor: pointer;

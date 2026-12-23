@@ -53,11 +53,14 @@ export async function installFeatures() {
    const settings = reaxel_Settings.store;
    let frame = 0;
    let wasActive = true;
+   let contentChanged = true;
+   let main = document.querySelector('main');
    const update = () => {
       const active = onReadingSurface();
       if (!active && !wasActive) return;
       wasActive = active;
-      updateReader(active);
+      updateReader(active, contentChanged);
+      contentChanged = false;
       updateMedia(active);
       decorateAuthors(active);
    };
@@ -69,7 +72,12 @@ export async function installFeatures() {
       });
    };
    obsReaction(schedule, () => [language(), settings.enableDrawerView, settings.showFollowStatus, settings.showUserSignature]);
-   new MutationObserver(schedule).observe(document.body, {
+   new MutationObserver(records => {
+      const current = document.querySelector('main');
+      contentChanged ||= current !== main || records.some(record => current?.contains(record.target));
+      main = current;
+      schedule();
+   }).observe(document.body, {
       subtree: true, childList: true, attributes: true,
       attributeFilter: ['href', 'src', 'srcset', 'hidden', 'inert', 'aria-hidden', 'aria-modal', 'data-testid'],
    });

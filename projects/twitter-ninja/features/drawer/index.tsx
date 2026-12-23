@@ -182,7 +182,8 @@ const OpenOnX = reaxper(({ page }: { page: DrawerPage }) => {
 
 export const Drawer = reaxper(() => {
    const drawer = reaxel_Drawer;
-   const { depth, closing } = drawer.store;
+   const { pages, closing } = drawer.store;
+   const depth = pages.length;
    const { drawerPosition } = reaxel_Settings.store;
    const panelRef = useRef<HTMLElement>(null);
    const maskRef = useRef<HTMLDivElement>(null);
@@ -222,12 +223,24 @@ export const Drawer = reaxper(() => {
                </button>
                <div className="tn-drawer-title">{t('post')}</div>
                <button className="tn-drawer-close" type="button" aria-label={t('settings')} title={t('settings')} onClick={reaxel_SettingsPanel.open}><Settings size={18} /></button>
-               <OpenOnX page={drawer.pages[depth - 1]} />
+               <OpenOnX page={pages[depth - 1]} />
             </header>
 
-            {drawer.pages.map((page, index) => <PageContent key={index} page={page} active={index === depth - 1} />)}
+            {pages.map((page, index) => <PageContent key={index} page={page} active={index === depth - 1} />)}
          </aside>
       </div>
+   );
+});
+
+const ConversationLink = reaxper(({ page }: { page: DrawerPage }) => {
+   const { handle } = page.focal;
+   const url = /^[A-Za-z0-9_]{1,20}$/.test(handle)
+      ? `https://x.com/${handle}/status/${page.tweetId}`
+      : `https://x.com/i/web/status/${page.tweetId}`;
+   return (
+      <a className="tn-conversation-link" href={url} target="_blank" rel="noopener noreferrer">
+         {t('loadRepliesOnX')} <ExternalLink size={15} aria-hidden="true" />
+      </a>
    );
 });
 
@@ -237,10 +250,13 @@ const PageContent = reaxper(({ page, active }: { page: DrawerPage; active: boole
       <section className="tn-replies">
          <header className="tn-replies-title">
             <span>{t('loadedReplies')}</span>
-            <span className="tn-replies-count">{page.replies.length}</span>
+            {page.replies.length > 0 && <span className="tn-replies-count">{page.replies.length}</span>}
          </header>
          {page.replies.map(reply => <ReplyRow key={reply.id} reply={reply} />)}
-         {page.replies.length > 0 && <div className="tn-replies-state"><OpenOnX page={page} /></div>}
+         <div className="tn-replies-state">
+            {!page.replies.length && <span>{t('noLoadedReplies')}</span>}
+            <ConversationLink page={page} />
+         </div>
       </section>
    </div>
 ));

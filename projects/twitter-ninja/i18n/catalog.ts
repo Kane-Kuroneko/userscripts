@@ -33,6 +33,8 @@ export const messages = {
    back: ['Back', '返回', '戻る', '뒤로', 'Volver', 'Retour', 'Zurück', 'Voltar'],
    openOnX: ['Open on X', '在 X 查看原帖和回复', 'X で開く', 'X에서 열기', 'Abrir en X', 'Ouvrir sur X', 'Auf X öffnen', 'Abrir no X'],
    loadedReplies: ['Replies on this page', '本页已加载的回复', 'このページの返信', '이 페이지의 답글', 'Respuestas en esta página', 'Réponses sur cette page', 'Antworten auf dieser Seite', 'Respostas nesta página'],
+   noLoadedReplies: ['No replies loaded on this page yet.', '当前页面尚未加载到可显示的回复。', 'このページにはまだ表示できる返信がありません。', '이 페이지에 아직 표시할 답글이 없습니다.', 'Aún no hay respuestas cargadas en esta página.', 'Aucune réponse chargée sur cette page pour le moment.', 'Auf dieser Seite sind noch keine Antworten geladen.', 'Ainda não há respostas carregadas nesta página.'],
+   loadRepliesOnX: ['Load replies in a new tab', '在新标签页加载回复', '新しいタブで返信を読み込む', '새 탭에서 답글 불러오기', 'Cargar respuestas en otra pestaña', 'Charger les réponses dans un nouvel onglet', 'Antworten in neuem Tab laden', 'Carregar respostas em nova aba'],
    reply: ['Reply', '回复', '返信', '답글', 'Responder', 'Répondre', 'Antworten', 'Responder'],
    replyOnX: ['Reply on X', '在 X 回复', 'X で返信', 'X에서 답글 쓰기', 'Responder en X', 'Répondre sur X', 'Auf X antworten', 'Responder no X'],
    bookmarked: ['Bookmarked', '已加入书签', 'ブックマーク済み', '북마크됨', 'Guardado', 'Ajouté aux signets', 'Als Lesezeichen gespeichert', 'Nos itens salvos'],

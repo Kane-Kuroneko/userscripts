@@ -36,7 +36,7 @@ export function installDrawerNavigation() {
       event.stopPropagation();
    };
    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.repeat || !reaxel_Drawer.store.depth || reaxel_Gallery.store.opened || !readerShortcut(event)) return;
+      if (event.key !== 'Escape' || event.repeat || !reaxel_Drawer.store.pages.length || reaxel_Gallery.store.opened || !readerShortcut(event)) return;
       event.preventDefault();
       event.stopPropagation();
       reaxel_Drawer.close();
@@ -45,9 +45,17 @@ export function installDrawerNavigation() {
    document.addEventListener('click', onClick, options);
    document.addEventListener('keydown', onKey, options);
    window.addEventListener('pagehide', reaxel_Drawer.close, options);
-   return (active: boolean) => {
+   return (active: boolean, contentChanged: boolean) => {
       const next = location.pathname + location.search;
-      if (!active || path !== next || !reaxel_Settings.store.enableDrawerView) reaxel_Drawer.close();
+      const changed = path !== next;
       path = next;
+      if (!active || changed || !reaxel_Settings.store.enableDrawerView) {
+         reaxel_Drawer.close();
+         return;
+      }
+      if (!contentChanged) return;
+      if (reaxel_Drawer.store.pages.length) {
+         reaxel_Drawer.refreshReplies();
+      }
    };
 }

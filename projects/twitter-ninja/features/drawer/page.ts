@@ -32,11 +32,9 @@ function hydrated(tweet: PageTweet, entities: LoadedEntities) {
    return { ...tweet, user };
 }
 
-/** Resolve only already loaded records. A missing parent cannot establish a reply chain. */
-export function createPage(tweetId: string, source?: HTMLElement) {
-   const entities = loadedEntities();
+function postReader(entities: LoadedEntities | undefined) {
    const tweets = entities?.tweets?.entities ?? {};
-   const read = (id: string) => {
+   return (id: string) => {
       const tweet = tweets[id];
       if (!entities || tweet?.id_str !== id) return null;
       const resolved = hydrated(tweet, entities);
@@ -44,6 +42,11 @@ export function createPage(tweetId: string, source?: HTMLElement) {
       if (quoteId && tweets[quoteId]?.id_str === quoteId) resolved.quoted_status = hydrated(tweets[quoteId], entities);
       return parseHydratedTweet(resolved);
    };
+}
+
+export function createPage(tweetId: string, source?: HTMLElement) {
+   const entities = loadedEntities();
+   const read = postReader(entities);
    const article = source && articleId(source) === tweetId ? source : undefined;
    let focal = read(tweetId);
    if (article && (!focal || !focal.handle || !focal.text)) {
@@ -58,6 +61,11 @@ export function createPage(tweetId: string, source?: HTMLElement) {
       }
    }
    if (!focal || (!focal.text && !focal.media.length && !focal.quote)) return null;
+   return { tweetId, focal, replies: readReplies(tweetId, read) };
+}
+
+/** X may render the conversation after the focal post. Only include connected, visible rows. */
+export function readReplies(tweetId: string, read = postReader(loadedEntities())) {
    const candidates: ParsedReply[] = [];
    const ids = new Set<string>();
    // Keep page order and exclude hidden rows, recommendations and unrelated conversations.
@@ -70,8 +78,7 @@ export function createPage(tweetId: string, source?: HTMLElement) {
       candidates.push({ ...tweet, depth: tweet.inReplyToId === tweetId ? 0 : 1 });
       ids.add(id);
    }
-   const replies = connectedReplies(candidates, tweetId, [], new Set());
-   return { tweetId, focal, replies };
+   return connectedReplies(candidates, tweetId, [], new Set());
 }
 
 export type DrawerPage = NonNullable<ReturnType<typeof createPage>>;

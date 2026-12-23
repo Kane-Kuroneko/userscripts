@@ -10,6 +10,7 @@ import { Gallery } from './features/gallery/Gallery';
 import { Drawer } from './features/drawer';
 import { SettingsPanel } from './features/settings/SettingsPanel';
 import { installFeatures } from './app/features';
+import { installTrustNormalizer } from './core/trust';
 
 const whenBodyReady = (): Promise<void> =>
    new Promise(resolve => {
@@ -48,6 +49,7 @@ const registerMenuCommands = (): void => {
 };
 
 const bootstrap = async (): Promise<void> => {
+   installTrustNormalizer();
    await whenBodyReady();
    observePageLanguage();
    try {
@@ -70,3 +72,4 @@ const bootstrap = async (): Promise<void> => {
 };
 
 if (window.top === window.self) void bootstrap();
+

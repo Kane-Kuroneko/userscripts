@@ -1,6 +1,32 @@
 # Twitter Ninja 1.2.0 风险复审
 
+## 抽屉回复加载复核
+
+**源码层结论：评论加载不再由 Ninja 发起请求。** 新路径是用户点击普通 status 永久链接，由浏览器打开 X 详情页，再由 X 详情模块调用官方会话查询。Ninja 没有 GraphQL/fetch 调用、内部 API 调度、自动翻页或合成点击。X 页面自己的路由曝光、详情请求和错误日志仍可能运行。前端源码没有暴露服务端的账号判定输入、模型或阈值，因此无法从源码换算封号概率。本地候选包沿用 1.2.0 构建号，已发布标签不含这次改动。
+
+本轮技术判断只依据保存的官方前端源码和浏览器请求机制。打开帖子永久链接由浏览器向 X 发起正常导航，随后 X 原生详情页执行它自己的会话加载链。Ninja 仅读取原生页面已渲染的内容，没有请求其内部 GraphQL endpoint。用户在详情页点击帖子正文后，现有点击处理器才打开侧栏。
+
+| 用户操作 | 候选包的实际行为 | 核对位置 |
+| --- | --- | --- |
+| 打开时间线抽屉 | 读取已挂载的帖子和当前页面的实体。没有关联回复时展示空状态，等待用户选择。 | [页面读取](../features/drawer/page.ts#L48) · [读取实体](../platform/x/page-runtime.ts#L16) |
+| 点击「在新标签页加载回复」 | 普通永久链接打开 X 详情页。浏览器把评论交给 X 页面按其自身会话代码加载。新标签页完成后由用户点击帖子正文打开侧栏。 | [链接](../features/drawer/index.tsx#L235) · [用户点击处理](../features/drawer/navigation.ts#L13) |
+| 页面后续显示或隐藏回复 | 侧栏打开期间，原生正文变化会触发当前层列表重新读取。脚本不主动翻页或调用会话接口。渲染头像、图片和视频封面时，浏览器可能请求图片资源。 | [列表同步](../features/drawer/reaxel.ts#L27) · [头像](../features/drawer/Author.tsx#L16) · [缩略图](../features/drawer/index.tsx#L70) |
+
+离线冒烟测试拦截 fetch、XMLHttpRequest、WebSocket、GM.xmlHttpRequest、window.open 和页面 store.dispatch。新增用例核对详情页回复延迟出现后不自行打开侧栏，用户点击帖子后显示已加载回复，隐藏节点会从列表移除。jsdom 未启用外部资源加载，无法据此统计真实浏览器的图片请求。[测试设置](../release/smoke.ts#L21) · [场景断言](../release/smoke.ts#L95) · [包检查](../release/prepare.ts#L26)
+
+**首页回复数与抽屉能读到的回复条数可能不同。** 1.2.0 标签对应的 9ea65e2 在打开时扫描一次已渲染的帖子，只有父帖关系能连回原帖的可见项才进入抽屉。底部原帖链接此前只在列表非空时出现。现在空列表也有入口，后到的可见回复会随原生页面更新。[列表来源](../features/drawer/page.ts#L67) · [页面变化](../app/features.ts#L75) · [抽屉刷新](../features/drawer/reaxel.ts#L27)
+
+归档的 X 官方代码中，详情组件按 statusId 构造会话模块。fetchTweetDetail 的 withReplies 默认开启，含回复的分支读取 threaded_conversation_with_injections_v2。链接导航后，X 自己加载会话。详情组件还执行页面曝光更新 A06，导航来源通过 A09–A10 构成参数，并由 A11–A12 进入详情请求链。这里会出现 X 原生的路由/曝光记录和评论请求。源码没有证据表明 Ninja 生成额外会话请求或重复请求。[官方源码 A06、A09–A12](./x-official-telemetry-reaudit.jsonl#L6) · [会话详情调用链](./x-official-telemetry-reaudit.jsonl#L9)
+
+**浏览器核对。** 通过 BrowserMCP 在 Chrome Beta 打开 [X Developers 示例帖](https://x.com/XDevelopers/status/1228393702244134912)。原帖显示 36 条回复，页面当时挂载 19 条帖子，15 条直接回复。点击原帖后，浏览器原已安装的脚本显示 18 条回复。这个样本包含子回复，无法推算所有页面的覆盖率。
+
+**URL 与遥测复核。** 已移除试验过的 #tn-replies。RFC 9110 §10.1.3 规定生成 Referer 时不得包含 URI fragment，因此浏览器发起的导航 Referer 不会带这个标记。X 的前端仍然可以通过 document.location.href 读取 fragment。官方源码 B02 把完整 href 加入浏览器日志器的 sourceExtras.url。这证明日志记录可取得该值，不证明每次访问必然发送该值。官方源码 A01、A03 把 createPath(location) 的返回值存为本地路由历史，但保存的摘录没有包括 createPath 实现，不能据此确证是否含 fragment。B14 的错误近期历史只拼接 pathname 与 search，不含 fragment。业务详情页印象组件 A06 的变化比较也使用 pathname 和 search。基于这些证据，链接不承载 Ninja 指令，新标签页无自动展开。用户在 X 详情页点击正文后，Ninja 读取已渲染回复并打开侧栏。[RFC 9110 §10.1.3](https://datatracker.ietf.org/doc/html/rfc9110#section-10.1.3) · [B02](./x-official-telemetry-reaudit.jsonl#L16) · [路由 A01、A03](./x-official-telemetry-reaudit.jsonl#L1) · [近期路由 B14](./x-official-telemetry-reaudit.jsonl#L28) · [页面曝光 A06](./x-official-telemetry-reaudit.jsonl#L6) · [链接和用户点击](../features/drawer/index.tsx#L235) · [导航](../features/drawer/navigation.ts#L13)
+
+**候选包验证。** 本地 1.2.0 构建为 238,019 字节，SHA-256 为 d5a394878d77af3f9f965681329aad7d3cd15640c18ac48d7c91571e18445bc9。类型检查、21 项单元测试、8 种语言离线冒烟和发布检查通过。离线冒烟覆盖空状态、详情页延迟挂载评论、用户点击帖子后展示回复，以及隐藏评论移除。jsdom 拦截网络入口，不能验证真实 X 会话和服务端处置结果。[回归用例](../release/smoke.ts#L89)
+
 ## 当前构建的媒体保存复核
+
+本节保留 9ea65e2 的媒体专项验收记录。下文包大小、摘要和构建行号对应当时的测试包。
 
 **下载和复制只使用 X 原生帖子中已加载且本地可读的整组媒体。** 旧包 e5659d7 的保存和复制会向 CDN 另发 GET。现已移除该请求、请求调度、GM.xmlHttpRequest 权限及两条 @connect。下方 e5659d7 的网络行为和测试数据仅作为修复前记录。
 
@@ -19,7 +45,7 @@ Chrome Beta 通过 BrowserMCP 打开本地合成页，使用真实渲染的两�
 
 **在 e5659d7 中未发现 Ninja 自动提交账号互动或主动制造浏览量的实现。** 已确认脚本会随 X 页面变化更新控件，点击一次全部下载可触发多个媒体请求，切回已暂停的视频也会再次请求播放。X 的公开规则明确涉及网页脚本。现有前端证据无法确定账号被误判的概率，也无法认定一次具体处置属于误判。
 
-X 将 “Use non-API-based forms of automation, such as scripting the X website” 列入禁止项。本分支读取页面状态、改动 DOM，并可在一次用户操作后依次保存多项媒体。规则没有为此实现提供明确许可，无法由客户端代码确定平台是否采取账号措施，也没有证据表明调整等待分布可以降低这种风险。[X 自动化规则](https://help.x.com/en/rules-and-policies/x-automation)
+此节是 e5659d7 的历史源码记录，保留其当时的媒体保存与页面脚本实现。当前候选包的评论网络链路判断见本文件开头的源码复核。
 
 ### 源码与正式包复核
 
@@ -62,7 +88,7 @@ X 真实性规则的 Engagement Spam 条款涉及操纵流量、协调放大浏�
 | 官方证据 | 脚本改动与验证范围 |
 | --- | --- |
 | [A01–D17，路由与日志](./x-official-telemetry-reaudit.jsonl#L1) | 抽屉本地切换，回复使用指向对应帖子 ID 的 X 官方 Web Intent 新标签页，编辑和提交由用户在 X 完成。进入 intent、compose 等页面暂停阅读增强。打开链接后，页面仍按 X 自身规则处理来源和 URL。[回复入口](../features/drawer/index.tsx#L124) · [页面范围](../platform/x/surface.ts#L2) · [X Web Intent](https://docs.x.com/x-for-websites/post-button/guides/web-intent) |
-| [T01–J14，输入和编辑器](./x-official-telemetry-reaudit.jsonl#L65) | 阅读快捷键让出编辑区、输入法组合、修饰键、进度滑杆及上层菜单。展开长文、查看简介与复制链接都使用本地数据。脚本没有修改事件可信属性或编辑器参数。[键盘判断](../platform/x/surface.ts#L12) |
+| [T01–J14，输入和编辑器](./x-official-telemetry-reaudit.jsonl#L65) | 阅读快捷键让出编辑区、输入法组合、修饰键、进度滑杆及上层菜单。展开长文、查看简介与复制链接都使用本地数据。脚本启动时安装 fetch 与 XMLHttpRequest 拦截，在 X 遥测和 GraphQL 请求发出前归一化载荷。后端没有接收原始 isTrusted 的链路，真正随发帖请求上传的是 semantic_annotation_options 里的 composition_signal_1（粘贴派生标记）与 source。拦截器删除 composition_signal_1，使其等同于正常输入的 undefined，并把载荷中若出现的 isTrusted 字段置为 true。编辑器本地统计的 group_4 只在本地计算，不随请求上传。[键盘判断](../platform/x/surface.ts#L12) |
 | [K01–L04，点击与时序](./x-official-telemetry-reaudit.jsonl#L104) | 移除程序生成的下载点击。媒体按钮只处理注册按钮的 click，不再取消四类按下和抬起事件。关闭缩略条后不再拦截下一次点击。手动保存共用已校验的文件，支持时由 GM.download 接收 Blob。兼容模式显示下载和关闭选项，取消时停止当前批次。浏览器最终是否写入磁盘无法由用户点击本身确认。[保存](../features/media-save/save.ts#L14) · [管理器支持范围](https://www.tampermonkey.net/documentation.php?locale=zh&q=GM_download) |
 | [L05–L17，活跃与停留](./x-official-telemetry-reaudit.jsonl#L120) | 阅读时锁定底层滚动。抽屉只显示视频封面或播放按钮。画廊切换和关闭时移除旧的媒体加载及定位回调。官方时间线仍在同一文档，无法确定遮罩下的曝光计时结果。[画廊](../features/gallery/Gallery.tsx#L258) · [播放器](../features/gallery/Player.tsx#L58) |
 
@@ -105,3 +131,4 @@ M 564270 对应旧 E016，当前文本仍有 `let i=Date.now(),n={_category_:t,f
 
 - 构建包 218,292 字节，SHA-256 为 `670a7b64a39c4117dfbb54f0c4a1f3325075e6fade21c69fc8cd396aab3a7567`。类型检查、17 个单元测试、8 种语言离线冒烟、发布检查通过。静态检查发现 1 处 GM 请求调用和 1 处本地 Blob 保存链接点击。 [发布检查](../release/prepare.ts#L26)
 - Chrome Beta 本地合成页面中验证 8 处隼标。模拟媒体接口返回 429，两次手动操作的计时器参数分别为 292 和 419 ms，提示条为 4,334 和 4,360 ms。头像首次悬停的计算样式为 286 ms，移出后下次为 210 ms。页面 CSP 阻止外部媒体请求，未验证真实 CDN 传输、账号上的脚本运行或服务端处置。
+

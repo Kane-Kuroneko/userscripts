@@ -18,14 +18,15 @@ function post(id: number) {
    </article>`;
 }
 
-async function verify(locale: Locale) {
+async function verify(locale: Locale, entry: 'home' | 'detail' = 'home') {
    const failures: unknown[] = [];
    const output = new VirtualConsole();
    output.on('jsdomError', error => failures.push(error));
    output.on('error', (...args) => failures.push(args));
    // No browser, profile, resource loader or page-provided JavaScript.
    const dom = new JSDOM(`<html lang="${locale}"><body><main><div data-testid="primaryColumn">${post(10)}${post(11)}</div></main></body></html>`, {
-      url: 'https://x.com/home', pretendToBeVisual: true, runScripts: 'outside-only', virtualConsole: output,
+      url: entry === 'home' ? 'https://x.com/home' : 'https://x.com/fixture/status/10',
+      pretendToBeVisual: true, runScripts: 'outside-only', virtualConsole: output,
    });
    const { window } = dom;
    const { document } = window;
@@ -53,7 +54,7 @@ async function verify(locale: Locale) {
          return { url, status: 200, headers: new Map(), blob: async () => cached };
       } };
       Object.assign(window, {
-         caches, fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
+         caches, fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden, open: forbidden,
          GM: {
             getValue: async (key: string) => key.endsWith('history') ? '[]' : JSON.stringify({
                autoBlockEnabled: true, autoBlockMutualBlockers: true, aiAutoEvaluate: true, aiEnabled: true,
@@ -86,9 +87,31 @@ async function verify(locale: Locale) {
          duration: { value: 8 }, buffered: { value: { length: 1, start: () => 0, end: () => 8 } },
          play: { value: forbidden }, pause: { value: forbidden },
       });
+      const lateReply = document.querySelectorAll('article')[1];
+      lateReply.remove();
       for (const source of libraries) window.eval(source);
       window.eval(bundle);
       await settle();
+      if (entry !== 'home') {
+         assert.equal(document.querySelector('.tn-drawer-layer'), null);
+         find('main').insertAdjacentHTML('beforeend', post(12));
+         await settle();
+         assert.equal(document.querySelector('.tn-drawer-layer'), null);
+         find('main').append(lateReply);
+         await settle();
+         assert.equal(document.querySelector('.tn-drawer-layer'), null);
+         find('main article[data-testid="tweet"] [data-testid="tweetText"]').click();
+         await settle();
+         assert.equal(find('.tn-reply .tn-text').textContent, 'Reply 11');
+         assert.equal(find('.tn-replies-count').textContent, '1');
+         lateReply.hidden = true;
+         await settle();
+         assert.equal(document.querySelector('.tn-reply'), null);
+         lateReply.hidden = false;
+         await settle();
+         assert.equal(find('.tn-replies-count').textContent, '1');
+         return;
+      }
       assert.equal(find('.tn-badge').textContent, translate(locale, 'blocksYou'));
       assert.equal(find('.tn-signature').textContent, 'Loaded bio');
       assert.equal(document.querySelector('.tn-save-pill'), null);
@@ -115,6 +138,14 @@ async function verify(locale: Locale) {
       const delay = find(panel + ' .tn-avatar-host').style.getPropertyValue('--tn-hover-delay');
       assert.match(delay, /^(2[0-9]{2}|300)ms$/);
       assert.equal(find(panel + ' .tn-drawer-open').getAttribute('href'), 'https://x.com/i/web/status/10');
+      assert.equal(document.querySelector('.tn-replies-count'), null);
+      assert.equal(find('.tn-replies-state span').textContent, translate(locale, 'noLoadedReplies'));
+      const conversation = find('a.tn-conversation-link');
+      assert.equal(conversation.getAttribute('target'), '_blank');
+      assert.equal(conversation.getAttribute('href'), 'https://x.com/fixture/status/10');
+      find('main').append(lateReply);
+      await settle();
+      assert.equal(document.querySelector('.tn-replies-state span'), null);
       assert.equal(find(panel + ' .tn-reply .tn-text').textContent, 'Reply 11');
       assert.equal(find('.tn-focal .tn-post-stats a').getAttribute('href'), 'https://x.com/intent/tweet?in_reply_to=10');
       assert.equal(find('.tn-reply .tn-post-stats a').getAttribute('href'), 'https://x.com/intent/tweet?in_reply_to=11');
@@ -123,6 +154,7 @@ async function verify(locale: Locale) {
       find('.tn-reply').click();
       await settle();
       assert.equal(find('.tn-drawer-content:not([hidden]) .tn-focal .tn-text').textContent, 'Reply 11');
+      assert.equal(find('.tn-drawer-content:not([hidden]) .tn-conversation-link').getAttribute('href'), 'https://x.com/fixture/status/11');
       find('.tn-drawer-close').click();
       await settle();
       assert.equal(document.querySelectorAll('.tn-drawer-content').length, 1);
@@ -269,6 +301,7 @@ async function verify(locale: Locale) {
 
 async function main() {
    for (const locale of locales) await verify(locale);
+   await verify('en', 'detail');
    console.log('Offline bundle passed in all eight locales');
 }
 

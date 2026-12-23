@@ -46,7 +46,7 @@ export function stampFor(tweetId: string, scope?: Element | null): MediaStamp {
       if (fromDom.name !== 'post' || fromDom.handle !== 'user') return fromDom;
    }
    if (/^\d+$/.test(tweetId)) {
-      for (const page of reaxel_Drawer.pages) {
+      for (const page of reaxel_Drawer.store.pages) {
          const focal = page.focal;
          if (focal?.id === tweetId) return stampFromParts(focal.name, focal.handle, focal.createdAt);
          const reply = page.replies.find(item => item.id === tweetId);
