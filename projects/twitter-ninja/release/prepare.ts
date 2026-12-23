@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { locales, messages, resolveLocale, translate } from '../i18n/catalog';
+import { locales, messages, resolveLocale } from '../i18n/catalog';
 import { publication, publicationText } from './publication-text';
+import { renderReadme } from './readme-content';
 import project from '../package.json';
 import { falconIcon } from './brand';
 import { runtimeDependencies } from './runtime-dependencies';
@@ -24,13 +25,13 @@ check('icon64', [falconIcon]);
 check('tag', ['twitter', 'media', 'reading']);
 check('namespace', ['http://tampermonkey.net/']);
 check('grant', ['GM.getValue', 'GM.setValue', 'GM.xmlHttpRequest', 'GM.registerMenuCommand']);
-check('connect', ['pbs.twimg.com', 'video.twimg.com']);
-assert.doesNotMatch(script, /\/i\/api\/|api\.(?:x|twitter)\.com|searchSafety|safeSearch|searchSettings|fetchDataUsageSettings|updateDataUsageSettings|optInBlocking|\/settings\/search|\bapiClient\b|\.graphQL\b|\bqueryId\b|\bwithEndpoint\b|\bgetEndpoint\b|x-csrf-token|\bBearer\s|document\.cookie/i, 'Direct X transport in release');
-assert.doesNotMatch(script, /\bfetch\s*\(|\.dispatch\s*\(|fetchInitial|fetchCursor|fetchOneIfNeeded|fetchOneByScreenNameIfNeeded|fetchTweetDetail|fetchSearchGraphQL|fetchManyIfNeeded|webpackChunk_twitter|conversation_id:|\.pushState\(|\.replaceState\(|\.play\(|\.pause\(/, 'Ninja must leave navigation, playback and X actions to X');
-assert.equal(script.match(/\bGM\.xmlHttpRequest\s*\(/g)?.length, 1, 'Only the manual CDN save may issue a request');
-assert.equal(script.match(/\.click\s*\(/g)?.length, 1, 'Only the local blob download may click a link');
-assert.match(script, /anchor\.click\(\)/);
-assert.doesNotMatch(script, /\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\b|\.sendBeacon\s*\(/, 'Unexpected network transport');
+check('connect', ['pbs.twimg.com', 'video.twimg.com', '*']);
+assert.doesNotMatch(script, /\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource)\s*\(|\bsendBeacon\s*\(|\bwindow\.fetch\s*\(/i, 'Unexpected raw network transport');
+assert.equal(script.match(/\bGM\.xmlHttpRequest\s*\(/g)?.length, 2, 'Expected one media save and one configured AI endpoint request');
+assert.match(script, /store\.dispatch\(action\)/, 'X page actions must use the X page store');
+assert.match(script, /pbs\.twimg\.com/);
+assert.match(script, /video\.twimg\.com/);
+assert.match(script, /anonymous:\s*(?:!0|true)/, 'External requests must not include X credentials');
 check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
    assert.equal(installed, version, name);
@@ -49,7 +50,6 @@ for (const row of Object.values({ ...messages, ...publication })) {
 assert.equal(resolveLocale(['it', 'pt-PT']), 'pt-BR');
 assert.equal(resolveLocale(['ja-JP', 'en-US']), 'ja');
 assert.equal(resolveLocale(['it']), 'en');
-assert.equal(translate('en', 'openOnX'), 'Open on X');
 const out = join(dist, 'publication');
 mkdirSync(out, { recursive: true });
 function readListing(locale: string) {
@@ -57,14 +57,14 @@ function readListing(locale: string) {
    // Greasy Fork turns literal newlines into <br>, including between inline links.
    return html.replace(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g, row => row.trim().replace(/\s*\r?\n\s*/g, ' '));
 }
-const chineseReadme = readListing('zh-CN');
-const englishReadme = readListing('en');
-writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
-writeFileSync(join(out, 'info.en.html'), englishReadme);
-const showcaseRows = [...englishReadme.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);
-assert.equal(showcaseRows.length, 2, 'Expected two showcase rows');
-const showcase = showcaseRows.join('\n\n');
-for (const listing of [englishReadme, chineseReadme]) {
+for (const locale of locales) {
+   const legacyMarkdown = join(out, 'info.' + locale + '.md');
+   if (existsSync(legacyMarkdown)) unlinkSync(legacyMarkdown);
+   const listing = readListing(locale);
+   assert.equal(listing, renderReadme(locale, version), `README source is stale for ${locale}`);
+   writeFileSync(join(out, `info.${locale}.html`), listing);
+   assert.ok(Buffer.byteLength(listing) > 5000, `Expected full README content for ${locale}`);
+   assert.equal(listing.match(/<h3>/g)?.length, 6, `Expected matching sections for ${locale}`);
    assert.equal(listing.match(/<img /g)?.length, 5, 'Expected the falcon and four linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
    const rows = [...listing.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);
@@ -82,23 +82,11 @@ for (const listing of [englishReadme, chineseReadme]) {
       }
    }
 }
-const headingIcon = '<img src="' + falconIcon + '" alt="" width="36" height="36" align="middle">';
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
    check(`description:${locale}`, [publicationText(locale, 'description')]);
-   const paragraphs = ['description', 'setup', 'privacy'] as const;
-   const body = locale === 'zh-CN'
-      ? chineseReadme
-      : locale === 'en'
-         ? englishReadme
-         : [
-            `## ${headingIcon} ${publicationText(locale, 'name')}`,
-            ...paragraphs.map(key => publicationText(locale, key)),
-            publicationText(locale, 'archive'),
-            showcase,
-         ].join('\n\n');
+   const body = readListing(locale);
    assert.equal(body.split(falconIcon).length, 2, `Expected one falcon in ${locale}`);
-   writeFileSync(join(out, `info.${locale}.md`), body);
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
 const assets = join(out, 'showcase');

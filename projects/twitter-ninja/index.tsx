@@ -4,11 +4,30 @@ import { observePageLanguage, t } from './i18n';
 
 import './style.less';
 
+import { installPageHook } from './platform/x/page-bridge';
 import { reaxel_SettingsPanel } from './features/settings/reaxel';
 import { reaxel_Settings } from './state/settings';
 import { Drawer } from './features/drawer';
+import { Gallery } from './features/gallery/Gallery';
 import { SettingsPanel } from './features/settings/SettingsPanel';
 import { installFeatures } from './app/features';
+import { installRelationshipObserver } from './services/relationship.service';
+import { installDetailBlockNavigation } from './platform/x/detail-block-navigation';
+
+/* 抑制 webpack overlay 误捕 ResizeObserver 循环错误 */
+window.addEventListener(
+   'error',
+   (event: ErrorEvent) => {
+      if (event.message?.includes('ResizeObserver loop completed with undelivered notifications')) {
+         event.stopPropagation();
+      }
+   },
+   true,
+);
+
+installPageHook();
+installRelationshipObserver();
+installDetailBlockNavigation();
 
 const whenBodyReady = (): Promise<void> =>
    new Promise(resolve => {
@@ -28,6 +47,7 @@ const mountReactUI = (): void => {
       <>
          <SettingsPanel />
          <Drawer />
+         <Gallery />
       </>,
    );
 };
@@ -36,9 +56,15 @@ const registerMenuCommands = (): void => {
    try {
       GM.registerMenuCommand(`⚙️ Twitter Ninja · ${t('settings')}`, reaxel_SettingsPanel.open);
 
-      GM.registerMenuCommand(`🔄 ${t('reset')}`, () => {
+      GM.registerMenuCommand(`📊 ${t('blockList')}`, () => {
+         const count = reaxel_Settings.store.localBlockList.length;
+         alert(t('blockedCount', { n: count }));
+      });
+
+      GM.registerMenuCommand(`🔄 ${t('reset')}`, async () => {
          if (!confirm(t('resetConfirm'))) return;
-         reaxel_Settings.reset();
+         await GM.setValue('twitter-ninja-settings', null);
+         location.reload();
       });
    } catch (error) {
       console.warn('[Twitter Ninja] 菜单注册失败:', error);
@@ -54,7 +80,7 @@ const bootstrap = async (): Promise<void> => {
       console.error('[Twitter Ninja] 设置初始化失败:', error);
    }
 
-   await installFeatures();
+   installFeatures();
 
    try {
       mountReactUI();
@@ -67,4 +93,4 @@ const bootstrap = async (): Promise<void> => {
    console.log('[Twitter Ninja] ✅ 初始化完成');
 };
 
-if (window.top === window.self) void bootstrap();
+void bootstrap();

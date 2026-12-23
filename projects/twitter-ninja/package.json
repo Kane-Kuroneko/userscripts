@@ -17,6 +17,7 @@
       "@types/jsdom": "21.1.7",
       "jsdom": "26.1.0",
       "mobx": "6.16.1",
+      "playwright": "^1.66.1",
       "reaxes": "1.6.1",
       "reaxes-react": "0.2.1",
       "reaxes-utils": "2.2.1"

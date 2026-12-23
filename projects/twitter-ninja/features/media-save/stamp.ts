@@ -1,3 +1,8 @@
+/**
+ * 文件名用的作者和发帖日期。优先看这一侧的名字和时间，没有再看抽屉里已经解析的帖子。
+ */
+
+import { reaxel_Drawer } from '../drawer/reaxel';
 import { quoteCardOf } from '../drawer/tweet-target';
 import { dayStamp, displayNameFromLeaves, todayStamp, type MediaStamp } from './name';
 
@@ -33,4 +38,23 @@ export function stampFromScope(scope: Element): MediaStamp {
    }
    const posted = owned(scope, 'time[datetime]')[0]?.getAttribute('datetime') ?? '';
    return stampFromParts(name, handle, posted);
+}
+
+export function stampFor(tweetId: string, scope?: Element | null): MediaStamp {
+   if (scope) {
+      const fromDom = stampFromScope(scope);
+      if (fromDom.name !== 'post' || fromDom.handle !== 'user') return fromDom;
+   }
+   if (/^\d+$/.test(tweetId)) {
+      for (const page of reaxel_Drawer.pages) {
+         const focal = page.store.focal;
+         if (focal?.id === tweetId) return stampFromParts(focal.name, focal.handle, focal.createdAt);
+         const reply = page.store.replies.find(item => item.id === tweetId);
+         if (reply) return stampFromParts(reply.name, reply.handle, reply.createdAt);
+      }
+      const link = document.querySelector(`a[href*="/status/${tweetId}"]`);
+      const found = link ? quoteCardOf(link) ?? link.closest('article') : null;
+      if (found) return stampFromScope(found);
+   }
+   return scope ? stampFromScope(scope) : stampFromParts('', '', '');
 }

@@ -11,11 +11,10 @@ const LIMIT = 4000;
 export const downloadHistory = reaxel(() => {
    const { store, setState } = createReaxable({ ids: [] as string[] });
 
-   let saving = Promise.resolve();
    const write = (ids: string[]) => {
       const next = ids.slice(-LIMIT);
       setState({ ids: next });
-      saving = saving.then(() => GM.setValue(KEY, JSON.stringify(next))).catch(error => {
+      void GM.setValue(KEY, JSON.stringify(next)).catch(error => {
          console.error('[Twitter Ninja] 下载记录保存失败:', error);
       });
    };
@@ -29,6 +28,7 @@ export const downloadHistory = reaxel(() => {
          for (const id of [...saved, ...store.ids]) if (!ids.includes(id)) ids.push(id);
          const next = ids.slice(-LIMIT);
          setState({ ids: next });
+         if (store.ids.length) void GM.setValue(KEY, JSON.stringify(next));
       } catch (error) {
          console.error('[Twitter Ninja] 下载记录读取失败:', error);
          setState({ ids: [] });

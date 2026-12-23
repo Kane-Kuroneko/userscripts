@@ -35,6 +35,8 @@ jobs:
            run: |
               [[ "$GITHUB_REF_NAME" =~ ^twitter-ninja/v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
               echo "SCRIPT_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+         - name: Generate complete localized Greasy Fork descriptions
+           run: npm run readme:twitter-ninja
          - run: npx --no-install tsc -p projects/twitter-ninja
          - name: Build and verify installable bundle
            env:
@@ -44,6 +46,9 @@ jobs:
            run: |
               npm run build:twitter-ninja
               npx --no-install tsx projects/twitter-ninja/release/prepare.ts
+         - name: Install Chromium for synthetic browser tests
+           working-directory: projects/twitter-ninja
+           run: npx playwright install --with-deps chromium
          - run: npx --no-install tsx --test projects/twitter-ninja/features/*/*.test.ts
          - name: Verify native navigation and eight locales in offline DOM fixtures
            run: npx --no-install tsx projects/twitter-ninja/release/smoke.ts
@@ -91,6 +96,6 @@ jobs:
                  mkdir switch520
                  gh release download --pattern 'main.*js' --dir switch520
                  test -s switch520/main.user.js
-                 gh release create "$GITHUB_REF_NAME" publication/*.md publication/*.html publication/*.js switch520/*.js \
-                    --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.md
+                 gh release create "$GITHUB_REF_NAME" publication/* switch520/*.js \
+                    --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.html
               fi
