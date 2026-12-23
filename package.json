@@ -8,6 +8,7 @@
 		"release:ns520" : "npm run release switch520-auto-secret 7.0.11" ,
 		"start:twitter-ninja" : "tsx ./scripts/start.ts twitter-ninja" ,
 		"build:twitter-ninja" : "tsx ./scripts/build.ts twitter-ninja" ,
+		"readme:twitter-ninja" : "tsx ./projects/twitter-ninja/release/write-readmes.ts" ,
 		"start" : "tsx ./scripts/start.ts" ,
 		"build" : "tsx ./scripts/build.ts" ,
 		"release" : "bash ./scripts/release.sh"

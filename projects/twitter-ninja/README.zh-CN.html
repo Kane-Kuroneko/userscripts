@@ -1,26 +1,26 @@
-<h2>Twitter Ninja</h2>
-<p><strong>这会是你见过最值得安装的Twitter脚本</strong></p>
-<p>点开时间线上的帖子，在侧栏读完讨论；关掉侧栏，还在刚才的位置。点击页面左下角的忍者按钮即可调整设置。</p>
-
-<h3>已实现的核心功能</h3>
-<ul>
-   <li><strong>发现更多：</strong>X 帖子详情页的推荐列表默认收起，点击原标题即可展开；可在设置中关闭。</li>
-   <li><strong>侧栏阅读：</strong>查看原帖、引用和回复，逐层返回时保留阅读位置。侧栏可放在左边或右边。</li>
-   <li><strong>帖子操作：</strong>在侧栏点赞、收藏、普通转发或复制链接。回复和引用转发会打开 X 官方编辑框，由你确认发布。</li>
-   <li><strong>作者信息：</strong>在时间线和侧栏查看关注关系与作者简介；侧栏头像悬浮卡可查看共同关注者、关注或取消关注。</li>
-   <li><strong>屏蔽与展开：</strong>可从帖头拉黑或解除拉黑。关闭 X 搜索设置中的「移除已屏蔽和静音的账号」，再开启脚本的「显示已拉黑或静音账号的回复」，即可在抽屉和原帖下方阅读由会话搜索补回的回复。已删除或未被搜索收录的回复可能仍然缺失。</li>
-   <li><strong>可选本地 AI：</strong>可用样例资料测试本机模型。开启自动拉黑、AI 和自动评估后，脚本会把账号资料及近期帖子交给模型；模型建议拉黑且置信度达到阈值时才触发 AI 拉黑。自动拉黑和 AI 默认关闭。</li>
-</ul>
-
-<h3>已集成，暂未启用的能力</h3>
-<p>AI 评估器已预留评论输入，也能返回静音建议和风险标签。目前自动评估没有读取用户的历史评论，也没有按模型建议执行静音或展示标签。</p>
-
-<h3>遇到问题</h3>
-<p>脚本仍处于早期阶段，目前优先实现核心功能。遇到兼容性问题或 bug，请先别急着给差评：在 Greasy Fork 评论区贴一张截图，注明浏览器、脚本版本和复现步骤。我们的目标是在 3 个工作日内解决绝大多数可复现的问题。</p>
-
-<h3>后续规划（尚未上线）</h3>
-<ul>
-   <li><strong>云黑名单：</strong>接入云端黑名单。</li>
-   <li><strong>个性化 AI 判断：</strong>结合对方的历史评论和你的偏好评估合拍程度，由你设置拉黑阈值分。</li>
-   <li><strong>媒体下载：</strong>下载帖子中的图片和视频。</li>
-</ul>
+<p><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/f52775290cb665dc6e424960edf02252ad5bdb7f/projects/twitter-ninja/brand/falcon.png" alt="Twitter Ninja" width="36" height="36" align="middle"> <strong style="color:#35566e;">Twitter Ninja</strong> · X/Twitter 阅读与媒体助手。</p>
+<p><strong style="color:#8a6742;">版本变更 1.4.0</strong>　侧栏阅读、回复导航、媒体工具与账号操作现已整合。自动拉黑为可选功能，默认关闭。</p>
+<p><strong style="color:#8a6742;">操作方式</strong>　发帖、回复、点赞、转发、关注和屏蔽操作使用 X 页面自身的操作。启用自动拉黑后，脚本会对时间线中已加载的账号执行所选规则。X 可能改变行为或限制账号活动。</p>
+<h3><strong style="color:#35566e;">功能</strong></h3>
+<p><strong style="color:#35566e;">📖 侧栏阅读</strong>　不离开时间线即可在侧栏打开帖子，阅读正文、引用内容以及 X 已加载的回复。需要更多回复时，在 X 打开会话加载，再回到侧栏继续阅读。逐层查看回复时会保留上级内容。</p>
+<p><strong style="color:#35566e;">↗️ 帖子与账号操作</strong>　可在侧栏使用点赞、书签、转发、回复和引用操作。作者信息区和时间线提供关注与屏蔽操作。回复和引用会打开 X 编辑器，供你检查后发送。快速拉黑按钮会操作对应账号。</p>
+<p><strong style="color:#456658;">🖼️ 媒体画廊与保存</strong>　可在画廊打开已加载的图片和可播放 MP4，浏览帖内媒体、使用沉浸模式与播放控制、复制图片或导出本地可读文件。仅处理本机已加载且可读取的媒体。图片按页面分辨率导出为 PNG。受浏览器限制时，可能需要可读取的本地缓存文件。流媒体和不完整的视频预览无法保存。</p>
+<p><strong style="color:#35566e;">👤 作者信息</strong>　显示 X 已加载的作者简介、关注关系和认证信息。悬浮卡可展示可用的资料详情与共同关注信息。缺失或不可用的资料会留空。</p>
+<p><strong style="color:#35566e;">◌ 折叠内容与回复</strong>　可展开 X 隐藏的内容并收起“发现更多”区域。若在 X 搜索设置中关闭“移除已屏蔽和静音的账号”，可显示这些账号的回复。脚本只展示 X 实际返回的回复。</p>
+<p><strong style="color:#8a6742;">⚙️ 可选自动拉黑与 AI 评估</strong>　自动拉黑和 AI 评估默认关闭。启用后可拉黑已屏蔽你的账号。AI 评估使用 127.0.0.1 上运行的本地模型服务，并向该服务发送作者简介和最多 20 条已加载的近期帖子。启用自动评估前，请先了解本地模型服务及其隐私处理方式。账号检查之间会按设置的间隔执行。</p>
+<h3><strong style="color:#456658;">安装与设置</strong></h3>
+<p>请使用支持脚本所声明 GM API 的用户脚本管理器安装，例如 Tampermonkey、Violentmonkey 或脚本猫。点击帖子打开阅读侧栏，点击悬浮隼标打开设置。</p>
+<p>可选择界面语言和侧栏位置，逐项启用或关闭功能，调整账号检查间隔，并查看或清除下载记录。设置和下载记录由脚本管理器保存。</p>
+<h3><strong style="color:#456658;">隐私与数据</strong></h3>
+<p>脚本读取 X 页面已呈现的帖子与资料。媒体操作使用已加载且可在本机读取的文件，图片可按页面分辨率导出为 PNG。自动 AI 评估会向 127.0.0.1 上的本地模型服务发送作者简介和最多 20 条已加载的近期帖子。脚本管理器设置和下载记录不会发送。</p>
+<h3><strong style="color:#8a6742;">账号安全</strong></h3>
+<p>账号操作可能导致限制或封禁。X 的政策和执行方式可能变化，任何脚本都无法保证账号不会受限。</p>
+<p><strong style="color:#8a6742;">使用本脚本即表示你已了解并自愿承担相关风险，包括账号受限或封禁。</strong></p>
+<h3><strong style="color:#35566e;">公测与反馈</strong></h3>
+<p>脚本目前处于公测阶段，可能存在故障，适配 X 改版也可能需要时间。</p>
+<p>如果功能失效，请先在 <a href="https://greasyfork.org/zh-CN/scripts/611400-twitter-ninja/feedback"><strong style="color:#426d8a;">反馈区</strong></a> 报告并留出排查时间，再评价脚本。我会跟进，并争取在 3 个工作日内解决大多数问题。</p>
+<p>请附浏览器及版本、脚本版本、复现步骤和已脱敏截图。不要发送登录凭据、私信或账号令牌。</p>
+<h3><strong style="color:#35566e;">旧版界面存档（1.0.x）</strong></h3>
+<p>下图展示旧版界面，部分功能此后已有调整。</p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/01-drawer.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-01-drawer.jpg" alt="侧栏阅读与回复" width="520"></a> <a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/02-gallery.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-02-gallery.jpg" alt="媒体画廊" width="520"></a></p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/03-profile-actions.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-03-profile-actions.jpg" alt="作者资料" width="520"></a> <a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/04-settings.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-04-settings.jpg" alt="设置" width="520"></a></p>

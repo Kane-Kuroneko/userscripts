@@ -7,7 +7,7 @@
 - `index.tsx` 启动 React、语言和 Tampermonkey 菜单；[功能装配](../app/features.ts)用 `obsReaction` 将设置变化连接到每个功能的启停与清理。
 - [设置状态](../state/settings.ts)使用 reaxes 管理偏好；先更新内存状态，再按顺序写入 GM。设置面板、抽屉栈各有自己的 reaxel，React 视图用 `reaxper` 订阅。关闭功能时释放观察器、注入节点和事件监听。
 - `core/` 解析推文、作者、媒体、回复及主题；`platform/x/` 隔离 X 的会话、网页客户端和私有组件；`services/` 提供资料缓存、关系同步、AI 与通知。X 改版时先定位适配器，避免在视图中复制接口协议。
-- `i18n/catalog.ts` 维护八语界面文本及脚本元数据。Greasy Fork 中文详细介绍维护在 [HTML 说明](../README.zh-CN.html)，发布脚本将其复制为 `info.zh-CN.html`，并同步到既有 `info.zh-CN.md` 路径。其他语言的 `info.*.md` 仍由词典生成。
+- `i18n/catalog.ts` 维护八语界面文本及脚本元数据。`release/readme-content.ts` 维护八种语言完整的 Greasy Fork 说明。运行 `npm run readme:twitter-ninja` 可生成已纳入版本控制的 `README.<locale>.html`。发布校验会比较全部生成文件和内容源，再输出完整的 `info.<locale>.md`，并保留既有同步路径 `info.zh-CN.html`。
 
 ## 从时间线点击到抽屉
 

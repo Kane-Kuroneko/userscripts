@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { locales, messages, resolveLocale, translate } from '../i18n/catalog';
 import { publication, publicationText } from './publication-text';
+import { renderReadme } from './readme-content';
 import project from '../package.json';
 import { runtimeDependencies } from './runtime-dependencies';
 
@@ -19,6 +20,7 @@ const check = (field: string, expected: string[]) => assert.deepEqual(fields.fil
 check('version', [version]);
 check('name', ['Twitter Ninja']);
 check('namespace', ['http://tampermonkey.net/']);
+check('connect', ['x.com', 'twitter.com', 'api.x.com', '127.0.0.1']);
 check('require', runtimeDependencies.map(({ name, url, version }) => {
    const installed = JSON.parse(readFileSync(`projects/twitter-ninja/node_modules/${name}/package.json`, 'utf8')).version;
    assert.equal(installed, version, name);
@@ -40,13 +42,16 @@ assert.equal(resolveLocale(['it']), 'en');
 assert.equal(translate('de', 'blockedCount', { n: 12 }), 'Blockierte Konten: 12');
 const out = join(dist, 'publication');
 mkdirSync(out, { recursive: true });
-const chineseReadme = readFileSync(join(dist, '..', 'README.zh-CN.html'), 'utf8');
-writeFileSync(join(out, 'info.zh-CN.html'), chineseReadme);
 for (const locale of locales) {
    check(`name:${locale}`, [publicationText(locale, 'name')]);
    check(`description:${locale}`, [publicationText(locale, 'description')]);
-   const paragraphs = ['name', 'description', 'setup', 'privacy'] as const;
-   writeFileSync(join(out, `info.${locale}.md`), locale === 'zh-CN' ? chineseReadme : paragraphs.map((key, index) => `${index ? '' : '## '}${publicationText(locale, key)}`).join('\n\n') + '\n');
+   const readme = readFileSync(join(dist, '..', `README.${locale}.html`), 'utf8');
+   assert.equal(readme, renderReadme(locale, version), `README source is stale for ${locale}`);
+   assert.ok(Buffer.byteLength(readme) > 5000, `Expected full README content for ${locale}`);
+   assert.equal(readme.match(/<h3>/g)?.length, 6, `Expected matching sections for ${locale}`);
+   assert.equal(readme.match(/<img /g)?.length, 5, `Expected the falcon and four linked previews for ${locale}`);
+   writeFileSync(join(out, `info.${locale}.md`), readme);
+   if (locale === 'zh-CN') writeFileSync(join(out, 'info.zh-CN.html'), readme);
 }
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
 console.log(`Verified ${project.name} ${version}: ${locales.length} locales, ${Buffer.byteLength(script)} bytes`);

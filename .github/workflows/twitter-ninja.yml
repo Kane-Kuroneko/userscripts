@@ -35,6 +35,8 @@ jobs:
            run: |
               [[ "$GITHUB_REF_NAME" =~ ^twitter-ninja/v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
               echo "SCRIPT_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+         - name: Generate complete localized Greasy Fork descriptions
+           run: npm run readme:twitter-ninja
          - run: npx --no-install tsc -p projects/twitter-ninja
          - name: Build and verify installable bundle
            env:
