@@ -28,6 +28,8 @@ export interface TweetDetailResult extends ParsedConversation {
    error: string;
 }
 
+export const reserveRequestStartAt = (now: number, lastScheduledAt: number, interval: number): number =>
+   Math.max(now, lastScheduledAt + interval);
 
 const PROFILE_TTL = 5 * 60 * 1000;
 
@@ -38,11 +40,13 @@ class XApiService {
    private minInterval = 220;
 
    private async throttle(): Promise<void> {
-      const wait = this.minInterval - (Date.now() - this.lastRequestAt);
+      const now = Date.now();
+      const scheduledAt = reserveRequestStartAt(now, this.lastRequestAt, this.minInterval);
+      this.lastRequestAt = scheduledAt;
+      const wait = scheduledAt - now;
       if (wait > 0) {
          await new Promise(resolve => setTimeout(resolve, wait));
       }
-      this.lastRequestAt = Date.now();
    }
 
    async getTweetDetail(tweetId: string, cursor = '', knownReplyIds: readonly string[] = []): Promise<TweetDetailResult> {
