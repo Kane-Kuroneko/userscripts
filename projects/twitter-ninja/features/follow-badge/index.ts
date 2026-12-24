@@ -9,6 +9,7 @@ import { blockActions } from '../../platform/x/block-actions';
 import { t } from '../../i18n';
 import { reaxel_Settings } from '../../state/settings';
 import { relationshipStore, RelationshipState } from '../../services/relationship.service';
+import { isDarkTheme } from '../../core/theme';
 
 const MARK = 'data-tn-badge';
 const MAX_CONCURRENT = 3;
@@ -103,6 +104,7 @@ const updateCell = (
    }
 
    badge.dataset.kind = described.kind;
+   badge.dataset.theme = isDarkTheme() ? 'dark' : 'light';
    badge.title = `Twitter Ninja · @${handle} · ${described.text}`;
    const label = badge.querySelector('.tn-badge-label');
    if (label) label.textContent = described.text;
