@@ -49,7 +49,12 @@
    width: 25px;
    height: 25px;
    margin: 0;
-   background: linear-gradient(135deg, #39acff 15%, #92d6ff 46%, #e0f3ff 72%);
+   border-radius: 50%;
+   background: #fff data-uri('image/svg+xml;base64', 'falcon.svg') center / 23px no-repeat;
+}
+
+.tn-gallery[data-theme='dark'] .tn-gallery-brand::before {
+   background: data-uri('image/svg+xml;base64', 'falcon-dark.svg') center / contain no-repeat;
 }
 
 .tn-save-pill::after { margin: 0; }
