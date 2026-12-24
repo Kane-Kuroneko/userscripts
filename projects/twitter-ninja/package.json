@@ -1,6 +1,6 @@
 {
    "name": "twitter-ninja",
-   "version": "1.4.2",
+   "version": "1.4.3",
    "description": "Read rendered X posts and save selected media",
    "private": true,
    "scripts": {

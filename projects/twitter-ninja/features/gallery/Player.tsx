@@ -19,9 +19,8 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
    const holdPlay = useRef(false);
    const seekStamp = useRef(0);
    const started = useRef(false);
-   const starting = useRef(false);
    const initialAt = useRef(startAt);
-   const [paused, setPaused] = useState(false);
+   const [paused, setPaused] = useState(!gif);
    const [ended, setEnded] = useState(false);
    const [current, setCurrent] = useState(startAt);
    const [duration, setDuration] = useState(0);
@@ -58,39 +57,15 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
       const video = videoRef.current;
       if (!video) return;
       if (!active) {
+         holdPlay.current = false;
+         seeking.current = false;
          video.pause();
          return;
       }
-      let cancel = false;
-      const begin = () => {
-         if (cancel) return;
-         const node = videoRef.current;
-         if (!node) return;
-         if (!started.current) {
-            started.current = true;
-            if (gif) {
-               node.muted = true;
-               node.loop = true;
-            }
-            if (initialAt.current > 0) {
-               starting.current = true;
-               node.currentTime = initialAt.current;
-               setCurrent(initialAt.current);
-               node.addEventListener('seeked', () => {
-                  starting.current = false;
-                  void node.play().catch(() => setPaused(true));
-               }, { once: true });
-               return;
-            }
-         }
-         void node.play().catch(() => setPaused(true));
-      };
-      if (video.readyState >= 1) begin();
-      else video.addEventListener('loadedmetadata', begin, { once: true });
-      return () => {
-         cancel = true;
-         video.removeEventListener('loadedmetadata', begin);
-      };
+      if (!started.current && initialAt.current > 0) video.currentTime = initialAt.current;
+      started.current = true;
+      if (gif) void video.play().catch(() => setPaused(true));
+      return () => video.pause();
    }, [active, gif, src]);
 
    useEffect(() => {
@@ -102,7 +77,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
          event.preventDefault();
          const video = videoRef.current;
          if (!video) return;
-         if (video.paused) void video.play();
+         if (video.paused) void video.play().catch(() => setPaused(true));
          else video.pause();
       };
       document.addEventListener('keydown', onKey);
@@ -122,13 +97,14 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
       seeking.current = false;
       seekStamp.current = performance.now();
       const video = videoRef.current;
-      if (holdPlay.current && video) void video.play().catch(() => setPaused(true));
+      if (active && holdPlay.current && video) void video.play().catch(() => setPaused(true));
+      holdPlay.current = false;
    };
    const togglePlay = () => {
       const video = videoRef.current;
-      if (!video || !src) return;
+      if (!active || !video || !src) return;
       if (video.ended) video.currentTime = 0;
-      if (video.paused) void video.play();
+      if (video.paused) void video.play().catch(() => setPaused(true));
       else video.pause();
    };
    const toggleMute = () => {
@@ -165,6 +141,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
          className="tn-player"
          ref={rootRef}
          data-gif={gif || undefined}
+         data-paused={paused || undefined}
          onMouseEnter={() => setHover(true)}
          onMouseLeave={() => { setHover(false); setSettings(false); }}
       >
@@ -183,18 +160,14 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
                   event.stopPropagation();
                   return;
                }
-               togglePlay();
+               if (gif || !event.currentTarget.paused) togglePlay();
             }}
-            onPlay={() => { setPaused(false); setEnded(false); }}
-            onPause={() => {
-               if (starting.current) return;
-               if (seeking.current && holdPlay.current) {
-                  const video = videoRef.current;
-                  if (video) void video.play();
-                  return;
-               }
-               setPaused(true);
+            onPlay={event => {
+               if (!active) return event.currentTarget.pause();
+               setPaused(false);
+               setEnded(false);
             }}
+            onPause={() => setPaused(true)}
             onEnded={() => { if (!gif) { setEnded(true); setPaused(true); } }}
             onTimeUpdate={event => { if (!seeking.current) setCurrent(event.currentTarget.currentTime); }}
             onDurationChange={event => setDuration(event.currentTarget.duration)}

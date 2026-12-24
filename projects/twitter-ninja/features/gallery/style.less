@@ -1,4 +1,5 @@
 .tn-gallery {
+   container-type: inline-size;
    position: fixed;
    top: 0;
    bottom: 0;
@@ -26,15 +27,20 @@
 #layers > #twitter-ninja-root .tn-gallery { z-index: 1; }
 
 .tn-gallery-bar {
-   position: relative;
-   display: flex;
+   display: grid;
+   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
    align-items: center;
    gap: 8px;
    min-height: 56px;
    flex: none;
    box-sizing: border-box;
    padding: 6px 12px;
-   flex-wrap: wrap;
+}
+
+.tn-gallery-leading {
+   display: flex;
+   gap: 8px;
+   align-items: center;
 }
 
 .tn-gallery-count {
@@ -44,24 +50,16 @@
 }
 
 .tn-gallery-brand {
-   position: absolute;
-   left: 50%;
-   transform: translateX(-50%);
    display: flex;
    align-items: center;
    gap: 6px;
    font-size: 13px;
    font-weight: 700;
-   max-width: 42%;
+   color: #dce6ef;
+   max-width: 270px;
    text-align: center;
    line-height: 1.15;
    pointer-events: none;
-}
-
-.tn-gallery-brand img {
-   width: 24px;
-   height: 24px;
-   object-fit: contain;
 }
 
 .tn-gallery-tools {
@@ -71,6 +69,18 @@
    align-items: center;
    gap: 6px;
    margin-inline-start: auto;
+}
+
+@container (max-width: 1090px) {
+   .tn-gallery-brand { max-width: 58cqw; }
+   .tn-gallery-tools { grid-column: 1 / -1; justify-content: center; margin: 0; }
+}
+
+@container (max-width: 535px) {
+   .tn-gallery-bar { grid-template-columns: auto 1fr; }
+   .tn-gallery-leading { grid-row: 2; }
+   .tn-gallery-brand { grid-column: 1 / -1; justify-self: center; max-width: 100%; }
+   .tn-gallery-tools { grid-column: 2; justify-content: flex-end; }
 }
 
 .tn-gallery-icon,
@@ -150,8 +160,10 @@
    transform: translate(-50%, -50%);
 }
 
-.tn-gallery-frame > img { cursor: grab; }
-.tn-gallery[data-dragging="true"] .tn-gallery-frame > img { cursor: grabbing; }
+.tn-gallery-frame > img,
+.tn-player[data-paused] .tn-player-video { cursor: grab; }
+.tn-gallery[data-dragging="true"] .tn-gallery-frame > img,
+.tn-gallery[data-dragging="true"] .tn-player-video { cursor: grabbing; }
 
 .tn-player {
    position: absolute;

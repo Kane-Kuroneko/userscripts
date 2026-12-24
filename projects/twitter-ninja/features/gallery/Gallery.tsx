@@ -1,5 +1,5 @@
 /**
- * 轮播贴在抽屉旁边。按住图片拖动切换；视频是播放控件，不能拖。
+ * 轮播贴在抽屉旁边。放大图片时拖动平移；原尺寸图片和暂停的视频可拖动切换。
  * 从时间线点进媒体时，左上角关闭同时关掉抽屉；从已经打开的抽屉点进时只关轮播。
  * 点图片四周的空白同时关掉轮播和抽屉。Esc 只关轮播。沉浸式先把抽屉藏起来。原图在新标签打开。
  */
@@ -12,11 +12,22 @@ import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { saveMedia } from '../media-save/save';
 import { imageBlob } from './download';
-import { falconDataUri } from '../../release/brand';
 import { canSave, nextZoom, resistEdge, settleDrag, type GallerySlide } from './media';
 import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
 import './style.less';
+
+const centered = { x: 0, y: 0 };
+
+interface Gesture {
+   pointerId: number;
+   x: number;
+   y: number;
+   time: number;
+   moved: boolean;
+   image?: HTMLImageElement;
+   origin: typeof centered;
+}
 
 export const Gallery = reaxper(() => {
    const gallery = reaxel_Gallery;
@@ -27,6 +38,7 @@ export const Gallery = reaxper(() => {
    const [dragging, setDragging] = useState(false);
    const [immersive, setImmersive] = useState(false);
    const [zoom, setZoom] = useState(1);
+   const [pan, setPan] = useState(centered);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
    useEffect(() => {
       if (!opened) return;
@@ -42,9 +54,12 @@ export const Gallery = reaxper(() => {
    }, [opened]);
    const stageRef = useRef<HTMLDivElement>(null);
    const thumbsRef = useRef<HTMLDivElement>(null);
-   const drag = useRef({ active: false, x: 0, t: 0, locked: false });
-   const settleFrame = useRef(0);
+   const drag = useRef<Gesture | null>(null);
    const skipClick = useRef(false);
+   const resetZoom = () => {
+      setZoom(1);
+      setPan(centered);
+   };
    const seen = useRef(token);
    if (seen.current !== token) {
       seen.current = token;
@@ -52,22 +67,35 @@ export const Gallery = reaxper(() => {
       setOffset(0);
       setDragging(false);
       setImmersive(false);
-      setZoom(1);
+      drag.current = null;
+      resetZoom();
    }
 
    const safeIndex = slides.length ? Math.min(index, slides.length - 1) : 0;
    const slide = slides[safeIndex];
    const go = useCallback((next: number) => {
+      drag.current = null;
       setDragging(false);
       setOffset(0);
       setIndex(Math.max(0, Math.min(slides.length - 1, next)));
       setZoom(1);
+      setPan(centered);
    }, [slides.length]);
-   const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-      if (slide?.kind !== 'photo') return;
-      event.preventDefault();
-      setZoom(value => nextZoom(value, event.deltaY));
-   };
+   useEffect(() => {
+      const stage = stageRef.current;
+      if (!stage || slide?.kind !== 'photo') return;
+      const wheel = (event: WheelEvent) => {
+         if (event.ctrlKey || !event.deltaY) return;
+         event.preventDefault();
+         if (drag.current) return;
+         setZoom(value => nextZoom(value, event.deltaY));
+      };
+      stage.addEventListener('wheel', wheel, { passive: false });
+      return () => stage.removeEventListener('wheel', wheel);
+   }, [slide?.kind, opened]);
+   useLayoutEffect(() => {
+      if (zoom === 1) setPan(centered);
+   }, [zoom]);
    const closeGallery = dismissDrawer ? reaxel_Drawer.close : gallery.close;
 
    useLayoutEffect(() => {
@@ -105,50 +133,64 @@ export const Gallery = reaxper(() => {
       thumbsRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
    }, [safeIndex, token]);
 
-   const finishDrag = (raw: number, elapsed: number) => {
-      const next = drag.current.locked ? settleDrag(safeIndex, slides.length, raw, elapsed, width) : safeIndex;
-      drag.current.locked = false;
-      setDragging(false);
-      window.cancelAnimationFrame(settleFrame.current);
-      settleFrame.current = window.requestAnimationFrame(() => {
-         settleFrame.current = window.requestAnimationFrame(() => {
-            setOffset(0);
-            setIndex(next);
-         });
-      });
-   };
-
    const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-      window.cancelAnimationFrame(settleFrame.current);
-      if (event.button !== 0 || zoom > 1) return;
-      const image = event.target instanceof Element ? event.target.closest('.tn-gallery-frame img') : null;
-      if (!image || image.closest('.tn-player')) return;
-      drag.current = { active: true, x: event.clientX, t: performance.now(), locked: false };
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (event.button !== 0 || !event.isPrimary || drag.current) return;
+      skipClick.current = false;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest('.tn-player-bar, .tn-gallery-nav')) return;
+      const frame = target.closest('.tn-gallery-frame');
+      if (!frame || document.fullscreenElement?.matches('.tn-player')) return;
+      const video = frame.querySelector('video');
+      if (video && !video.paused && !video.ended) return;
+      const image = frame.querySelector<HTMLImageElement>(':scope > img');
+      if (image && zoom === 1 && target !== image) return;
+      drag.current = {
+         pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+         time: performance.now(), moved: false, origin: pan,
+         image: zoom > 1 && image ? image : undefined,
+      };
+      // Capture on the hit element so a tap still reaches the central play button.
+      stageRef.current?.setPointerCapture(event.pointerId);
    };
    const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!drag.current.active) return;
-      const raw = event.clientX - drag.current.x;
-      if (!drag.current.locked) {
-         if (Math.abs(raw) < 8) return;
-         drag.current.locked = true;
+      const gesture = drag.current;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      const image = gesture.image;
+      if (!gesture.moved) {
+         if ((image ? Math.hypot(dx, dy) : Math.abs(dx)) < (image ? 2 : 8)) return;
+         gesture.moved = true;
          setDragging(true);
       }
-      setOffset(resistEdge(safeIndex, slides.length, raw));
-   };
-   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!drag.current.active) return;
-      const raw = event.clientX - drag.current.x;
-      const elapsed = performance.now() - drag.current.t;
-      skipClick.current = drag.current.locked;
-      drag.current.active = false;
-      finishDrag(raw, elapsed);
-   };
-   const onStageClick = (event: React.MouseEvent<HTMLDivElement>) => {
-      if (skipClick.current) {
-         skipClick.current = false;
+      if (image) {
+         // Store the offset as a fraction of the extra image area so resizing and zooming keep it in bounds.
+         const move = (origin: number, delta: number, length: number) => {
+            const range = length * (zoom - 1) / 2;
+            return range > 0 ? Math.max(-1, Math.min(1, origin + delta / range)) : 0;
+         };
+         setPan({
+            x: move(gesture.origin.x, dx, image.offsetWidth),
+            y: move(gesture.origin.y, dy, image.offsetHeight),
+         });
          return;
       }
+      setOffset(resistEdge(safeIndex, slides.length, dx));
+   };
+   const finishGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+      const gesture = drag.current;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      drag.current = null;
+      if (stageRef.current?.hasPointerCapture(event.pointerId)) stageRef.current.releasePointerCapture(event.pointerId);
+      setDragging(false);
+      setOffset(0);
+      if (!gesture.moved || event.type !== 'pointerup') return;
+      skipClick.current = true;
+      if (gesture.image) return;
+      const dx = event.clientX - gesture.x;
+      go(settleDrag(safeIndex, slides.length, dx, performance.now() - gesture.time, width));
+   };
+   const onStageClick = (event: React.MouseEvent<HTMLDivElement>) => {
       const target = event.target;
       if (!(target instanceof Element) || target.closest('button, a, img, video, .tn-player')) return;
       if (!target.closest('.tn-gallery-frame')) return;
@@ -187,11 +229,13 @@ export const Gallery = reaxper(() => {
    return (
       <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging} data-immersive={immersive || undefined}>
          <header className="tn-gallery-bar">
-            <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={closeGallery}><X size={20} /></button>
-            <div className="tn-gallery-count" aria-live="polite">{safeIndex + 1} / {slides.length}</div>
-            <div className="tn-gallery-brand"><img src={falconDataUri} alt="" /><span>{t('galleryBy')}</span></div>
+            <div className="tn-gallery-leading">
+               <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={closeGallery}><X size={20} /></button>
+               <div className="tn-gallery-count" aria-live="polite">{safeIndex + 1} / {slides.length}</div>
+            </div>
+            <div className="tn-gallery-brand"><span>{t('galleryBy')}</span></div>
             <div className="tn-gallery-tools">
-               {zoom > 1 && <button type="button" className="tn-gallery-text" aria-label={t('resetZoom')} onClick={() => setZoom(1)}><RotateCcw size={16} />{t('resetZoom')}</button>}
+               {zoom > 1 && <button type="button" className="tn-gallery-text" aria-label={t('resetZoom')} onClick={resetZoom}><RotateCcw size={16} />{t('resetZoom')}</button>}
                <button type="button" className="tn-gallery-text tn-gallery-immersive" aria-pressed={immersive} onClick={() => setImmersive(value => !value)}>
                   {immersive ? <Shrink size={16} /> : <Expand size={16} />}
                   {t(immersive ? 'exitImmersive' : 'immersive')}
@@ -206,11 +250,17 @@ export const Gallery = reaxper(() => {
             className="tn-gallery-stage"
             ref={stageRef}
             onClick={onStageClick}
-            onWheel={onWheel}
+            onClickCapture={event => {
+               if (!skipClick.current || !event.detail) return;
+               skipClick.current = false;
+               event.stopPropagation();
+               event.preventDefault();
+            }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
+            onPointerUp={finishGesture}
+            onPointerCancel={finishGesture}
+            onLostPointerCapture={finishGesture}
          >
             {slides.length > 1 && <>
                <button type="button" className="tn-gallery-nav tn-gallery-prev" aria-label={t('previousMedia')} disabled={safeIndex === 0} onClick={() => go(safeIndex - 1)}><ChevronLeft size={28} /></button>
@@ -225,7 +275,7 @@ export const Gallery = reaxper(() => {
                }}
             >
                {slides.map((item, itemIndex) => (
-                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} startAt={itemIndex === start ? resumeAt : 0} zoom={itemIndex === safeIndex ? zoom : 1} />
+                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} startAt={itemIndex === start ? resumeAt : 0} zoom={itemIndex === safeIndex ? zoom : 1} pan={pan} />
                ))}
             </div>
          </div>
@@ -251,11 +301,11 @@ export const Gallery = reaxper(() => {
    );
 });
 
-const SlideView = ({ slide, width, current, startAt, zoom }: { slide: GallerySlide; width: number; current: boolean; startAt: number; zoom: number }) => (
+const SlideView = ({ slide, width, current, startAt, zoom, pan }: { slide: GallerySlide; width: number; current: boolean; startAt: number; zoom: number; pan: typeof centered }) => (
    <div className="tn-gallery-slide" style={{ width: width || '100%' }}>
       <div className="tn-gallery-frame">
          {slide.kind === 'photo' ? (
-            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} style={{ transform: `translate(-50%, -50%) scale(${zoom})` }} />
+            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} style={{ transform: `translate(${(pan.x * (zoom - 1) - 1) * 50}%, ${(pan.y * (zoom - 1) - 1) * 50}%) scale(${zoom})` }} />
          ) : (
             <GalleryPlayer slide={slide} active={current} startAt={startAt} />
          )}

@@ -302,6 +302,18 @@ export const Drawer = reaxper(() => {
    const panelRef = useRef<HTMLElement>(null);
    const maskRef = useRef<HTMLDivElement>(null);
    const opened = depth > 0;
+   const previousDepth = useRef(depth);
+   useLayoutEffect(() => {
+      const previous = previousDepth.current;
+      previousDepth.current = depth;
+      if (!previous || !depth || previous === depth || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const content = panelRef.current?.querySelector<HTMLElement>('.tn-drawer-content:not([hidden])');
+      const animation = content?.animate([
+         { transform: depth > previous ? 'translateX(12%)' : 'translateX(-12%)', opacity: 0.35 },
+         { transform: 'translateX(0)', opacity: 1 },
+      ], { duration: 220, easing: 'cubic-bezier(.22, .8, .3, 1)' });
+      return () => animation?.cancel();
+   }, [depth]);
    useLayoutEffect(() => {
       const root = panelRef.current?.closest('#twitter-ninja-root');
       const layers = document.querySelector('#react-root #layers');
