@@ -16,6 +16,8 @@ import { openOfficialQuote, openOfficialReply } from './official-reply';
 import { watchPostedReply } from './posted-reply-watch';
 import { postActions, readPost, togglePostAction, type PostAction } from '../../platform/x/post-actions';
 import { RepostMenu } from './RepostMenu';
+import { isTweetActionAllowed } from './action-availability';
+import { getCurrentUserId } from '../../platform/x/auth';
 
 const formatCount = (value: number): string => {
    return new Intl.NumberFormat(language(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -84,26 +86,35 @@ const postActionsSubscribe = () => postActions().subscribe(() => postListeners.f
 
 export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsProps) => {
    const native = useNativeActions(tweet.id);
+   const viewerId = getCurrentUserId();
+   const canReply = isTweetActionAllowed(tweet, 'reply', viewerId, native);
+   const canQuote = isTweetActionAllowed(tweet, 'quote', viewerId, native);
+   const canRetweet = isTweetActionAllowed(tweet, 'retweet', viewerId, native);
+   const canLike = isTweetActionAllowed(tweet, 'like', viewerId, native);
+   const canBookmark = isTweetActionAllowed(tweet, 'bookmark', viewerId, native);
    const entity = usePostState(tweet.id);
    const liked = native?.like ? native.liked : entity ? entity.favorited : tweet.favorited;
    const likes = native?.like || !entity || entity.favoriteCount === undefined
       ? Math.max(0, tweet.likes + Number(liked) - Number(tweet.favorited))
       : Math.max(0, entity.favoriteCount);
-   const bookmarked = native?.bookmark ? native.bookmarked : entity ? entity.bookmarked : tweet.bookmarked;
+   const bookmarked = native?.bookmarkButton ? native.bookmarked : entity ? entity.bookmarked : tweet.bookmarked;
    const retweeted = entity ? entity.retweeted : tweet.retweeted;
    const retweets = entity && entity.retweetCount !== undefined
       ? Math.max(0, entity.retweetCount)
       : Math.max(0, tweet.retweetCount + Number(retweeted) - Number(tweet.retweeted));
    const reply = () => {
+      if (!canReply) return;
       const opened = openOfficialReply(tweet);
       if (opened === 'opened') watchPostedReply(tweet.id);
       else if (opened === 'unavailable') showToast(t('failed', { action: t('reply') }));
    };
    const quote = () => {
+      if (!canQuote) return;
       if (openOfficialQuote(tweet.id) === 'unavailable') showToast(t('failed', { action: t('quoteAction') }));
    };
    const actionLabel = (action: PostAction) => t(action === 'retweet' ? 'repost' : action);
    const toggle = (action: PostAction) => {
+      if (!isTweetActionAllowed(tweet, action, viewerId, native)) return;
       void togglePostAction(tweet.id, action).catch(error => {
          showToast(t('failed', { action: actionLabel(action) }), error instanceof Error ? error.message : '');
       });
@@ -126,6 +137,7 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             className="tn-action"
             aria-label={t('reply')}
             title={t('reply')}
+            disabled={!canReply}
             onClick={reply}
          >
             <span className="tn-action-ring">
@@ -134,7 +146,7 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             {tweet.replyCount > 0 && <span className="tn-action-count">{formatCount(tweet.replyCount)}</span>}
          </button>
 
-         <RepostMenu active={retweeted} onRepost={() => toggle('retweet')} onQuote={quote}>
+         <RepostMenu active={retweeted} canRepost={canRetweet} canQuote={canQuote} onRepost={() => toggle('retweet')} onQuote={quote}>
             <span className="tn-action-ring">
                <Icon name="retweet" />
             </span>
@@ -150,6 +162,7 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             aria-pressed={liked}
             data-action-source={native?.like ? 'native-button' : 'entity'}
             title={t('like')}
+            disabled={!canLike}
             onClick={() => native?.like ? activateNative(native.like, tweet.id) : toggle('like')}
          >
             <span className="tn-action-ring">
@@ -174,12 +187,13 @@ export const TweetActions = reaxper(({ tweet, compact = false }: TweetActionsPro
             type="button"
             className="tn-action"
             data-tone="bookmark"
-            data-action-source={native?.bookmark ? 'native-button' : 'entity'}
+            data-action-source={native?.bookmarkButton ? 'native-button' : 'entity'}
             data-active={bookmarked ? 'true' : 'false'}
             aria-label={t('bookmark')}
             title={t('bookmark')}
+            disabled={!canBookmark}
             aria-pressed={bookmarked}
-            onClick={() => native?.bookmark ? activateNative(native.bookmark, tweet.id) : toggle('bookmark')}
+            onClick={() => native?.bookmarkButton ? activateNative(native.bookmarkButton, tweet.id) : toggle('bookmark')}
          >
             <span className="tn-action-ring">
                <Icon name={bookmarked ? 'bookmarked' : 'bookmark'} />

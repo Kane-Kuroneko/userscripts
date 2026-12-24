@@ -8,6 +8,11 @@ import { quoteCardOf } from '../drawer/tweet-target';
 
 export type GalleryKind = 'photo' | 'video' | 'gif';
 
+export function nextZoom(current: number, deltaY: number): number {
+   if (deltaY === 0) return current;
+   return Math.max(1, Math.min(5, current * (deltaY < 0 ? 1.2 : 1 / 1.2)));
+}
+
 export interface GallerySlide {
    kind: GalleryKind;
    thumb: string;

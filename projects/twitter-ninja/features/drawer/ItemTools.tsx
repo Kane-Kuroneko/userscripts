@@ -59,7 +59,7 @@ export const QuickBlock = reaxper(({ tweet, validate }: { tweet: BlockTarget; va
          title={`Twitter Ninja · ${label}`}
          onClick={event => { event.stopPropagation(); void block(event.currentTarget); }}
       >
-         {blocked ? <LockOpen size={22} /> : <Ban size={22} strokeWidth={1.8} />}
+         {blocked ? <LockOpen size={18} /> : <Ban size={18} strokeWidth={1.8} />}
       </button>
    );
 });

@@ -26,6 +26,7 @@
 #layers > #twitter-ninja-root .tn-gallery { z-index: 1; }
 
 .tn-gallery-bar {
+   position: relative;
    display: flex;
    align-items: center;
    gap: 8px;
@@ -43,11 +44,18 @@
 }
 
 .tn-gallery-brand {
+   position: absolute;
+   left: 50%;
+   transform: translateX(-50%);
    display: flex;
    align-items: center;
    gap: 6px;
    font-size: 13px;
    font-weight: 700;
+   max-width: 42%;
+   text-align: center;
+   line-height: 1.15;
+   pointer-events: none;
 }
 
 .tn-gallery-brand img {

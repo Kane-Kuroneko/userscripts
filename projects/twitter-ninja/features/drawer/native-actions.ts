@@ -1,21 +1,43 @@
 import { useSyncExternalStore } from 'react';
 import { articleId, closestQuote } from './tweet-target';
+import type { NativeActionState } from './action-availability';
 
 const likeSelector = 'button:is([data-testid="like"], [data-testid="unlike"])';
 const bookmarkSelector = 'button:is([data-testid="bookmark"], [data-testid="removeBookmark"])';
+const replySelector = '[data-testid="reply"]';
+const retweetSelector = '[data-testid="retweet"], [data-testid="unretweet"]';
 const articleSelector = 'article[data-testid="tweet"]';
-const watchedSelector = `${articleSelector}, ${likeSelector}, ${bookmarkSelector}, time`;
+const watchedSelector = `${articleSelector}, ${replySelector}, ${retweetSelector}, ${likeSelector}, ${bookmarkSelector}, time`;
 
 const listeners = new Set<() => void>();
 let observer: MutationObserver | undefined;
 let scheduled = false;
 
-const read = (article: HTMLElement) => {
-   const button = (selector: string) => Array.from(article.querySelectorAll<HTMLButtonElement>(selector))
+function allowed(node: HTMLElement | undefined): boolean | undefined {
+   if (!node) return undefined;
+   return !(node instanceof HTMLButtonElement && node.disabled) && node.getAttribute('aria-disabled') !== 'true';
+}
+
+const read = (article: HTMLElement): NativeActionState & { like?: HTMLButtonElement; bookmarkButton?: HTMLButtonElement; liked: boolean; bookmarked: boolean } => {
+   const node = (selector: string) => Array.from(article.querySelectorAll<HTMLElement>(selector))
       .find(node => node.closest('article') === article && !closestQuote(node));
-   const like = button(likeSelector);
-   const bookmark = button(bookmarkSelector);
-   return { like, liked: like?.dataset.testid === 'unlike', bookmark, bookmarked: bookmark?.dataset.testid === 'removeBookmark' };
+   const reply = node(replySelector);
+   const retweet = node(retweetSelector);
+   const like = node(likeSelector) as HTMLButtonElement | undefined;
+   const bookmarkButton = node(bookmarkSelector) as HTMLButtonElement | undefined;
+   const retweetAllowed = allowed(retweet);
+   return {
+      sourceFound: true,
+      replyAllowed: allowed(reply),
+      quoteAllowed: retweetAllowed,
+      retweetAllowed,
+      likeAllowed: allowed(like),
+      bookmarkAllowed: allowed(bookmarkButton),
+      like,
+      bookmarkButton,
+      liked: like?.dataset.testid === 'unlike',
+      bookmarked: bookmarkButton?.dataset.testid === 'removeBookmark',
+   };
 };
 
 let indexed = new Map<string, ReturnType<typeof read>>();
@@ -28,7 +50,7 @@ const refresh = () => {
       if (!id || next.has(id)) continue;
       const buttons = read(article);
       const prev = indexed.get(id);
-      next.set(id, prev && prev.like === buttons.like && prev.liked === buttons.liked && prev.bookmark === buttons.bookmark && prev.bookmarked === buttons.bookmarked ? prev : buttons);
+      next.set(id, prev && prev.like === buttons.like && prev.liked === buttons.liked && prev.bookmarkButton === buttons.bookmarkButton && prev.bookmarked === buttons.bookmarked && prev.replyAllowed === buttons.replyAllowed && prev.retweetAllowed === buttons.retweetAllowed && prev.likeAllowed === buttons.likeAllowed ? prev : buttons);
    }
    indexed = next;
    listeners.forEach(notify => notify());
@@ -48,7 +70,7 @@ const subscribe = (notify: () => void) => {
          scheduled = true;
          queueMicrotask(() => { scheduled = false; if (observer) refresh(); });
       });
-      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-testid', 'href'] });
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-testid', 'href', 'disabled', 'aria-disabled'] });
       refresh();
    }
    return () => {
@@ -60,7 +82,10 @@ const subscribe = (notify: () => void) => {
    };
 };
 
-export const useNativeActions = (id: string) => useSyncExternalStore(subscribe, () => indexed.get(id));
+export const useNativeActions = (id: string) => useSyncExternalStore(subscribe, () => {
+   if (!observer) refresh();
+   return indexed.get(id);
+});
 
 export const activateNative = (button: HTMLButtonElement | undefined, id: string) => {
    const article = button?.closest<HTMLElement>(articleSelector);

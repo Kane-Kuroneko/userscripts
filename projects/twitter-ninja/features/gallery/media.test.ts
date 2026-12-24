@@ -7,6 +7,7 @@ import {
    mediaOrdinal,
    mergeSlides,
    nestedStatusId,
+   nextZoom,
    quotedStatusId,
    photoUrl,
    resistEdge,
@@ -19,6 +20,13 @@ import {
 
 const photo = (downloadUrl: string): GallerySlide => ({
    kind: 'photo', thumb: downloadUrl, full: downloadUrl, downloadUrl, width: 10, height: 10, alt: '',
+});
+
+test('wheel zoom is bounded and can return to its base size', () => {
+   assert.equal(nextZoom(1, -1), 1.2);
+   assert.equal(nextZoom(5, -1), 5);
+   assert.equal(nextZoom(1, 0), 1);
+   assert.ok(nextZoom(1.2, 1) >= 1);
 });
 
 test('photo urls keep the CDN file and only change the size', () => {

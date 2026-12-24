@@ -55,6 +55,9 @@ export interface ParsedTweet extends TweetAuthor {
    inReplyToId: string;
    inReplyToHandle: string;
    quote: (TweetAuthor & { id: string; text: string }) | null;
+   limitedActions?: string[];
+   replySettings?: string;
+   mentionedUserIds?: string[];
 }
 
 export interface ParsedReply extends ParsedTweet {
@@ -131,8 +134,10 @@ export interface HydratedTweet {
    retweeted?: boolean;
    bookmarked?: boolean;
    extended_entities?: { media?: HydratedMedia[] };
-   entities?: { media?: HydratedMedia[] };
+   entities?: { media?: HydratedMedia[]; user_mentions?: { id_str?: string; id?: string }[] };
    note_tweet?: { text?: string; note_tweet_results?: { result?: { text?: string } } };
+   limited_actions?: string[] | string;
+   reply_settings?: string;
 }
 
 const visibleText = (tweet: HydratedTweet): string => {
@@ -205,6 +210,9 @@ export function parseHydratedTweet(tweet: HydratedTweet): ParsedTweet | null {
       media: mediaOf(tweet),
       inReplyToId: tweet.in_reply_to_status_id_str ?? '',
       inReplyToHandle: tweet.in_reply_to_screen_name ?? '',
+      limitedActions: Array.isArray(tweet.limited_actions) ? tweet.limited_actions.filter((value): value is string => typeof value === 'string') : typeof tweet.limited_actions === 'string' ? [tweet.limited_actions] : [],
+      replySettings: tweet.reply_settings ?? '',
+      mentionedUserIds: tweet.entities?.user_mentions?.map(user => user.id_str ?? user.id ?? '').filter(Boolean) ?? [],
       quote: quoteId ? { ...hydratedAuthor(quote), id: quoteId, text: visibleText(quote) } : null,
    };
 }

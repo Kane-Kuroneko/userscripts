@@ -4,12 +4,14 @@ import { reaxper } from 'reaxes-react';
 
 interface Props {
    active: boolean;
+   canRepost: boolean;
+   canQuote: boolean;
    onRepost: () => void;
    onQuote: () => void;
    children: React.ReactNode;
 }
 
-export const RepostMenu = reaxper(({ active, onRepost, onQuote, children }: Props) => {
+export const RepostMenu = reaxper(({ active, canRepost, canQuote, onRepost, onQuote, children }: Props) => {
    const [placement, setPlacement] = useState<'above' | 'below' | null>(null);
    const root = useRef<HTMLDivElement>(null);
    const trigger = useRef<HTMLButtonElement>(null);
@@ -40,6 +42,7 @@ export const RepostMenu = reaxper(({ active, onRepost, onQuote, children }: Prop
    return <div ref={root} className="tn-repost-anchor">
       <button ref={trigger} type="button" className="tn-action" data-tone="retweet" data-active={active} aria-pressed={active}
          aria-label={t('repost')} aria-haspopup="menu" aria-expanded={!!placement} aria-controls={placement ? menuId : undefined}
+         disabled={!canRepost && !canQuote}
          onClick={event => setPlacement(placement ? null : innerHeight - event.currentTarget.getBoundingClientRect().bottom < 110 ? 'above' : 'below')}>
          {children}
       </button>
@@ -50,8 +53,8 @@ export const RepostMenu = reaxper(({ active, onRepost, onQuote, children }: Prop
             const items = event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]');
             items[document.activeElement === items[0] ? 1 : 0].focus();
          }}>
-         <button ref={first} type="button" role="menuitem" onClick={() => { dismiss(); onRepost(); }}>{t(active ? 'undoRepost' : 'repost')}</button>
-         <button type="button" role="menuitem" onClick={() => { dismiss(); onQuote(); }}>{t('quoteAction')}</button>
+         <button ref={first} type="button" role="menuitem" disabled={!canRepost} onClick={() => { dismiss(); onRepost(); }}>{t(active ? 'undoRepost' : 'repost')}</button>
+         <button type="button" role="menuitem" disabled={!canQuote} onClick={() => { dismiss(); onQuote(); }}>{t('quoteAction')}</button>
       </div>}
    </div>;
 });

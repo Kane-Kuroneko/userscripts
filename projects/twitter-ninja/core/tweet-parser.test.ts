@@ -31,3 +31,15 @@ test('a hydrated nested quote retains both authors and their relationship flags'
    assert.equal(focal?.quote?.following, true);
    assert.equal(focal?.quote?.userId, '20');
 });
+
+test('reply restrictions and mentions are retained from the hydrated post', () => {
+   const post = parseHydratedTweet({
+      id_str: '3',
+      reply_settings: 'mentionedUsers',
+      limited_actions: ['limited_replies'],
+      entities: { user_mentions: [{ id_str: '9' }] },
+   });
+   assert.equal(post?.replySettings, 'mentionedUsers');
+   assert.deepEqual(post?.limitedActions, ['limited_replies']);
+   assert.deepEqual(post?.mentionedUserIds, ['9']);
+});

@@ -13,7 +13,7 @@ Greasy Fork requires a readable, unminified userscript. Builds for upload set `G
 Prepare a version locally with the following commands.
 
 ~~~bash
-VERSION=1.4.1
+VERSION=1.4.2
 SCRIPT_VERSION=$VERSION npm run readme:twitter-ninja
 SCRIPT_VERSION=$VERSION NODE_ENV=production GREASYFORK_UPLOAD=true npm run build:twitter-ninja
 SCRIPT_VERSION=$VERSION npx --no-install tsx projects/twitter-ninja/release/prepare.ts

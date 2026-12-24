@@ -5,15 +5,15 @@
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, Expand, Shrink, SquareArrowOutUpRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, Expand, RotateCcw, Shrink, SquareArrowOutUpRight, X } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from '../drawer/reaxel';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { saveMedia } from '../media-save/save';
 import { imageBlob } from './download';
-import { falconIcon } from '../../release/brand';
-import { canSave, resistEdge, settleDrag, type GallerySlide } from './media';
+import { falconDataUri } from '../../release/brand';
+import { canSave, nextZoom, resistEdge, settleDrag, type GallerySlide } from './media';
 import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
 import './style.less';
@@ -26,6 +26,7 @@ export const Gallery = reaxper(() => {
    const [width, setWidth] = useState(0);
    const [dragging, setDragging] = useState(false);
    const [immersive, setImmersive] = useState(false);
+   const [zoom, setZoom] = useState(1);
    const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
    useEffect(() => {
       if (!opened) return;
@@ -51,6 +52,7 @@ export const Gallery = reaxper(() => {
       setOffset(0);
       setDragging(false);
       setImmersive(false);
+      setZoom(1);
    }
 
    const safeIndex = slides.length ? Math.min(index, slides.length - 1) : 0;
@@ -59,7 +61,13 @@ export const Gallery = reaxper(() => {
       setDragging(false);
       setOffset(0);
       setIndex(Math.max(0, Math.min(slides.length - 1, next)));
+      setZoom(1);
    }, [slides.length]);
+   const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+      if (slide?.kind !== 'photo') return;
+      event.preventDefault();
+      setZoom(value => nextZoom(value, event.deltaY));
+   };
    const closeGallery = dismissDrawer ? reaxel_Drawer.close : gallery.close;
 
    useLayoutEffect(() => {
@@ -112,7 +120,7 @@ export const Gallery = reaxper(() => {
 
    const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
       window.cancelAnimationFrame(settleFrame.current);
-      if (event.button !== 0) return;
+      if (event.button !== 0 || zoom > 1) return;
       const image = event.target instanceof Element ? event.target.closest('.tn-gallery-frame img') : null;
       if (!image || image.closest('.tn-player')) return;
       drag.current = { active: true, x: event.clientX, t: performance.now(), locked: false };
@@ -180,9 +188,10 @@ export const Gallery = reaxper(() => {
       <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging} data-immersive={immersive || undefined}>
          <header className="tn-gallery-bar">
             <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={closeGallery}><X size={20} /></button>
-            <div className="tn-gallery-brand" aria-label="Twitter Ninja" title="Twitter Ninja"><img src={falconIcon} alt="" /><span>Twitter Ninja</span></div>
             <div className="tn-gallery-count" aria-live="polite">{safeIndex + 1} / {slides.length}</div>
+            <div className="tn-gallery-brand"><img src={falconDataUri} alt="" /><span>{t('galleryBy')}</span></div>
             <div className="tn-gallery-tools">
+               {zoom > 1 && <button type="button" className="tn-gallery-text" aria-label={t('resetZoom')} onClick={() => setZoom(1)}><RotateCcw size={16} />{t('resetZoom')}</button>}
                <button type="button" className="tn-gallery-text tn-gallery-immersive" aria-pressed={immersive} onClick={() => setImmersive(value => !value)}>
                   {immersive ? <Shrink size={16} /> : <Expand size={16} />}
                   {t(immersive ? 'exitImmersive' : 'immersive')}
@@ -197,6 +206,7 @@ export const Gallery = reaxper(() => {
             className="tn-gallery-stage"
             ref={stageRef}
             onClick={onStageClick}
+            onWheel={onWheel}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -215,7 +225,7 @@ export const Gallery = reaxper(() => {
                }}
             >
                {slides.map((item, itemIndex) => (
-                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} startAt={itemIndex === start ? resumeAt : 0} />
+                  <SlideView key={`${token}-${itemIndex}-${item.full}`} slide={item} width={width} current={itemIndex === safeIndex} startAt={itemIndex === start ? resumeAt : 0} zoom={itemIndex === safeIndex ? zoom : 1} />
                ))}
             </div>
          </div>
@@ -241,11 +251,11 @@ export const Gallery = reaxper(() => {
    );
 });
 
-const SlideView = ({ slide, width, current, startAt }: { slide: GallerySlide; width: number; current: boolean; startAt: number }) => (
+const SlideView = ({ slide, width, current, startAt, zoom }: { slide: GallerySlide; width: number; current: boolean; startAt: number; zoom: number }) => (
    <div className="tn-gallery-slide" style={{ width: width || '100%' }}>
       <div className="tn-gallery-frame">
          {slide.kind === 'photo' ? (
-            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} />
+            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} style={{ transform: `translate(-50%, -50%) scale(${zoom})` }} />
          ) : (
             <GalleryPlayer slide={slide} active={current} startAt={startAt} />
          )}
