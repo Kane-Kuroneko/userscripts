@@ -93,9 +93,10 @@ jobs:
                  done
               else
                  # Both Greasy Fork scripts use this repository's releases/latest/download URLs.
-                 mkdir switch520
+                 mkdir switch520 shared
                  gh release download --pattern 'main.*js' --dir switch520
                  test -s switch520/main.user.js
-                 gh release create "$GITHUB_REF_NAME" publication/twitter-ninja.user.js publication/info.*.html publication/info.*.md switch520/*.js \
+                 gh release download --pattern 'info.*.md' --dir shared
+                 gh release create "$GITHUB_REF_NAME" publication/twitter-ninja.user.js publication/info.*.html shared/info.*.md switch520/*.js \
                     --verify-tag --latest --title "Twitter Ninja $version" --notes-file publication/info.en.html
               fi
