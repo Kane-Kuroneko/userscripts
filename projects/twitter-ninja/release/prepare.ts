@@ -61,10 +61,10 @@ for (const locale of locales) {
    const legacyMarkdown = join(out, 'info.' + locale + '.md');
    if (existsSync(legacyMarkdown)) unlinkSync(legacyMarkdown);
    const listing = readListing(locale);
-   assert.equal(listing, renderReadme(locale, version), `README source is stale for ${locale}`);
+   assert.equal(listing, renderReadme(locale), `README source is stale for ${locale}`);
    writeFileSync(join(out, `info.${locale}.html`), listing);
-   assert.ok(Buffer.byteLength(listing) > 5000, `Expected full README content for ${locale}`);
-   assert.equal(listing.match(/<h3>/g)?.length, 6, `Expected matching sections for ${locale}`);
+   assert.ok(Buffer.byteLength(listing) > 4500, `Expected full README content for ${locale}`);
+   assert.equal(listing.match(/<h3>/g)?.length, 5, `Expected matching sections for ${locale}`);
    assert.equal(listing.match(/<img /g)?.length, 5, 'Expected the falcon and four linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
    const rows = [...listing.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);

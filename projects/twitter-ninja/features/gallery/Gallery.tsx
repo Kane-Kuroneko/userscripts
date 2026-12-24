@@ -12,6 +12,7 @@ import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { saveMedia } from '../media-save/save';
 import { imageBlob } from './download';
+import { falconIcon } from '../../release/brand';
 import { canSave, resistEdge, settleDrag, type GallerySlide } from './media';
 import { GalleryPlayer } from './Player';
 import { reaxel_Gallery } from './reaxel';
@@ -179,6 +180,7 @@ export const Gallery = reaxper(() => {
       <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging} data-immersive={immersive || undefined}>
          <header className="tn-gallery-bar">
             <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={closeGallery}><X size={20} /></button>
+            <div className="tn-gallery-brand" aria-label="Twitter Ninja" title="Twitter Ninja"><img src={falconIcon} alt="" /><span>Twitter Ninja</span></div>
             <div className="tn-gallery-count" aria-live="polite">{safeIndex + 1} / {slides.length}</div>
             <div className="tn-gallery-tools">
                <button type="button" className="tn-gallery-text tn-gallery-immersive" aria-pressed={immersive} onClick={() => setImmersive(value => !value)}>

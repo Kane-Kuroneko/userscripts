@@ -3,27 +3,14 @@ import { falconIcon } from './brand';
 
 export const readme = {
    tagline: [
-      'A reading and media assistant for X/Twitter.',
-      'X/Twitter 阅读与媒体助手。',
-      'X（Twitter）の閲覧とメディアを支援するユーザースクリプトです。',
-      'X(Twitter) 읽기 및 미디어 도우미입니다.',
-      'Asistente de lectura y multimedia para X/Twitter.',
-      'Assistant de lecture et de médias pour X/Twitter.',
-      'Lese- und Medienhilfe für X/Twitter.',
-      'Assistente de leitura e mídia para X/Twitter.',
-   ],
-   changesTitle: [
-      'Changes in {version}', '版本变更 {version}', '変更点 {version}', '{version} 변경 사항', 'Cambios en {version}', 'Modifications de la version {version}', 'Änderungen in Version {version}', 'Novidades da versão {version}',
-   ],
-   changes: [
-      'Side-panel reading, reply navigation, media tools and account controls work together. Automatic blocking is optional and off by default.',
-      '侧栏阅读、回复导航、媒体工具与账号操作现已整合。自动拉黑为可选功能，默认关闭。',
-      'サイドパネルでの閲覧、返信の移動、メディア機能、アカウント操作をまとめました。自動ブロックは任意で、初期設定ではオフです。',
-      '사이드 패널 읽기, 답글 탐색, 미디어 도구와 계정 작업을 함께 제공합니다. 자동 차단은 선택 기능이며 기본값은 꺼짐입니다.',
-      'Reúne lectura en panel, navegación de respuestas, herramientas multimedia y controles de cuenta. El bloqueo automático es opcional y viene desactivado.',
-      'Réunit lecture latérale, navigation dans les réponses, outils multimédias et actions de compte. Le blocage automatique est facultatif et désactivé par défaut.',
-      'Vereint Seitenleisten-Lektüre, Antwortnavigation, Medienwerkzeuge und Kontofunktionen. Automatisches Blockieren ist optional und standardmäßig ausgeschaltet.',
-      'Reúne leitura lateral, navegação de respostas, ferramentas de mídia e controles da conta. O bloqueio automático é opcional e vem desativado.',
+      'The falcon marks buttons and status badges added to X by this script.',
+      '在 X 上，带隼标的按钮和状态提示由脚本提供。',
+      'X に追加されたボタンや状態表示の隼マークは、このスクリプトによるものです。',
+      'X에 추가된 버튼과 상태 표시의 매 아이콘은 이 스크립트가 제공합니다.',
+      'El halcón identifica los botones e indicadores de estado que añade este script a X.',
+      'Le faucon signale les boutons et indicateurs d’état ajoutés à X par ce script.',
+      'Der Falke kennzeichnet die Schaltflächen und Statusanzeigen, die dieses Skript zu X hinzufügt.',
+      'O falcão identifica os botões e indicadores de estado adicionados ao X por este script.',
    ],
    interactionsTitle: [
       'Interactions', '操作方式', '操作について', '상호작용', 'Interacciones', 'Interactions', 'Interaktionen', 'Interações',
@@ -182,8 +169,8 @@ export const readme = {
       'Public beta and feedback', '公测与反馈', '公開ベータとフィードバック', '공개 베타 및 피드백', 'Beta pública y comentarios', 'Bêta publique et retours', 'Öffentliche Beta und Feedback', 'Beta pública e feedback',
    ],
    beta: [
-      'The script is in public beta. Bugs and delays adapting to changes in X may occur.',
-      '脚本目前处于公测阶段，可能存在故障，适配 X 改版也可能需要时间。',
+      'This script is in an early public beta and has not yet been tested by a large user base. Bugs and delays adapting to changes in X may occur.',
+      '脚本目前处于早期公测阶段，尚未经过大规模用户测试。部分功能可能出现故障，X 改版后也可能需要一些时间才能完成适配。',
       '本スクリプトは公開ベータ版です。不具合や、X の変更への対応に時間がかかる場合があります。',
       '스크립트는 공개 베타입니다. 버그가 있거나 X 변경 사항에 대응하는 데 시간이 걸릴 수 있습니다.',
       'El script está en beta pública. Puede haber errores y demoras al adaptarlo a cambios de X.',
@@ -192,8 +179,8 @@ export const readme = {
       'O script está em beta pública. Podem ocorrer falhas e atrasos na adaptação a mudanças do X.',
    ],
    feedback: [
-      'If a feature stops working, report it in {link} and allow time for an investigation before rating the script. I will follow up and aim to resolve most issues within three business days.',
-      '如果功能失效，请先在 {link} 报告并留出排查时间，再评价脚本。我会跟进，并争取在 3 个工作日内解决大多数问题。',
+      'If a feature stops working, please report it in {link} and give me time to investigate before rating the script. I will follow up promptly and aim to resolve most issues within three business days.',
+      '如果某项功能暂时失效，欢迎先到 {link} 告诉我，待问题修复后再根据实际体验评价。我会第一时间跟进，争取在 3 个工作日内解决绝大多数问题。',
       '機能が動かなくなった場合は、評価の前に {link} で報告し、調査の時間をください。確認のうえ、通常 3 営業日以内の解決を目指します。',
       '기능이 작동하지 않으면 평가하기 전에 {link}에 신고하고 확인할 시간을 주세요. 후속 조치 후 대부분의 문제를 영업일 기준 3일 이내 해결하는 것을 목표로 합니다.',
       'Si una función deja de funcionar, repórtalo en {link} y deja tiempo para investigarlo antes de valorar el script. Haré seguimiento e intentaré resolver la mayoría de los problemas en tres días hábiles.',
@@ -214,19 +201,6 @@ export const readme = {
       'Nennen Sie Browser und Version, Skriptversion, Reproduktionsschritte und einen Screenshot ohne vertrauliche Details. Keine Zugangsdaten, privaten Nachrichten oder Kontotoken mitsenden.',
       'Inclua navegador e versão, versão do script, etapas de reprodução e uma captura sem dados sensíveis. Não envie credenciais, mensagens privadas ou tokens da conta.',
    ],
-   archiveTitle: [
-      'Previous interface (1.0.x)', '旧版界面存档（1.0.x）', '旧版画面（1.0.x）', '이전 화면(1.0.x)', 'Interfaz anterior (1.0.x)', 'Ancienne interface (1.0.x)', 'Frühere Oberfläche (1.0.x)', 'Interface anterior (1.0.x)',
-   ],
-   archive: [
-      'These screenshots show the previous interface. Some features have since changed.',
-      '下图展示旧版界面，部分功能此后已有调整。',
-      '以下は旧版の画面です。一部の機能はその後変更されています。',
-      '아래 이미지는 이전 화면입니다. 일부 기능은 이후 변경되었습니다.',
-      'Estas capturas muestran la interfaz anterior. Algunas funciones han cambiado desde entonces.',
-      'Ces captures montrent l’ancienne interface. Certaines fonctions ont changé depuis.',
-      'Diese Screenshots zeigen die frühere Oberfläche. Einige Funktionen wurden inzwischen geändert.',
-      'Estas capturas mostram a interface anterior. Alguns recursos foram alterados desde então.',
-   ],
 } as const satisfies Record<string, Row>;
 
 const text = (locale: Locale, key: keyof typeof readme) => readme[key][locales.indexOf(locale)];
@@ -235,9 +209,8 @@ function paragraph(title: string, body: string, color: string): string {
    return `<p><strong style="color:${color};">${title}</strong>　${body}</p>`;
 }
 
-export function renderReadme(locale: Locale, version: string): string {
+export function renderReadme(locale: Locale): string {
    const index = locales.indexOf(locale);
-   const feedbackLocale = locale === 'pt-BR' ? 'pt-BR' : locale;
    const imageLocale = locale === 'zh-CN' ? 'zh-CN' : 'en';
    const showcaseBase = `https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/${imageLocale}`;
    const images = [
@@ -257,10 +230,9 @@ export function renderReadme(locale: Locale, version: string): string {
       return `<a href="${showcaseBase}/${full}"><img src="${showcaseBase}/${preview}" alt="${description}" width="520"></a>`;
    });
    const heading = `<img src="${falconIcon}" alt="Twitter Ninja" width="36" height="36" align="middle"> <strong style="color:#35566e;">Twitter Ninja</strong> · ${text(locale, 'tagline')}`;
-   const feedbackLink = `https://greasyfork.org/${feedbackLocale}/scripts/611400-twitter-ninja/feedback`;
+   const feedbackLink = `https://greasyfork.org/${locale}/scripts/611400-twitter-ninja/feedback`;
    return [
       `<p>${heading}</p>`,
-      paragraph(text(locale, 'changesTitle').replace('{version}', version), text(locale, 'changes').replace('{version}', version), '#8a6742'),
       paragraph(text(locale, 'interactionsTitle'), text(locale, 'interactions'), '#8a6742'),
       `<h3><strong style="color:#35566e;">${text(locale, 'features')}</strong></h3>`,
       paragraph(`📖 ${text(locale, 'readingTitle')}`, text(locale, 'reading'), '#35566e'),
@@ -281,8 +253,6 @@ export function renderReadme(locale: Locale, version: string): string {
       `<p>${text(locale, 'beta')}</p>`,
       `<p>${text(locale, 'feedback').replace('{link}', `<a href="${feedbackLink}"><strong style="color:#426d8a;">${text(locale, 'feedbackLinkText')}</strong></a>`)}</p>`,
       `<p>${text(locale, 'report')}</p>`,
-      `<h3><strong style="color:#35566e;">${text(locale, 'archiveTitle')}</strong></h3>`,
-      `<p>${text(locale, 'archive')}</p>`,
       `<p>${rows[0]} ${rows[1]}</p>`,
       `<p>${rows[2]} ${rows[3]}</p>`,
    ].join('\n');
