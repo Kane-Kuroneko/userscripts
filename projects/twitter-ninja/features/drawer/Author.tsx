@@ -7,7 +7,6 @@ import { blockActions } from '../../platform/x/block-actions';
 import { relationshipStore } from '../../services/relationship.service';
 import { reaxel_Settings } from '../../state/settings';
 import { t } from '../../i18n';
-import { isDarkTheme } from '../../core/theme';
 
 const profilePath = (handle: string) => /^\w{1,20}$/.test(handle) ? `/${handle}` : undefined;
 
@@ -60,7 +59,7 @@ const FollowBadge = reaxper(({ author }: { author: TweetAuthor }) => {
       blockedBy: author.blockedBy,
    });
    if (!described) return null;
-   return <span className="tn-badge" data-kind={described.kind} data-theme={isDarkTheme() ? 'dark' : 'light'} title={`Twitter Ninja · @${author.handle} · ${described.text}`}>
+   return <span className="tn-badge" data-kind={described.kind} title={`Twitter Ninja · @${author.handle} · ${described.text}`}>
       <span className="tn-badge-label">{described.text}</span>
    </span>;
 });

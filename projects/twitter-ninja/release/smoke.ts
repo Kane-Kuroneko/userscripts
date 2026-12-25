@@ -13,6 +13,7 @@ function post(id: number) {
       <div style="flex-direction:column">
          <div data-testid="User-Name"><a href="/fixture">@fixture</a><a href="/fixture/status/${id}"><time>1h</time></a></div>
          <div data-testid="tweetText">Text ${id}</div>
+         <button data-testid="tweet-text-show-more-link"><span>Show more</span></button>
       </div>
       <div role="group"><button data-testid="reply">Reply</button><button data-testid="like">Like</button></div>
    </article>`;
@@ -42,6 +43,7 @@ async function verify(locale: Locale) {
       Object.defineProperty(window.HTMLElement.prototype, 'innerText', { get() { return this.textContent; } });
       const forbidden = () => { failures.push('Unexpected transport or account action'); };
       const writes: string[] = [];
+      const menu: string[] = [];
       Object.assign(window, {
          fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
          GM: {
@@ -50,13 +52,22 @@ async function verify(locale: Locale) {
                showFollowStatus: false, showUserSignature: false, showBlockedMutedReplies: true, showQuickBlock: true,
                localBlockList: ['42'], drawerPosition: 'left',
             }),
-            registerMenuCommand() {}, xmlHttpRequest: forbidden,
+            registerMenuCommand(label: string) { menu.push(label); }, xmlHttpRequest: forbidden,
             setValue: async (_key: string, value: string) => { writes.push(value); },
          },
       });
       const profile = { screen_name: 'fixture', description: 'Loaded bio', blocked_by: true };
-      const store = { dispatch: forbidden, getState: () => ({ entities: { users: { entities: { 1: profile } } } }) };
-      Object.assign(find('main'), { __reactFiber$fixture: { memoizedProps: { value: { store } } } });
+      const tweets = {
+         10: { id_str: '10', views: { state: 'EnabledWithCount', count: 13241 } },
+         11: { id_str: '11', views: { state: 'Disabled', count: 123 } },
+      };
+      const store = {
+         dispatch: forbidden,
+         subscribe: () => () => {},
+         getState: () => ({ session: {}, entities: { users: { entities: { 1: profile } }, tweets: { entities: tweets } } }),
+      };
+      const type = { $$typeof: Symbol.for('react.context'), Provider: {} };
+      Object.assign(find('main'), { __reactFiber$fixture: { type, memoizedProps: { value: { store } } } });
       find('article').insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img></div><div data-testid="videoPlayer"><video></video></div>');
       const image = find('img');
       const video = find('video');
@@ -71,6 +82,22 @@ async function verify(locale: Locale) {
       for (const source of libraries) window.eval(source);
       window.eval(bundle);
       await settle();
+      assert.deepEqual(menu, ['⚙️ Twitter Ninja · ' + translate(locale, 'settings'), '🔄 ' + translate(locale, 'reset')]);
+      assert.equal(document.querySelectorAll('.tn-timeline-views').length, 1);
+      assert.equal(find('.tn-timeline-views').title, new Intl.NumberFormat(locale).format(13241) + ' · ' + translate(locale, 'views'));
+      const link = document.createElement('a');
+      link.href = '/fixture/status/10/analytics';
+      find('[role="group"]').append(link);
+      await settle();
+      assert.equal(document.querySelector('.tn-timeline-views'), null);
+      link.remove();
+      const time = find('time').closest('a')!;
+      time.href = '/fixture/status/11';
+      await settle();
+      assert.equal(document.querySelector('.tn-timeline-views'), null);
+      time.href = '/fixture/status/10';
+      await settle();
+      assert.equal(document.querySelectorAll('.tn-timeline-views').length, 1);
       assert.equal(find('.tn-save-pill span').textContent, translate(locale, 'download'));
       const clicks: string[] = [];
       document.addEventListener('click', event => {
@@ -78,7 +105,8 @@ async function verify(locale: Locale) {
       });
       // Native reply controls should remain available to X.
       find('[data-testid="reply"]').click();
-      assert.deepEqual(clicks, ['BUTTON']);
+      find('[data-testid="tweet-text-show-more-link"] span').click();
+      assert.deepEqual(clicks, ['BUTTON', 'SPAN']);
       find('.tn-save-pill').click(); // untrusted events must never initiate saves
       assert.equal(window.location.pathname, '/home');
       Object.defineProperty(video, 'currentSrc', { value: 'https://video.twimg.com/id.mp4' });

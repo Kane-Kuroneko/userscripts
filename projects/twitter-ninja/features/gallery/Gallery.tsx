@@ -8,7 +8,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ChevronLeft, ChevronRight, Copy, Download, Expand, RotateCcw, Shrink, SquareArrowOutUpRight, X } from 'lucide-react';
 import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from '../drawer/reaxel';
-import { isDarkTheme } from '../../core/theme';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
 import { saveMedia } from '../media-save/save';
@@ -227,7 +226,7 @@ export const Gallery = reaxper(() => {
    const savable = slides.map((item, itemIndex) => canSave(item) ? itemIndex : -1).filter(itemIndex => itemIndex >= 0);
 
    return (
-      <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-theme={isDarkTheme() ? 'dark' : 'light'} data-dragging={dragging} data-immersive={immersive || undefined}>
+      <div className="tn-gallery" role="dialog" aria-modal="true" aria-label={t('gallery')} data-dragging={dragging} data-immersive={immersive || undefined}>
          <header className="tn-gallery-bar">
             <div className="tn-gallery-leading">
                <button type="button" className="tn-gallery-icon" aria-label={t('close')} onClick={closeGallery}><X size={20} /></button>

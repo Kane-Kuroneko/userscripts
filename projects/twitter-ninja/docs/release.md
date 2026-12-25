@@ -4,7 +4,7 @@
 
 Greasy Fork does not use `@tag` as a site search field. Put relevant search terms naturally in localized `@name` and `@description` metadata. The script header also carries Tampermonkey tags.
 
-The Greasy Fork description has eight complete localized HTML files, one for each locale in `i18n/catalog.ts`. `release/readme-content.ts` is the content source. Run `npm run readme:twitter-ninja` to update the checked-in `README.<locale>.html` files. Keep the same feature, setup, privacy, account-risk, feedback and archive sections in every locale. The release check compares the files with the rendered source and checks section and image counts.
+The Greasy Fork description has eight complete localized HTML files, one for each locale in `i18n/catalog.ts`. `release/readme-content.ts` is the content source. Run `npm run readme:twitter-ninja` to update the checked-in `README.<locale>.html` files. Keep the same feature, setup, privacy, account-risk and feedback sections in every locale. The release check compares the files with the rendered source and checks section, list item and image counts.
 
 Every published HTML attachment is named `info.<locale>.html`. Greasy Fork should use the English file as its default additional information and attach the other seven files to matching localized names.
 

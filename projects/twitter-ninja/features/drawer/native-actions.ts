@@ -40,7 +40,7 @@ const read = (article: HTMLElement): NativeActionState & { like?: HTMLButtonElem
    };
 };
 
-let indexed = new Map<string, ReturnType<typeof read>>();
+let indexed: Map<string, ReturnType<typeof read>> | undefined;
 
 const refresh = () => {
    const next = new Map<string, ReturnType<typeof read>>();
@@ -49,8 +49,12 @@ const refresh = () => {
       const id = articleId(article);
       if (!id || next.has(id)) continue;
       const buttons = read(article);
-      const prev = indexed.get(id);
-      next.set(id, prev && prev.like === buttons.like && prev.liked === buttons.liked && prev.bookmarkButton === buttons.bookmarkButton && prev.bookmarked === buttons.bookmarked && prev.replyAllowed === buttons.replyAllowed && prev.retweetAllowed === buttons.retweetAllowed && prev.likeAllowed === buttons.likeAllowed ? prev : buttons);
+      const prev = indexed?.get(id);
+      const same = prev && prev.like === buttons.like && prev.liked === buttons.liked
+         && prev.bookmarkButton === buttons.bookmarkButton && prev.bookmarked === buttons.bookmarked
+         && prev.replyAllowed === buttons.replyAllowed && prev.retweetAllowed === buttons.retweetAllowed
+         && prev.likeAllowed === buttons.likeAllowed && prev.bookmarkAllowed === buttons.bookmarkAllowed;
+      next.set(id, same ? prev : buttons);
    }
    indexed = next;
    listeners.forEach(notify => notify());
@@ -78,13 +82,14 @@ const subscribe = (notify: () => void) => {
       if (listeners.size) return;
       observer?.disconnect();
       observer = undefined;
-      indexed.clear();
+      indexed = undefined;
    };
 };
 
 export const useNativeActions = (id: string) => useSyncExternalStore(subscribe, () => {
-   if (!observer) refresh();
-   return indexed.get(id);
+   // 首次提交前所有回复共享一次扫描。订阅时再核对渲染期间发生的变化。
+   if (!indexed) refresh();
+   return indexed?.get(id);
 });
 
 export const activateNative = (button: HTMLButtonElement | undefined, id: string) => {

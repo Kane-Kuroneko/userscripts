@@ -2,9 +2,7 @@ const quoteSelector = '[data-testid="quoteTweet"], div[role="link"], a[href*="/s
 
 /** 这些点击留给原有控件。抽屉监听在捕获阶段，按钮自己的 stopPropagation 来不及拦住它。 */
 export const keepsTimelineClick = (target: Element): boolean => {
-   const button = target.closest('button, [role="button"]');
-   const text = (button?.getAttribute('aria-label') || button?.textContent || '').replace(/\s+/g, ' ').trim();
-   if (text === 'Show original' || text === 'Translate post' || text === 'Show translation' || text === 'Hide translated post' || text.startsWith('Translated from ')) return true;
+   if (target.closest('button, [role="button"], [data-testid="tweet-text-show-more-link"], .tn-timeline-views')) return true;
    return !!target.closest('.tn-save, .tn-save-tray, .tn-timeline-block, .tn-quick-block, [data-testid="card.wrapper"], [data-testid="reply"], [data-testid="retweet"], [data-testid="unretweet"], [data-testid="like"], [data-testid="unlike"], [data-testid="bookmark"], [data-testid="removeBookmark"], [data-testid="caret"]');
 };
 

@@ -37,12 +37,22 @@ export function moduleLoad(): ModuleLoad {
    return load;
 }
 
-export function runtime() {
+function resolveModules() {
    const buildId = currentBuildId() ?? `page:${location.origin}`;
    const load = moduleLoad();
    const catalog = catalogForBuild(buildId, load);
-   const { store } = pageContext();
-   return { buildId, load, catalog, store };
+   return { buildId, load, catalog };
+}
+
+// 一批回复同步渲染时只遍历一次资源和模块清单。每次仍从当前页面获取 store。
+let renderModules: ReturnType<typeof resolveModules> | undefined;
+
+export function runtime() {
+   if (!renderModules) {
+      renderModules = resolveModules();
+      queueMicrotask(() => { renderModules = undefined; });
+   }
+   return { ...renderModules, store: pageContext().store };
 }
 
 export type PageRuntime = ReturnType<typeof runtime>;

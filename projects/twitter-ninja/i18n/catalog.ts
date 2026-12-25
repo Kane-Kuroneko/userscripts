@@ -46,7 +46,6 @@ export const messages = {
    aiBlock: ['Block based on AI score', '按 AI 评分自动拉黑', 'AI 評価でブロック', 'AI 점수에 따라 차단', 'Bloquear según la puntuación de IA', 'Bloquer selon le score de l’IA', 'Nach KI-Bewertung blockieren', 'Bloquear com base na pontuação da IA'],
    aiBlockHint: ['Block when the score reaches the threshold', '评分达到阈值时拉黑', 'スコアがしきい値に達したらブロック', '점수가 기준에 도달하면 차단', 'Bloquea al alcanzar el umbral', 'Bloque dès que le seuil est atteint', 'Blockiert beim Erreichen des Schwellenwerts', 'Bloqueia ao atingir o limite'],
    blockedCount: ['Blocked accounts: {n}', '已拉黑账号：{n}', 'ブロック済み：{n}', '차단한 계정: {n}', 'Cuentas bloqueadas: {n}', 'Comptes bloqués : {n}', 'Blockierte Konten: {n}', 'Contas bloqueadas: {n}'],
-   blockList: ['Blocked accounts', '已拉黑账号', 'ブロック済みアカウント', '차단한 계정', 'Cuentas bloqueadas', 'Comptes bloqués', 'Blockierte Konten', 'Contas bloqueadas'],
    reset: ['Reset settings', '重置设置', '設定をリセット', '설정 초기화', 'Restablecer ajustes', 'Réinitialiser les réglages', 'Einstellungen zurücksetzen', 'Redefinir configurações'],
    resetConfirm: ['Reset all Twitter Ninja settings?', '重置 Twitter Ninja 的全部设置？', 'Twitter Ninja の設定をすべてリセットしますか？', 'Twitter Ninja 설정을 모두 초기화할까요?', '¿Restablecer todos los ajustes de Twitter Ninja?', 'Réinitialiser tous les réglages de Twitter Ninja ?', 'Alle Twitter-Ninja-Einstellungen zurücksetzen?', 'Redefinir todas as configurações do Twitter Ninja?'],
    blocked: ['Blocked', '已拉黑', 'ブロック済み', '차단됨', 'Bloqueado', 'Bloqué', 'Blockiert', 'Bloqueado'],

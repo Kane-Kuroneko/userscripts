@@ -14,7 +14,6 @@ import { closestQuote, quotedId } from './tweet-target';
 import { canRevealReplies, reaxel_Settings } from '../../state/settings';
 import { reaxel_SettingsPanel } from '../settings/reaxel';
 import { ParsedReply, ParsedTweet, TweetMedia } from '../../core/tweet-parser';
-import { isDarkTheme } from '../../core/theme';
 import { TweetActions } from './TweetActions';
 import { activateGraftTranslation } from './graft-translation';
 import { openPostInGrok } from './grok';
@@ -327,11 +326,11 @@ export const Drawer = reaxper(() => {
 
    return (
       <div
+         key={drawer.store.opening}
          className="tn-drawer-layer"
          data-position={drawerPosition}
          data-navigation={navigation}
          data-open={!closing}
-         data-theme={isDarkTheme() ? 'dark' : 'light'}
       >
          <div className="tn-drawer-mask" ref={maskRef} onClick={drawer.close} />
          <aside id="twitter-ninja-drawer" ref={panelRef} role="dialog" aria-modal="true" aria-label={t('post')}>

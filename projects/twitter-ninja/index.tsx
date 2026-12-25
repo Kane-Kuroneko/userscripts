@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { observePageLanguage, t } from './i18n';
 
+import { observePageTheme } from './core/theme';
 import './style.less';
 
 import { installPageHook } from './platform/x/page-bridge';
@@ -56,11 +57,6 @@ const registerMenuCommands = (): void => {
    try {
       GM.registerMenuCommand(`⚙️ Twitter Ninja · ${t('settings')}`, reaxel_SettingsPanel.open);
 
-      GM.registerMenuCommand(`📊 ${t('blockList')}`, () => {
-         const count = reaxel_Settings.store.localBlockList.length;
-         alert(t('blockedCount', { n: count }));
-      });
-
       GM.registerMenuCommand(`🔄 ${t('reset')}`, async () => {
          if (!confirm(t('resetConfirm'))) return;
          await GM.setValue('twitter-ninja-settings', null);
@@ -74,6 +70,7 @@ const registerMenuCommands = (): void => {
 const bootstrap = async (): Promise<void> => {
    await whenBodyReady();
    observePageLanguage();
+   observePageTheme();
    try {
       await reaxel_Settings.load();
    } catch (error) {

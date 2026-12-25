@@ -65,6 +65,7 @@ for (const locale of locales) {
    writeFileSync(join(out, `info.${locale}.html`), listing);
    assert.ok(Buffer.byteLength(listing) > 4500, `Expected full README content for ${locale}`);
    assert.equal(listing.match(/<h3>/g)?.length, 5, `Expected matching sections for ${locale}`);
+   assert.equal(listing.match(/<li>/g)?.length, 8, `Expected three installation steps and five privacy details for ${locale}`);
    assert.equal(listing.match(/<img /g)?.length, 5, 'Expected the falcon and four linked previews');
    assert.equal(listing.match(/\/preview-[^"]+\.jpg"/g)?.length, 4, 'Expected thumbnail URLs');
    const rows = [...listing.matchAll(/<p>\s*<a [^>]+><img [\s\S]*?<\/p>/g)].map(([row]) => row);

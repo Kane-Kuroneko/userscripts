@@ -10,7 +10,6 @@ import { canRevealReplies, checkSearchFilter, reaxel_Settings, TwitterNinjaSetti
 import { pageComposeHistory } from '../drawer/official-reply';
 import { downloadHistory } from '../media-save/history';
 import { reaxel_VideoAutoplay } from '../../platform/x/video-autoplay';
-import { isDarkTheme } from '../../core/theme';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
 import { aiEvaluator } from '../../services/ai-evaluator.service';
@@ -144,7 +143,6 @@ export const SettingsPanel = reaxper(() => {
    return (
       <div
          className="tn-panel-layer"
-         data-theme={isDarkTheme() ? 'dark' : 'light'}
          role="dialog"
          aria-modal="true"
          aria-label={`Twitter Ninja · ${t('settings')}`}

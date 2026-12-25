@@ -1,33 +1,22 @@
-// Shared by the native timeline mounts and the React drawer. Embed both marks in the script.
+// 白底使用原版隼，黑色媒体栏和深色浮层使用同一轮廓的白身隼。
+body[data-tn-theme] {
+   --tn-falcon: data-uri('image/svg+xml;base64', 'falcon.svg');
+   --tn-falcon-dark: data-uri('image/svg+xml;base64', 'falcon-dark.svg');
+}
+
+body[data-tn-theme='dark'],
+body[data-tn-theme='dim'] {
+   --tn-falcon: var(--tn-falcon-dark);
+}
+
 .tn-fab::before,
-.tn-panel-brand::before {
-   content: '';
-   display: inline-block;
-   width: 30px;
-   height: 30px;
-   background: data-uri('image/svg+xml;base64', 'falcon.svg') center / contain no-repeat;
-}
-
-.tn-panel-brand::before {
-   width: 20px;
-   height: 20px;
-   vertical-align: middle;
-   margin-inline-end: 6px;
-}
-
-.tn-panel-layer[data-theme='dark'] .tn-panel-brand::before {
-   background-color: white;
-   background-size: 16px;
-   border-radius: 50%;
-}
-
+.tn-panel-brand::before,
 .tn-badge::before,
 .tn-save-pill::after,
 .tn-read::before,
 .tn-gallery-brand::before,
 .tn-drawer-title::before,
-.tn-toast strong::before,
-.tn-panel-brand::before {
+.tn-toast strong::before {
    content: '';
    display: inline-block;
    flex: none;
@@ -35,42 +24,22 @@
    height: 16px;
    vertical-align: -3px;
    margin-inline-end: 6px;
-   background: data-uri('image/svg+xml;base64', 'falcon.svg') center / contain no-repeat;
+   background: var(--tn-falcon) center / contain no-repeat;
    pointer-events: none;
 }
 
-.tn-panel-brand::before { width: 20px; height: 20px; vertical-align: middle; margin-inline-end: 6px; }
-.tn-save-pill::after { width: 16px; height: 16px; margin: 0; }
-.tn-drawer-title::before { width: 20px; height: 20px; background-color: #1d9bf0; }
+.tn-fab::before { width: 30px; height: 30px; margin: 0; }
+.tn-panel-brand::before,
+.tn-drawer-title::before { width: 20px; height: 20px; vertical-align: middle; }
+.tn-badge::before { width: 13px; height: 13px; margin: 0; }
 
-.tn-badge[data-theme='dark']::before,
-.tn-read[data-theme='dark']::before,
-.tn-drawer-layer[data-theme='dark'] .tn-drawer-title::before {
-   background-image: data-uri('image/svg+xml;base64', 'falcon-dark.svg');
-}
-
-.tn-save-pill::after,
+.tn-gallery-brand::before,
 .tn-toast strong::before,
-.tn-panel-layer[data-theme='dark'] .tn-panel-brand::before {
-   background-image: data-uri('image/svg+xml;base64', 'falcon-dark.svg');
+.tn-save-pill::after {
+   background-image: var(--tn-falcon-dark);
 }
 
-.tn-badge::before {
-   width: 13px;
-   height: 13px;
-   margin: 0;
-}
-
-.tn-gallery-brand::before {
-   width: 25px;
-   height: 25px;
-   margin: 0;
-}
-
-.tn-gallery[data-theme='dark'] .tn-gallery-brand::before {
-   background-image: data-uri('image/svg+xml;base64', 'falcon-dark.svg');
-}
-
+.tn-gallery-brand::before { width: 25px; height: 25px; margin: 0; }
 .tn-save-pill::after { margin: 0; }
 .tn-save-pill > span {
    padding-inline-end: 6px;

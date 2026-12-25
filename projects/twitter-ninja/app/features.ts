@@ -11,6 +11,7 @@ import { reaxel_Gallery } from '../features/gallery/reaxel';
 import { downloadHistory } from '../features/media-save/history';
 import { installMediaSave } from '../features/media-save/timeline';
 import { installTimelineBlock } from '../features/quick-block/timeline';
+import { installTimelineViews } from '../features/timeline-views';
 import { installNativeReplies } from '../features/hidden-content/native-replies';
 
 function bind(enabled: () => boolean, start: () => void, stop: () => void, options: () => unknown[] = () => []) {
@@ -33,6 +34,7 @@ export function installFeatures() {
    bind(() => settings.showQuickBlock, () => { stopTimelineBlock = installTimelineBlock(); }, () => stopTimelineBlock?.());
    void downloadHistory.load();
    installMediaSave();
+   const refreshViews = installTimelineViews();
    bind(() => settings.enableDrawerView, () => { stopNavigation = installDrawerNavigation(); }, () => { stopNavigation?.(); reaxel_Gallery.close(); });
    bind(() => settings.showUserSignature, initSignature, stopSignature);
    bind(() => settings.showFollowStatus, initFollowBadge, stopFollowBadge);
@@ -41,6 +43,7 @@ export function installFeatures() {
    obsReaction(first => {
       if (first) return;
       translateBadges();
+      refreshViews();
       translateRevealButtons();
    }, () => [language()]);
 }

@@ -148,7 +148,7 @@ export const ItemTools = reaxper(({ tweet, focal = false }: { tweet: ParsedTweet
       <span className="tn-block-cell">
          {tweet ? <QuickBlock tweet={tweet} /> : (
             <button type="button" className="tn-item-icon tn-quick-block" disabled aria-label={t('quickBlock')}>
-               <Ban size={22} strokeWidth={1.8} />
+               <Ban size={18} strokeWidth={1.8} />
             </button>
          )}
       </span>

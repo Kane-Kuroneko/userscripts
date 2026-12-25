@@ -1,28 +1,11 @@
 .tn-drawer-layer {
    --tn-slide-start: 100%;
-   --tn-bg: #ffffff;
-   --tn-fg: #0f1419;
-   --tn-muted: #536471;
-   --tn-border: #eff3f4;
-   --tn-hover: rgba(15, 20, 25, 0.06);
-   --tn-accent: #1d9bf0;
-   --tn-danger: #f4212e;
-   --tn-hint: #f7f9f9;
 
    position: fixed;
    inset: 0;
    z-index: 100000;
    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
    color: var(--tn-fg);
-}
-
-.tn-drawer-layer[data-theme="dark"] {
-   --tn-bg: #000000;
-   --tn-fg: #e7e9ea;
-   --tn-muted: #8b98a5;
-   --tn-border: #2f3336;
-   --tn-hover: rgba(231, 233, 234, 0.08);
-   --tn-hint: #16181c;
 }
 
 #layers > #twitter-ninja-root .tn-drawer-layer { z-index: 0; }
@@ -38,7 +21,7 @@
 .tn-item-icon.tn-quick-block[aria-pressed="true"] { color: var(--tn-danger, #f4212e); background: rgba(244, 33, 46, .14); }
 .tn-item-icon.tn-quick-block[aria-pressed="true"] > svg { stroke: var(--tn-danger, #f4212e); stroke-width: 2.2; }
 .tn-quick-block:disabled { opacity: .5; cursor: default; }
-.tn-timeline-block { display: inline-flex; align-items: center; --tn-muted: #71767b; --tn-hover: rgba(244, 33, 46, .1); --tn-danger: #f4212e; }
+.tn-timeline-block { display: inline-flex; align-items: center; --tn-hover: rgba(244, 33, 46, .1); }
 .tn-more-host { position: relative; display: inline-grid; width: 32px; height: 32px; place-items: center; }
 .tn-more-host > * { grid-area: 1 / 1; }
 .tn-more-host[data-ready="false"] > span { visibility: hidden; }
@@ -163,6 +146,11 @@
 }
 
 .tn-graft > article[data-testid="tweet"] { background-color: transparent !important; }
+
+// 原帖克隆保留了切换主题前的内联文字颜色。
+.tn-graft [data-testid="tweetText"],
+.tn-graft [data-testid="User-Name"] [style*="color:"] { color: var(--tn-fg) !important; }
+.tn-graft [data-testid="tweetText"] a { color: var(--tn-accent) !important; }
 
 .tn-graft article *,
 .tn-graft > article * {
@@ -487,7 +475,7 @@
 }
 
 .tn-action:hover .tn-action-ring {
-   background: rgba(29, 155, 240, 0.12);
+   background: var(--tn-accent-wash);
    color: var(--tn-accent);
 }
 
@@ -514,7 +502,7 @@
 }
 
 .tn-action[data-tone="bookmark"]:hover .tn-action-ring {
-   background: rgba(29, 155, 240, 0.12);
+   background: var(--tn-accent-wash);
    color: var(--tn-accent);
 }
 
@@ -526,7 +514,7 @@
 .tn-actions[data-compact="true"] { --tn-action-size: 1.25rem; }
 .tn-action-ring > svg { width: var(--tn-action-size); height: var(--tn-action-size); flex: none; }
 
-.tn-drawer-layer[data-open="false"] #twitter-ninja-drawer { pointer-events: none; }
+.tn-drawer-layer[data-open="false"] { pointer-events: none; }
 
 .tn-action-static {
    cursor: default;

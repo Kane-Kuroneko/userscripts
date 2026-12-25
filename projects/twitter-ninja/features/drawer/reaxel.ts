@@ -8,6 +8,7 @@ export const reaxel_Drawer = reaxel(() => {
    const pages: DrawerPage[] = [];
    const { store, setState } = createReaxable({
       depth: 0,
+      opening: 0,
       closing: false,
       navigation: undefined as 'forward' | 'back' | undefined,
    });
@@ -22,10 +23,15 @@ export const reaxel_Drawer = reaxel(() => {
       setState({ depth: 0, closing: false, navigation: undefined });
    };
    const open = (id: string, article?: HTMLElement, quoteOf?: string) => {
-      if (store.closing || !reaxel_Settings.store.enableDrawerView || (!id && !quoteOf)) return;
+      if (!reaxel_Settings.store.enableDrawerView || (!id && !quoteOf)) return;
+      if (store.closing) finishClose();
       if (id && pages[pages.length - 1]?.store.tweetId === id) return;
       pages.push(createPage(id, article, quoteOf));
-      setState({ depth: pages.length, navigation: pages.length > 1 ? 'forward' : undefined });
+      setState({
+         depth: pages.length,
+         opening: pages.length === 1 ? store.opening + 1 : store.opening,
+         navigation: pages.length > 1 ? 'forward' : undefined,
+      });
    };
    const back = () => {
       if (store.closing) return;
