@@ -53,28 +53,13 @@ def save_jpg(im: Image.Image, path: Path):
     im.save(path, "JPEG", quality=94, optimize=True, progressive=True)
 
 
-def settings(src: str, chinese: bool, out: Path):
-    # Keep the settings dialog and a slim neutral frame. The surrounding X page is removed.
-    im = Image.open(RAW / src).convert("RGB").crop((1080, 375, 2735, 1925))
-    canvas = Image.new("RGB", (im.width + 48, im.height + 48), (245, 247, 250))
-    canvas.paste(im, (24, 24))
-    im = canvas
-    d = ImageDraw.Draw(im)
-    if chinese:
-        callout(d, (80, 78), "语言与界面开关", True)
-        arrow(d, (310, 145), (620, 275))
-        callout(d, (1110, 78), "自动拉黑与本地 AI", True)
-        arrow(d, (1345, 145), (1370, 330))
-        callout(d, (80, 1430), "侧栏位置", True)
-        arrow(d, (300, 1490), (620, 1435))
-    else:
-        callout(d, (70, 70), "Language and UI toggles")
-        arrow(d, (380, 135), (620, 275))
-        callout(d, (1050, 70), "Blocking and local AI")
-        arrow(d, (1320, 135), (1370, 330))
-        callout(d, (70, 1430), "Panel position")
-        arrow(d, (310, 1490), (620, 1435))
-    save_jpg(im, out / "settings.jpg")
+def settings(folder: Path):
+    im = Image.open(folder / "settings.png").convert("RGB")
+    save_jpg(im, folder / "04-settings.jpg")
+    im.thumbnail((1040, 1040), Image.Resampling.LANCZOS)
+    preview = Image.new("RGB", (1040, 922), "white")
+    preview.paste(im, ((preview.width - im.width) // 2, (preview.height - im.height) // 2))
+    save_jpg(preview, folder / "preview-04-settings.jpg")
 
 
 def gallery(src: str, chinese: bool, out: Path):
@@ -91,10 +76,11 @@ def gallery(src: str, chinese: bool, out: Path):
     save_jpg(im, out / "02-gallery.jpg")
 
 
-settings("image (4).png", True, ZH)
-gallery("image (2).png", True, ZH)
-settings("image (5).png", False, EN)
-gallery("image (7).png", False, EN)
+settings(ZH)
+settings(EN)
+if RAW.exists():
+    gallery("image (2).png", True, ZH)
+    gallery("image (7).png", False, EN)
 
 for folder in (ZH, EN):
     for file in sorted(folder.glob("*.jpg")):
