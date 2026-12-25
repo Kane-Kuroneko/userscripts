@@ -27,7 +27,7 @@ export const QuickBlock = reaxper(({ tweet, validate }: { tweet: BlockTarget; va
    useEffect(() => {
       if (live === undefined) return;
       twitterAPI.patchProfile(tweet.handle, { blocking: live });
-      if (!live && reaxel_Settings.isInBlockList(id)) reaxel_Settings.removeFromBlockList(id);
+      if (!live) reaxel_Settings.removeFromBlockList(id);
    }, [live, tweet.handle, id]);
    if (!reaxel_Settings.store.showQuickBlock || !viewer || viewer === id || !/^\d+$/.test(id) || !tweet.handle) return null;
    const label = `${t(blocked ? 'unblock' : 'quickBlock')} · @${tweet.handle}`;
@@ -57,7 +57,10 @@ export const QuickBlock = reaxper(({ tweet, validate }: { tweet: BlockTarget; va
          disabled={saving}
          aria-label={label}
          title={`Twitter Ninja · ${label}`}
-         onClick={event => { event.stopPropagation(); void block(event.currentTarget); }}
+         onClick={event => {
+            event.stopPropagation();
+            if (event.isTrusted) void block(event.currentTarget);
+         }}
       >
          {blocked ? <LockOpen size={18} /> : <Ban size={18} strokeWidth={1.8} />}
       </button>

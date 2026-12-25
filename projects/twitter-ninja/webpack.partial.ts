@@ -66,7 +66,6 @@ const conf: Configuration = {
             connect : [
                'pbs.twimg.com',
                'video.twimg.com',
-               '*',
             ],
             require: runtimeDependencies.map(asset => asset.url),
             grant: [

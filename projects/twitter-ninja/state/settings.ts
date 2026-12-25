@@ -45,15 +45,6 @@ export const canRevealReplies = () => searchGate.status === 'allowed' && searchG
 
 export interface TwitterNinjaSettings {
    language: 'auto' | Locale;
-   autoBlockEnabled: boolean;
-   autoBlockMutualBlockers: boolean;
-
-   aiEnabled: boolean;
-   aiEndpoint: string;
-   aiModel: string;
-   aiAutoEvaluate: boolean;
-   aiBlockThreshold: number;
-
    showFollowStatus: boolean;
    showUserSignature: boolean;
    enableDrawerView: boolean;
@@ -66,22 +57,12 @@ export interface TwitterNinjaSettings {
    rememberDownloads: boolean;
 
    localBlockList: string[];
-   requestDelay: number;
 }
 
 const STORAGE_KEY = 'twitter-ninja-settings';
 
 export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
    language: 'auto',
-   autoBlockEnabled: false,
-   autoBlockMutualBlockers: true,
-
-   aiEnabled: false,
-   aiEndpoint: 'http://127.0.0.1:11434/v1/chat/completions',
-   aiModel: 'llama3.2',
-   aiAutoEvaluate: false,
-   aiBlockThreshold: 75,
-
    showFollowStatus: true,
    showUserSignature: true,
    enableDrawerView: true,
@@ -94,7 +75,6 @@ export const DEFAULT_SETTINGS: TwitterNinjaSettings = {
    rememberDownloads: true,
 
    localBlockList: [],
-   requestDelay: 1000,
 };
 
 export const reaxel_Settings = reaxel(() => {
@@ -105,13 +85,15 @@ export const reaxel_Settings = reaxel(() => {
       try {
          const stored = await GM.getValue<string | null>(STORAGE_KEY, null);
          if (typeof stored === 'string' && stored.length > 0) {
-            const parsed = JSON.parse(stored);
-            delete parsed.downloadFolder;
+            // 旧版配置只迁移正式版仍支持的字段。
+            const parsed = Object.fromEntries(Object.entries(JSON.parse(stored)).filter(([key]) =>
+               Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key),
+            ));
             setState({
                ...DEFAULT_SETTINGS,
                ...parsed,
-               language: locales.includes(parsed?.language) ? parsed.language : 'auto',
-               rememberDownloads: parsed?.rememberDownloads !== false,
+               language: locales.find(locale => locale === parsed.language) ?? 'auto',
+               rememberDownloads: parsed.rememberDownloads !== false,
             });
          }
       } catch (error) {
@@ -133,6 +115,7 @@ export const reaxel_Settings = reaxel(() => {
    };
 
    const removeFromBlockList = (userId: string): void => {
+      if (!store.localBlockList.includes(userId)) return;
       update({ localBlockList: store.localBlockList.filter(id => id !== userId) });
    };
 

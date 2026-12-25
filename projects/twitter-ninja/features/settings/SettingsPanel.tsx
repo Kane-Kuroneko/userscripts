@@ -12,7 +12,6 @@ import { downloadHistory } from '../media-save/history';
 import { reaxel_VideoAutoplay } from '../../platform/x/video-autoplay';
 import { t } from '../../i18n';
 import { locales } from '../../i18n/catalog';
-import { aiEvaluator } from '../../services/ai-evaluator.service';
 import './style.less';
 
 interface ToggleRowProps {
@@ -34,50 +33,6 @@ const ToggleRow = ({ label, hint, checked, disabled, onChange }: ToggleRowProps)
       </span>
    </button>
 );
-
-const AIConnection = () => {
-   const store = reaxel_Settings.store;
-   const [endpoint, setEndpoint] = React.useState(store.aiEndpoint);
-   const [model, setModel] = React.useState(store.aiModel);
-   const [busy, setBusy] = React.useState(false);
-   const [result, setResult] = React.useState('');
-   const connection = { aiEndpoint: endpoint.trim(), aiModel: model.trim() };
-   const isLocal = (value: string) => URL.canParse(value) && (() => {
-      const url = new URL(value);
-      return ['http:', 'https:'].includes(url.protocol) && url.hostname === '127.0.0.1' && !url.username && !url.password;
-   })();
-   const valid = isLocal(connection.aiEndpoint) && Boolean(connection.aiModel);
-   const test = async () => {
-      setBusy(true);
-      setResult('');
-      try {
-         const evaluation = await aiEvaluator.testConnection(connection);
-         setResult(`${evaluation.confidence}% · ${evaluation.reasoning}`);
-      } catch (error) {
-         setResult(t('failed', { action: error instanceof Error ? error.message : 'AI' }));
-      } finally {
-         setBusy(false);
-      }
-   };
-   return <div className="tn-ai-connection">
-      <label>{t('aiEndpoint')} (127.0.0.1)<input type="url" disabled={busy} value={endpoint} aria-invalid={!isLocal(connection.aiEndpoint)} onChange={event => {
-         const value = event.target.value;
-         setEndpoint(value);
-         setResult('');
-         if (isLocal(value.trim())) reaxel_Settings.update({ aiEndpoint: value.trim() });
-      }} /></label>
-      <label>{t('aiModel')}<input disabled={busy} value={model} aria-invalid={!connection.aiModel} onChange={event => {
-         const value = event.target.value;
-         setModel(value);
-         setResult('');
-         if (value.trim()) reaxel_Settings.update({ aiModel: value.trim() });
-      }} /></label>
-      <div className="tn-segment">
-         <button type="button" disabled={busy || !valid} onClick={test}>{busy ? '…' : t('aiTest')}</button>
-      </div>
-      <output aria-live="polite">{valid ? result : t('aiInvalid')}</output>
-   </div>;
-};
 
 const LanguageSelect = reaxper(() => {
    const automatic = t('automatic');
@@ -192,7 +147,6 @@ export const SettingsPanel = reaxper(() => {
                   checked={settings.showHiddenContent}
                   onChange={next => set('showHiddenContent', next)}
                />
-               <ToggleRow label={t('quickBlock')} checked={settings.showQuickBlock} onChange={next => set('showQuickBlock', next)} />
                <ToggleRow label={t('collapseDiscover')} checked={settings.collapseDiscover} onChange={next => set('collapseDiscover', next)} />
                <ToggleRow label={t('showBlockedMutedReplies')} hint={t('blockedMutedRepliesHint')} disabled={!canRevealReplies()} checked={canRevealReplies() && settings.showBlockedMutedReplies} onChange={next => { if (canRevealReplies()) set('showBlockedMutedReplies', next); }} />
                {!canRevealReplies() && <div className="tn-filter-info" role="status"><span aria-hidden="true">ⓘ</span><div>
@@ -208,6 +162,9 @@ export const SettingsPanel = reaxper(() => {
                   <button type="button" onClick={checkSearchFilter}>{t('retry')}</button>
                </div></div>}
 
+               </div>
+               <div className="tn-panel-card">
+               <ToggleRow label={t('quickBlock')} hint={t('blockedCount', { n: settings.localBlockList.length })} checked={settings.showQuickBlock} onChange={next => set('showQuickBlock', next)} />
                <h3 className="tn-panel-group">{t('side')}</h3>
                <div className="tn-segment">
                   <button
@@ -226,8 +183,6 @@ export const SettingsPanel = reaxper(() => {
                   </button>
                </div>
 
-               </div>
-               <div className="tn-panel-card">
                <h3 className="tn-panel-group">{t('downloads')}</h3>
                <ToggleRow
                   label={t('rememberDownloads')}
@@ -238,36 +193,6 @@ export const SettingsPanel = reaxper(() => {
                <div className="tn-filter-info" role="status">
                   <span>{t('downloadHistory', { n: downloadHistory.store.ids.length })}</span>
                   <button type="button" onClick={() => { if (downloadHistory.store.ids.length && confirm(t('clearDownloadsConfirm'))) downloadHistory.clear(); }}>{t('clearDownloads')}</button>
-               </div>
-
-               <h3 className="tn-panel-group">{t('automation')}</h3>
-               <ToggleRow
-                  label={t('autoBlock')}
-                  hint={t('autoHint')}
-                  checked={settings.autoBlockEnabled}
-                  onChange={next => set('autoBlockEnabled', next)}
-               />
-               <ToggleRow
-                  label={t('blockBack')}
-                  checked={settings.autoBlockMutualBlockers}
-                  onChange={next => set('autoBlockMutualBlockers', next)}
-               />
-               <ToggleRow
-                  label={t('ai')}
-                  hint={t('aiHint')}
-                  checked={settings.aiEnabled}
-                  onChange={next => set('aiEnabled', next)}
-               />
-               <AIConnection />
-               <ToggleRow
-                  label={t('aiBlock')}
-                  hint={t('aiBlockHint')}
-                  checked={settings.aiAutoEvaluate}
-                  onChange={next => set('aiAutoEvaluate', next)}
-               />
-
-               <div className="tn-panel-stat">
-                  {t('blockedCount', { n: settings.localBlockList.length })}
                </div>
                </div>
             </div>

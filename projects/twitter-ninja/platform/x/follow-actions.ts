@@ -72,6 +72,18 @@ export function profileFromUser(user: UserRecord | undefined): UserProfile | nul
    };
 }
 
+// 时间线装饰只读取页面已有实体，滚动时不派发用户查询。
+export function loadedUserByScreenName(handle: string): UserProfile | null {
+   try {
+      const { store, users } = userActions();
+      const key = handle.toLowerCase();
+      const user = users.selectByScreenName(store.getState(), key);
+      return user?.screen_name?.toLowerCase() === key ? profileFromUser(user) : null;
+   } catch {
+      return null;
+   }
+}
+
 export async function loadUserByScreenName(screenName: string): Promise<UserProfile | null> {
    const key = screenName.replace(/^@/, '').trim();
    if (!key) return null;

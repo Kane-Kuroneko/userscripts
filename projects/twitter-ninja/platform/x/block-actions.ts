@@ -47,7 +47,3 @@ export function blockActions() {
       },
    };
 }
-
-export async function setUserBlocked(id: string, blocked: boolean, valid: () => boolean = () => true) {
-   return blockActions().set(id, blocked, valid);
-}

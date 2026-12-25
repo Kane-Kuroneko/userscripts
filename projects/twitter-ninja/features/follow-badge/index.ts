@@ -4,29 +4,21 @@
  * 徽章必须与 @handle 处在同一横向 flex 行内，不能塞进 handle 的纵向包装层。
  */
 
-import { twitterAPI, type UserProfile } from '../../services/api.service';
+import { loadedUserByScreenName } from '../../platform/x/follow-actions';
+import type { UserProfile } from '../../services/api.service';
 import { blockActions } from '../../platform/x/block-actions';
 import { t } from '../../i18n';
 import { reaxel_Settings } from '../../state/settings';
 import { relationshipStore, RelationshipState } from '../../services/relationship.service';
 
 const MARK = 'data-tn-badge';
-const MAX_CONCURRENT = 3;
 
 let observer: MutationObserver | null = null;
 let unsubscribe: (() => void) | null = null;
 let scheduled = false;
-let running = 0;
 let blocks: ReturnType<typeof blockActions> | undefined;
 let stopBlocks: (() => void) | undefined;
 const cellProfiles = new WeakMap<HTMLElement, UserProfile>();
-
-interface QueueTask {
-   cell: HTMLElement;
-   handle: string;
-}
-
-const queue: QueueTask[] = [];
 
 const pickHandle = (cell: HTMLElement): string => {
    const links = Array.from(cell.querySelectorAll('a[href^="/"]')) as HTMLAnchorElement[];
@@ -110,24 +102,9 @@ const updateCell = (
    cell.setAttribute(MARK, described.kind);
 };
 
-const pump = (): void => {
-   while (running < MAX_CONCURRENT && queue.length > 0) {
-      const task = queue.shift();
-      if (!task) break;
-      running += 1;
-      void applyBadge(task.cell, task.handle).finally(() => {
-         running -= 1;
-         pump();
-      });
-   }
-};
-
-const applyBadge = async (cell: HTMLElement, handle: string): Promise<void> => {
-   if (!cell.isConnected) return;
-
-   const profile = await twitterAPI.getUserProfile(handle);
-   if (!cell.isConnected || pickHandle(cell).toLowerCase() !== handle.toLowerCase() || !reaxel_Settings.store.showFollowStatus) return;
-
+const applyBadge = (cell: HTMLElement, handle: string): void => {
+   cell.dataset.tnHandle = handle.toLowerCase();
+   const profile = loadedUserByScreenName(handle);
    if (!profile) {
       cell.setAttribute(MARK, 'failed');
       return;
@@ -136,13 +113,6 @@ const applyBadge = async (cell: HTMLElement, handle: string): Promise<void> => {
    cellProfiles.set(cell, profile);
    const relation = relationshipStore.resolve(handle, profile);
    updateCell(cell, handle, relationshipLabel({ ...relation, blocking: blocks?.read(profile.userId) ?? relation.blocking }));
-};
-
-const renderBadge = (cell: HTMLElement, handle: string): void => {
-   cell.setAttribute(MARK, 'pending');
-   cell.dataset.tnHandle = handle.toLowerCase();
-   queue.push({ cell, handle });
-   pump();
 };
 
 const cellHasBadge = (cell: HTMLElement): boolean => Boolean(ownBadge(cell));
@@ -169,7 +139,7 @@ const scan = (): void => {
             return;
          }
       }
-      if (handle.toLowerCase() === node.dataset.tnHandle && (cellHasBadge(node) || ['none', 'failed', 'pending'].includes(mark ?? ''))) return;
+      if (handle.toLowerCase() === node.dataset.tnHandle && (cellHasBadge(node) || mark === 'none')) return;
       if (handle.toLowerCase() !== node.dataset.tnHandle) {
          ownBadge(node)?.remove();
          cellProfiles.delete(node);
@@ -178,7 +148,7 @@ const scan = (): void => {
          node.setAttribute(MARK, 'no-user');
          return;
       }
-      renderBadge(node, handle);
+      applyBadge(node, handle);
    });
 };
 
@@ -196,7 +166,7 @@ const handleRelationshipChange = (handle: string): void => {
    document.querySelectorAll('[data-testid="User-Name"]').forEach(node => {
       if (!(node instanceof HTMLElement)) return;
       if (node.dataset.tnHandle !== handle) return;
-      void applyBadge(node, handle);
+      applyBadge(node, handle);
    });
 };
 
@@ -227,7 +197,6 @@ export const stopFollowBadge = (): void => {
    observer = null;
    unsubscribe?.();
    unsubscribe = null;
-   queue.length = 0;
    document.querySelectorAll(`[${MARK}]`).forEach(cell => {
       cell.querySelector('.tn-badge')?.remove();
       cell.removeAttribute(MARK);

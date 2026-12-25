@@ -5,7 +5,6 @@ import { language } from '../i18n';
 import { initFollowBadge, stopFollowBadge, translateBadges } from '../features/follow-badge';
 import { initSignature, stopSignature } from '../features/signature';
 import { initHiddenContent, stopHiddenContent, translateRevealButtons } from '../features/hidden-content';
-import { initAutoBlock, stopAutoBlock } from '../features/auto-block';
 import { installDrawerNavigation } from '../features/drawer/navigation';
 import { reaxel_Gallery } from '../features/gallery/reaxel';
 import { downloadHistory } from '../features/media-save/history';
@@ -39,7 +38,6 @@ export function installFeatures() {
    bind(() => settings.showUserSignature, initSignature, stopSignature);
    bind(() => settings.showFollowStatus, initFollowBadge, stopFollowBadge);
    bind(() => settings.showHiddenContent, initHiddenContent, stopHiddenContent);
-   bind(() => settings.autoBlockEnabled, initAutoBlock, stopAutoBlock, () => [settings.autoBlockMutualBlockers, settings.aiEnabled, settings.aiAutoEvaluate, settings.aiBlockThreshold, settings.aiEndpoint, settings.aiModel]);
    obsReaction(first => {
       if (first) return;
       translateBadges();

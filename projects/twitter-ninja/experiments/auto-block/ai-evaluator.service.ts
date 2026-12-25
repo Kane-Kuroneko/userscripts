@@ -2,8 +2,12 @@
  * 本地 LLM 内容评估
  */
 
-import { reaxel_Settings } from '../state/settings';
-import { language, t } from '../i18n';
+import { experimentSettings } from './settings';
+import { language } from '../../i18n';
+import { locales, type Row } from '../../i18n/catalog';
+
+const requestFailed = ['Request to {endpoint} failed. Check the service and port.', '请求 {endpoint} 失败，请检查服务和端口。', '{endpoint} への接続に失敗しました。サービスとポートを確認してください。', '{endpoint} 요청 실패. 서비스와 포트를 확인하세요.', 'Falló la solicitud a {endpoint}. Comprueba el servicio y el puerto.', 'Échec de la requête vers {endpoint}. Vérifiez le service et le port.', 'Anfrage an {endpoint} fehlgeschlagen. Dienst und Port prüfen.', 'Falha na solicitação a {endpoint}. Verifique o serviço e a porta.'] as const satisfies Row;
+const failureMessage = (origin: string) => requestFailed[locales.indexOf(language())].replace('{endpoint}', origin);
 
 export interface EvaluatedProfile {
    userId: string;
@@ -22,13 +26,13 @@ export interface AIEvaluation {
    flags: string[];
 }
 
-type Connection = Pick<typeof reaxel_Settings.store, 'aiEndpoint' | 'aiModel'>;
+type Connection = Pick<typeof experimentSettings, 'aiEndpoint' | 'aiModel'>;
 
 class AIEvaluator {
    private async callLLM(prompt: string, settings: Connection): Promise<string> {
       const endpoint = new URL(settings.aiEndpoint);
       if (!['http:', 'https:'].includes(endpoint.protocol) || /(^|\.)(x|twitter)\.com\.?$/i.test(endpoint.hostname)) {
-         throw Error(t('aiRequestFailed', { endpoint: endpoint.origin }));
+         throw Error(failureMessage(endpoint.origin));
       }
       const response = await GM.xmlHttpRequest({
          redirect: 'error',
@@ -54,7 +58,7 @@ class AIEvaluator {
          const detail = typeof cause === 'string' ? cause : cause && typeof cause === 'object'
             ? ['message', 'error', 'statusText'].map(key => Reflect.get(cause, key)).find(value => typeof value === 'string' && value.trim())
             : undefined;
-         const hint = t('aiRequestFailed', { endpoint: new URL(settings.aiEndpoint).origin });
+         const hint = failureMessage(new URL(settings.aiEndpoint).origin);
          throw new Error(detail ? `${hint} (${detail})` : hint);
       });
 
@@ -120,8 +124,8 @@ Respond in this exact JSON format:
 
    async evaluateUser(profile: EvaluatedProfile): Promise<AIEvaluation> {
       try {
-         if (!reaxel_Settings.store.aiEnabled) throw new Error('AI evaluation is disabled');
-         return await this.evaluate(profile, reaxel_Settings.store);
+         if (!experimentSettings.aiEnabled) throw new Error('AI evaluation is disabled');
+         return await this.evaluate(profile, experimentSettings);
       } catch (error) {
          console.error('[Twitter Ninja] AI 评估失败:', error);
          return {
@@ -135,7 +139,7 @@ Respond in this exact JSON format:
    }
 
    shouldAutoBlock(evaluation: AIEvaluation): boolean {
-      const settings = reaxel_Settings.store;
+      const settings = experimentSettings;
       return (
          settings.aiAutoEvaluate &&
          evaluation.shouldBlock &&

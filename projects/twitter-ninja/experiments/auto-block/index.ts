@@ -5,9 +5,11 @@
 
 import { twitterAPI } from '../../services/api.service';
 import { getCurrentUserId } from '../../platform/x/auth';
-import { setUserBlocked } from '../../platform/x/block-actions';
+import { blockActions } from '../../platform/x/block-actions';
 import { reaxel_Settings } from '../../state/settings';
-import { aiEvaluator } from '../../services/ai-evaluator.service';
+import { aiEvaluator } from './ai-evaluator.service';
+import { experimentSettings } from './settings';
+import { recentAuthorPosts } from './recent-author-posts';
 import { t } from '../../i18n';
 
 const MARK = 'data-tn-autoblock';
@@ -44,7 +46,7 @@ const pickHandle = (cell: HTMLElement): string => {
 const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
    const started = generation;
    const viewer = getCurrentUserId();
-   const active = () => !!viewer && viewer === getCurrentUserId() && started === generation && reaxel_Settings.store.autoBlockEnabled && cell.isConnected && pickHandle(cell) === handle;
+   const active = () => !!viewer && viewer === getCurrentUserId() && started === generation && experimentSettings.autoBlockEnabled && cell.isConnected && pickHandle(cell) === handle;
    if (!active()) return;
    const profile = await twitterAPI.getUserProfile(handle);
    if (!active() || !profile) return;
@@ -52,9 +54,9 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
 
    let aiReason = '';
 
-   if (reaxel_Settings.store.aiEnabled && reaxel_Settings.store.aiAutoEvaluate) {
-      const tweets = twitterAPI.getUserTweets(profile.userId, 20);
-      if (!active() || !reaxel_Settings.store.aiEnabled || !reaxel_Settings.store.aiAutoEvaluate) return;
+   if (experimentSettings.aiEnabled && experimentSettings.aiAutoEvaluate) {
+      const tweets = recentAuthorPosts(profile.userId, 20);
+      if (!active() || !experimentSettings.aiEnabled || !experimentSettings.aiAutoEvaluate) return;
       const evaluation = await aiEvaluator.evaluateUser({
          userId: profile.userId,
          username: profile.handle,
@@ -63,19 +65,19 @@ const inspect = async (cell: HTMLElement, handle: string): Promise<void> => {
          tweets,
          replies: [],
       });
-      if (reaxel_Settings.store.aiEnabled && aiEvaluator.shouldAutoBlock(evaluation)) {
+      if (experimentSettings.aiEnabled && aiEvaluator.shouldAutoBlock(evaluation)) {
          aiReason = `AI ${evaluation.confidence}%: ${evaluation.reasoning}`;
       }
    }
 
    if (!active()) return;
-   const reason = aiReason || (reaxel_Settings.store.autoBlockMutualBlockers && profile.blockedBy ? t('blocksYou') : '');
+   const reason = aiReason || (experimentSettings.autoBlockMutualBlockers && profile.blockedBy ? t('blocksYou') : '');
    if (!reason) {
       cell.setAttribute(MARK, 'skipped');
       return;
    }
 
-   const success = await setUserBlocked(profile.userId, true, active);
+   const success = await blockActions().set(profile.userId, true, active);
    if (success) {
       reaxel_Settings.addToBlockList(profile.userId);
       cell.setAttribute(MARK, 'blocked');
@@ -95,13 +97,13 @@ const drain = async (): Promise<void> => {
       } catch (error) {
          console.error('[Twitter Ninja] 自动拉黑失败:', error);
       }
-      await sleep(reaxel_Settings.store.requestDelay);
+      await sleep(experimentSettings.requestDelay);
    }
    processing = false;
 };
 
 const scan = (): void => {
-   if (!reaxel_Settings.store.autoBlockEnabled) return;
+   if (!experimentSettings.autoBlockEnabled) return;
    document.querySelectorAll('[data-testid="User-Name"]').forEach(node => {
       if (!(node instanceof HTMLElement)) return;
       if (node.getAttribute(MARK)) return;

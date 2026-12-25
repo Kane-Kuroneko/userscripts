@@ -13,7 +13,7 @@ Greasy Fork requires a readable, unminified userscript. Builds for upload set `G
 Prepare a version locally with the following commands.
 
 ~~~bash
-VERSION=1.4.5
+VERSION=1.4.6
 SCRIPT_VERSION=$VERSION npm run readme:twitter-ninja
 SCRIPT_VERSION=$VERSION NODE_ENV=production GREASYFORK_UPLOAD=true npm run build:twitter-ninja
 SCRIPT_VERSION=$VERSION npx --no-install tsx projects/twitter-ninja/release/prepare.ts
@@ -28,11 +28,9 @@ Greasy Fork removes most inline layout styles. Use supported inline color styles
 
 ## X actions and request boundaries
 
-Timeline reads and account actions use the modules and store exposed by the current X page. The script does not construct X requests or supply X authentication tokens. The configurable delay separates automatic account checks. Automatic blocking is opt-in and disabled by default. Neither mechanism guarantees protection from account restrictions.
+Timeline reads and account actions use the modules and store exposed by the current X page. The script does not construct X requests or supply X authentication tokens. Blocking requires a trusted click on a single account. Timeline badges and bios read loaded users only. Automatic blocking and its AI evaluator live in `experiments/auto-block/` and must stay outside the app import graph.
 
-`GM.xmlHttpRequest` has two purposes. A manual media save requests one selected file from `pbs.twimg.com` or `video.twimg.com`. An enabled AI evaluation sends loaded profile text anonymously to the endpoint selected by the user. The AI endpoint rejects X and Twitter hosts. The `@connect *` grant supports user-selected model endpoints, so it permits the userscript manager to offer access to that configured destination. AI evaluation remains disabled by default.
-
-Do not add raw `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon` transports. Preserve account identity checks, account-action confirmation, rate delay, AI opt-in, anonymous requests and X-host rejection when modifying these paths.
+Media saves and image copies use anonymous requests to `pbs.twimg.com` or `video.twimg.com`, with `GM.xmlHttpRequest` as the CDN fallback. Keep the two-host allowlist, identity checks, action confirmation and read throttling in place.
 
 ## Manager compatibility
 

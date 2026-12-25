@@ -14,6 +14,7 @@ function post(id: number) {
          <div data-testid="User-Name"><a href="/fixture">@fixture</a><a href="/fixture/status/${id}"><time>1h</time></a></div>
          <div data-testid="tweetText">Text ${id}</div>
          <button data-testid="tweet-text-show-more-link"><span>Show more</span></button>
+         <button data-testid="caret">More</button>
       </div>
       <div role="group"><button data-testid="reply">Reply</button><button data-testid="like">Like</button></div>
    </article>`;
@@ -48,15 +49,19 @@ async function verify(locale: Locale) {
          fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
          GM: {
             getValue: async (key: string) => key.endsWith('history') ? '[]' : JSON.stringify({
-               autoBlockEnabled: false, autoBlockMutualBlockers: true, aiAutoEvaluate: false, aiEnabled: false,
-               showFollowStatus: false, showUserSignature: false, showBlockedMutedReplies: true, showQuickBlock: true,
+               autoBlockEnabled: true, autoBlockMutualBlockers: true, aiAutoEvaluate: true, aiEnabled: true,
+               aiEndpoint: 'https://example.invalid/ai', aiBlockThreshold: 10, aiModel: 'legacy', requestDelay: 1000,
+               showFollowStatus: true, showUserSignature: true, showBlockedMutedReplies: true, showQuickBlock: true,
                localBlockList: ['42'], drawerPosition: 'left',
             }),
             registerMenuCommand(label: string) { menu.push(label); }, xmlHttpRequest: forbidden,
             setValue: async (_key: string, value: string) => { writes.push(value); },
          },
       });
-      const profile = { screen_name: 'fixture', description: 'Loaded bio', blocked_by: true };
+      const profile = { id_str: '1', blocking: false, screen_name: 'fixture', description: 'Loaded bio', blocked_by: true };
+      Object.assign(find('[data-testid="caret"]'), {
+         __reactFiber$author: { memoizedProps: { tweet: { id_str: '10', user: profile } } },
+      });
       const tweets = {
          10: { id_str: '10', views: { state: 'EnabledWithCount', count: 13241 } },
          11: { id_str: '11', views: { state: 'Disabled', count: 123 } },
@@ -64,8 +69,22 @@ async function verify(locale: Locale) {
       const store = {
          dispatch: forbidden,
          subscribe: () => () => {},
-         getState: () => ({ session: {}, entities: { users: { entities: { 1: profile } }, tweets: { entities: tweets } } }),
+         getState: () => ({ session: { user_id: '2' }, entities: { users: { entities: { 1: profile } }, tweets: { entities: tweets } } }),
       };
+      // Simulate a loaded author who blocks the viewer. Every fetch or write fails the test.
+      const users = {
+         select: () => profile, selectByScreenName: () => profile, selectViewerUser: () => ({}),
+         fetchOneByScreenNameIfNeeded: forbidden, fetchOneIfNeeded: forbidden,
+         follow: forbidden, unfollow: forbidden, cancelPendingFollow: forbidden, block: forbidden, unblock: forbidden,
+      };
+      const load = Object.assign(() => users, { c: { 41: { exports: users } } });
+      Object.assign(window.performance, { getEntriesByType: () => [] });
+      const chunks: unknown[] = [];
+      chunks.push = (chunk: unknown) => {
+         if (Array.isArray(chunk)) chunk[2]?.(load);
+         return 1;
+      };
+      Object.assign(window, { webpackChunk_twitter_responsive_web: chunks });
       const type = { $$typeof: Symbol.for('react.context'), Provider: {} };
       Object.assign(find('main'), { __reactFiber$fixture: { type, memoizedProps: { value: { store } } } });
       find('article').insertAdjacentHTML('beforeend', '<div data-testid="tweetPhoto"><img></div><div data-testid="videoPlayer"><video></video></div>');
@@ -82,6 +101,12 @@ async function verify(locale: Locale) {
       for (const source of libraries) window.eval(source);
       window.eval(bundle);
       await settle();
+      assert.equal(document.querySelector('[data-tn-autoblock]'), null);
+      assert.equal(find('.tn-badge-label').textContent, translate(locale, 'blocksYou'));
+      assert.equal(find('[data-tn-timeline-bio]').textContent, profile.description);
+      find('.tn-quick-block').click(); // Scripted clicks must never block a user.
+      await settle();
+      assert.deepEqual(writes, []);
       assert.deepEqual(menu, ['⚙️ Twitter Ninja · ' + translate(locale, 'settings'), '🔄 ' + translate(locale, 'reset')]);
       assert.equal(document.querySelectorAll('.tn-timeline-views').length, 1);
       assert.equal(find('.tn-timeline-views').title, new Intl.NumberFormat(locale).format(13241) + ' · ' + translate(locale, 'views'));
@@ -126,7 +151,11 @@ async function verify(locale: Locale) {
       await settle();
       assert.equal(document.querySelector('.tn-badge'), null);
       const settings = JSON.parse(writes[writes.length - 1]);
-      assert.equal(settings.autoBlockEnabled, false);
+      assert.equal(settings.showFollowStatus, false);
+      assert.equal(settings.showQuickBlock, true);
+      assert.equal(settings.drawerPosition, 'left');
+      assert.deepEqual(Object.keys(settings).filter(key => /^(autoBlock|ai[A-Z]|requestDelay)/.test(key)), []);
+      assert.equal(document.querySelector('.tn-ai-connection'), null);
       assert.deepEqual(settings.localBlockList, ['42']);
       assert.deepEqual(failures, []);
    } finally {

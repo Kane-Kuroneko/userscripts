@@ -1,19 +1,18 @@
 <p><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/f52775290cb665dc6e424960edf02252ad5bdb7f/projects/twitter-ninja/brand/falcon.png" alt="Twitter Ninja" width="36" height="36" align="middle"> <strong style="color:#35566e;">Twitter Ninja</strong> · 在 X 上，带隼标的按钮和状态提示由脚本提供。</p>
-<p><strong style="color:#8a6742;">操作方式</strong>　发帖、回复、点赞、转发、关注和屏蔽操作使用 X 页面自身的操作。启用自动拉黑后，脚本会对时间线中已加载的账号执行所选规则。X 可能改变行为或限制账号活动。</p>
+<p><strong style="color:#8a6742;">操作方式</strong>　发帖、回复、点赞、转发、关注和屏蔽操作使用 X 页面自身的操作。X 可能改变行为或限制账号活动。</p>
 <h3><strong style="color:#35566e;">功能</strong></h3>
 <p><strong style="color:#35566e;">📖 侧栏阅读</strong>　点击帖子正文，在时间线旁阅读帖子。引用和回复可以逐层打开，有更多回复时可在侧栏底部继续加载。返回上一级时会保留之前的阅读位置。时间线会显示 X 已加载的浏览量。</p>
 <p><strong style="color:#35566e;">↗️ 帖子与账号操作</strong>　可在侧栏使用点赞、书签、转发、回复和引用操作。作者信息区和时间线提供关注与屏蔽操作。回复和引用会打开 X 编辑器，供你检查后发送。快速拉黑按钮会操作对应账号。</p>
 <p><strong style="color:#456658;">🖼️ 媒体画廊与保存</strong>　可在画廊打开已加载的图片和可播放 MP4。滚动鼠标滚轮可缩放图片，放大后可拖动查看其他区域，也可按重置按钮恢复视图。视频打开时处于暂停状态，点击中央按钮后播放；视频暂停时可以滑动切换媒体。浏览帖内媒体时还可使用沉浸模式与播放控制、复制图片或保存所选文件。多文件会逐个保存。下载使用 X 当前提供的文件，不会拼接其他画质地址。流媒体和不完整的视频预览无法保存。视频自动播放设置会更新 X 的数据用量偏好。</p>
 <p><strong style="color:#35566e;">👤 作者信息</strong>　显示 X 已加载的作者简介、关注关系和认证信息。悬浮卡可展示可用的资料详情与共同关注信息。缺失或不可用的资料会留空。</p>
 <p><strong style="color:#35566e;">◌ 折叠内容与回复</strong>　可展开 X 隐藏的内容并收起“发现更多”区域。若在 X 搜索设置中关闭“移除已屏蔽和静音的账号”，可显示这些账号的回复。脚本只展示 X 实际返回的回复。</p>
-<p><strong style="color:#8a6742;">⚙️ 可选自动拉黑与 AI 评估</strong>　自动拉黑默认关闭。启用后可回拉黑已屏蔽你的账号，也可选择用 AI 模型评估已加载的资料文本。AI 请求会向你配置的端点发送作者简介和最多 20 条已加载的近期帖子。启用自动评估前请先了解该端点的隐私处理方式。账号检查之间会按设置的间隔执行。</p>
 <h3><strong style="color:#456658;">安装与开始使用</strong></h3>
 <ol>
    <li>先在浏览器安装 Tampermonkey、Violentmonkey 或兼容的用户脚本管理器。</li>
    <li>在本页点击「安装此脚本」，并在脚本管理器中确认安装。</li>
    <li>打开或刷新 X 时间线，点击页面左下角的蓝色隼标选择功能和侧栏位置。</li>
 </ol>
-<p>可选择界面语言和侧栏位置，逐项启用或关闭功能，调整账号检查间隔，并查看或清除下载记录。设置和下载记录由脚本管理器保存。</p>
+<p>可选择界面语言和侧栏位置，逐项启用或关闭功能，并查看或清除下载记录。设置和下载记录由脚本管理器保存。</p>
 <h3><strong style="color:#8a6742;">账号安全声明</strong></h3>
 <p>Twitter Ninja 基于 X 网页端现有功能进行增强，尽可能遵循其原有的交互与请求机制，避免产生异常操作。理论上，正常使用本脚本不会导致账号被封禁，但由于 X 的风控机制及平台政策可能随时发生变化，仍存在一定的不确定性。</p>
 <p><strong style="color:#8a6742;">使用本脚本即表示你已充分知悉并自愿承担包括但不限于账号受限、封禁在内的所有相关风险。</strong></p>
@@ -21,14 +20,12 @@
 <h3><strong style="color:#456658;">隐私与数据</strong></h3>
 <ul>
    <li>访问 X 时沿用当前浏览器中已登录的 X 会话。</li>
-   <li>AI 评估为可选功能。启用后，账号资料和近期帖子会发送至你配置的模型端点，默认为本机地址。使用远程模型前，请了解服务方的数据处理方式。</li>
    <li>用 Grok 分析会将当前帖子的链接交给 X/Grok。</li>
-   <li>AI 评估与自动拉黑默认关闭，可在设置中分别启用或关闭。</li>
-   <li>脚本读取 X 页面已呈现的帖子与资料。只有在你选择文件并开始保存后，才会使用 X CDN 当前地址请求媒体。自动 AI 评估会把已加载的资料文本发送到你配置的端点。脚本设置和下载记录不会发送到该端点。</li>
+   <li>脚本读取 X 页面已呈现的帖子与资料。只有在你选择文件并开始保存后，才会使用 X CDN 当前地址请求媒体。</li>
 </ul>
 <h3><strong style="color:#35566e;">早期公测与反馈</strong></h3>
 <p>脚本目前处于早期公测阶段，尚未经过大规模用户测试。部分功能可能出现故障，X 改版后也可能需要一些时间才能完成适配。</p>
 <p>如果某项功能暂时失效，欢迎先到<a href="https://greasyfork.org/zh-CN/scripts/611400-twitter-ninja/feedback"><strong style="color:#426d8a;">「反馈」</strong></a>区告诉我，待问题修复后再根据实际体验评价。我会第一时间跟进，争取在 3 个工作日内解决绝大多数问题。</p>
 <p>反馈时请附上浏览器名称及版本、脚本版本、复现步骤和脱敏后的截图。请勿附上登录凭据、私信或账号令牌。</p>
-<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/01-drawer.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-01-drawer.jpg" alt="侧栏阅读与回复" width="520"></a> <a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/02-gallery.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-02-gallery.jpg" alt="媒体画廊" width="520"></a></p>
-<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/03-profile-actions.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-03-profile-actions.jpg" alt="作者资料" width="520"></a> <a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/04-settings.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/dc20ecc4b86e71beb5522f1e6e14bf4ba542ee06/projects/twitter-ninja/release/showcase/zh-CN/preview-04-settings.jpg" alt="设置" width="520"></a></p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/01-drawer.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/preview-01-drawer.jpg" alt="侧栏阅读与回复" width="520"></a> <a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/02-gallery.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/preview-02-gallery.jpg" alt="媒体画廊" width="520"></a></p>
+<p><a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/03-profile-actions.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/preview-03-profile-actions.jpg" alt="作者资料" width="520"></a> <a href="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/04-settings.jpg"><img src="https://raw.githubusercontent.com/Kane-Kuroneko/userscripts/7613e73966799e6d5b24eb05cb2774ae915e4cff/projects/twitter-ninja/release/showcase/zh-CN/preview-04-settings.jpg" alt="设置" width="520"></a></p>

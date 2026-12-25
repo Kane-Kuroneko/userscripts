@@ -2,19 +2,13 @@
  * 签名展示：在用户名行下方追加个人简介
  */
 
-import { twitterAPI } from '../../services/api.service';
+import { loadedUserByScreenName } from '../../platform/x/follow-actions';
 import { reaxel_Settings } from '../../state/settings';
 import { mountBio, readHandle } from './mount';
 
 const MARK = 'data-tn-signature';
 let observer: MutationObserver | null = null;
 let scheduled = false;
-
-const apply = async (cell: HTMLElement, handle: string): Promise<void> => {
-   const profile = await twitterAPI.getUserProfile(handle);
-   if (!cell.isConnected || !profile?.bio || !reaxel_Settings.store.showUserSignature || readHandle(cell) !== handle) return;
-   mountBio(cell, profile.bio);
-};
 
 const scan = (): void => {
    if (!reaxel_Settings.store.showUserSignature) return;
@@ -27,8 +21,10 @@ const scan = (): void => {
          node.setAttribute(MARK, 'no-user');
          return;
       }
-      node.setAttribute(MARK, 'pending');
-      void apply(node, handle);
+      const profile = loadedUserByScreenName(handle);
+      if (!profile) return;
+      node.setAttribute(MARK, 'done');
+      if (profile.bio) mountBio(node, profile.bio);
    });
 };
 

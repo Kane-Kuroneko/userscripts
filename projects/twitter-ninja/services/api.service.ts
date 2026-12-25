@@ -1,4 +1,4 @@
-import { readTimelinePage, recentAuthorPosts } from '../platform/x/conversation-timeline';
+import { readTimelinePage } from '../platform/x/conversation-timeline';
 import { getCurrentUserId } from '../platform/x/auth';
 import { loadUserByScreenName } from '../platform/x/follow-actions';
 import type { ParsedConversation } from '../core/tweet-parser';
@@ -89,10 +89,6 @@ class XApiService {
       } finally {
          this.profileInFlight.delete(key);
       }
-   }
-
-   getUserTweets(userId: string, count = 20) {
-      return recentAuthorPosts(userId, count);
    }
 
    /** 悬浮卡内直接关注后，让徽章与缓存立即对齐 */
