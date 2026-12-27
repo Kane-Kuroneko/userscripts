@@ -88,7 +88,7 @@ export const Gallery = reaxper(() => {
       const wheel = (event: WheelEvent) => {
          if (event.ctrlKey || !event.deltaY) return;
          event.preventDefault();
-         if (drag.current) return;
+         if (drag.current || stage.querySelector('.tn-gallery-slide[data-current] img[data-placeholder]')) return;
          setZoom(value => nextZoom(value, event.deltaY));
       };
       stage.addEventListener('wheel', wheel, { passive: false });
@@ -302,13 +302,42 @@ export const Gallery = reaxper(() => {
 });
 
 const SlideView = ({ slide, width, current, startAt, zoom, pan }: { slide: GallerySlide; width: number; current: boolean; startAt: number; zoom: number; pan: typeof centered }) => (
-   <div className="tn-gallery-slide" style={{ width: width || '100%' }}>
+   <div className="tn-gallery-slide" data-current={current || undefined} style={{ width: width || '100%' }}>
       <div className="tn-gallery-frame">
          {slide.kind === 'photo' ? (
-            <img src={slide.full || slide.thumb} alt={slide.alt} draggable={false} style={{ transform: `translate(${(pan.x * (zoom - 1) - 1) * 50}%, ${(pan.y * (zoom - 1) - 1) * 50}%) scale(${zoom})` }} />
+            <GalleryPhoto slide={slide} zoom={zoom} pan={pan} />
          ) : (
             <GalleryPlayer slide={slide} active={current} startAt={startAt} />
          )}
       </div>
    </div>
 );
+
+function GalleryPhoto({ slide, zoom, pan }: { slide: GallerySlide; zoom: number; pan: typeof centered }) {
+   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+   const [attempt, setAttempt] = useState(0);
+   const retry = () => {
+      setStatus('loading');
+      setAttempt(value => value + 1);
+   };
+
+   return <>
+      <img
+         key={attempt}
+         src={slide.full || slide.thumb}
+         alt={slide.alt}
+         draggable={false}
+         data-placeholder={status !== 'ready' || undefined}
+         onLoad={() => setStatus('ready')}
+         onError={() => setStatus('failed')}
+         style={{ transform: `translate(${(pan.x * (zoom - 1) - 1) * 50}%, ${(pan.y * (zoom - 1) - 1) * 50}%) scale(${zoom})` }}
+      />
+      {status === 'loading' && <div className="tn-gallery-placeholder" role="status">
+         <span className="tn-spinner" aria-hidden="true" />{t('loadingImage')}
+      </div>}
+      {status === 'failed' && <div className="tn-gallery-placeholder">
+         {t('imageLoadFailed')}
+         <button type="button" className="tn-gallery-text" onClick={retry}>{t('retry')}</button>
+      </div>}
+   </>;
+}

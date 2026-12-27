@@ -160,6 +160,25 @@
    transform: translate(-50%, -50%);
 }
 
+// Keep pointer capture on the same image even when it finishes loading mid-swipe.
+.tn-gallery-frame > img[data-placeholder] {
+   width: 100%;
+   height: 100%;
+   opacity: 0;
+}
+
+.tn-gallery-placeholder {
+   position: relative;
+   display: flex;
+   align-items: center;
+   gap: 10px;
+   color: #dce6ef;
+   font-size: 14px;
+   pointer-events: none;
+}
+
+.tn-gallery-placeholder button { pointer-events: auto; }
+
 .tn-gallery-frame > img,
 .tn-player[data-paused] .tn-player-video { cursor: grab; }
 .tn-gallery[data-dragging="true"] .tn-gallery-frame > img,

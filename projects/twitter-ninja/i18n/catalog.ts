@@ -76,6 +76,8 @@ export const messages = {
    unsaved: ['Bookmark removed', '已移出书签', 'ブックマークを削除しました', '북마크 삭제됨', 'Eliminado de guardados', 'Signet supprimé', 'Lesezeichen entfernt', 'Removido dos itens salvos'],
    copied: ['Link copied', '链接已复制', 'リンクをコピーしました', '링크 복사됨', 'Enlace copiado', 'Lien copié', 'Link kopiert', 'Link copiado'],
    gallery: ['Media', '媒体', 'メディア', '미디어', 'Multimedia', 'Média', 'Medien', 'Mídia'],
+   loadingImage: ['Loading image…', '正在加载图片…', '画像を読み込み中…', '이미지 불러오는 중…', 'Cargando imagen…', 'Chargement de l’image…', 'Bild wird geladen…', 'Carregando imagem…'],
+   imageLoadFailed: ['Image failed to load', '图片加载失败', '画像を読み込めませんでした', '이미지를 불러오지 못했습니다', 'No se pudo cargar la imagen', 'Impossible de charger l’image', 'Bild konnte nicht geladen werden', 'Não foi possível carregar a imagem'],
    galleryBy: ['Gallery by Twitter Ninja', '画廊由 Twitter Ninja 脚本提供', 'ギャラリーは Twitter Ninja スクリプトが提供', '갤러리는 Twitter Ninja 스크립트가 제공합니다', 'Galería proporcionada por el script Twitter Ninja', 'Galerie fournie par le script Twitter Ninja', 'Galerie bereitgestellt vom Twitter-Ninja-Skript', 'Galeria fornecida pelo script Twitter Ninja'],
    resetZoom: ['Reset zoom', '重置缩放', 'ズームをリセット', '확대/축소 초기화', 'Restablecer zoom', 'Réinitialiser le zoom', 'Zoom zurücksetzen', 'Redefinir zoom'],
    download: ['Download', '下载', 'ダウンロード', '다운로드', 'Descargar', 'Télécharger', 'Herunterladen', 'Baixar'],
