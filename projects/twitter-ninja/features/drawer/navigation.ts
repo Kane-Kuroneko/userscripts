@@ -1,3 +1,4 @@
+import { hasNativeOverlay } from '../../platform/x/surface';
 import { galleryClickTarget, officialMediaControl } from '../gallery/media';
 import { openGalleryFrom } from '../gallery/open';
 import { reaxel_Gallery } from '../gallery/reaxel';
@@ -42,7 +43,7 @@ export function installDrawerNavigation() {
    };
    const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !reaxel_Drawer.store.depth || document.querySelector('.tn-panel-layer') || reaxel_Gallery.store.opened) return;
-      if (Array.from(document.querySelectorAll('#layers [role="menu"], #layers [aria-modal="true"], #layers [data-testid="sheetDialog"]')).some(node => !node.closest('#twitter-ninja-root'))) return;
+      if (hasNativeOverlay()) return;
       event.preventDefault();
       event.stopPropagation();
       reaxel_Drawer.close();

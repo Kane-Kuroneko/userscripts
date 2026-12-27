@@ -1,3 +1,8 @@
+export function hasNativeOverlay() {
+   const overlays = document.querySelectorAll('#layers :is([role="menu"], [aria-modal="true"], [data-testid="sheetDialog"])');
+   return Array.from(overlays).some(node => !node.closest('#twitter-ninja-root'));
+}
+
 /** Native settings and media views can retain the timeline underneath a modal. */
 export function onReadingSurface() {
    const path = location.pathname;

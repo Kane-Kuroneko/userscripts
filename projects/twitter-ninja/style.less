@@ -42,6 +42,9 @@ body[data-tn-theme='dim'] {
 
 #twitter-ninja-root { color-scheme: var(--tn-scheme); }
 
+// 根节点排在 X 弹窗前面，让画廊的 z-index 只在脚本内部生效。
+#layers > #twitter-ninja-root { isolation: isolate; }
+
 .tn-timeline-views {
    display: inline-flex;
    flex: 1 1 0%;

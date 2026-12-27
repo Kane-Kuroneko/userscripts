@@ -10,6 +10,7 @@ import { reaxper } from 'reaxes-react';
 import { reaxel_Drawer } from '../drawer/reaxel';
 import { showToast } from '../../services/toast.service';
 import { t } from '../../i18n';
+import { hasNativeOverlay } from '../../platform/x/surface';
 import { saveMedia } from '../media-save/save';
 import { imageBlob } from './download';
 import { canSave, nextZoom, resistEdge, settleDrag, type GallerySlide } from './media';
@@ -111,13 +112,13 @@ export const Gallery = reaxper(() => {
    useEffect(() => {
       if (!opened) return;
       const onKey = (event: KeyboardEvent) => {
+         if (!['Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || hasNativeOverlay()) return;
          if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             gallery.close();
             return;
          }
-         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
          event.preventDefault();
          const next = event.key === 'Home' ? 0
             : event.key === 'End' ? slides.length - 1

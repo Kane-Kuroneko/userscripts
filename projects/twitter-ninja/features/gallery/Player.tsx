@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Gauge, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { t } from '../../i18n';
+import { hasNativeOverlay } from '../../platform/x/surface';
 import type { GallerySlide } from './media';
 import { PLAYBACK_RATES, playableVideoUrl, playbackLabel } from './playback';
 
@@ -72,6 +73,7 @@ export function GalleryPlayer({ slide, active, startAt = 0 }: { slide: GallerySl
       if (!active || gif) return;
       const onKey = (event: KeyboardEvent) => {
          if (event.key !== ' ' && event.code !== 'Space') return;
+         if (hasNativeOverlay()) return;
          const target = event.target;
          if (target instanceof Element && target.closest('input, textarea, select, button, a')) return;
          event.preventDefault();
