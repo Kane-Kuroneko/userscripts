@@ -1,8 +1,7 @@
 import type {} from 'webpack-dev-server';
 import { UserscriptPlugin } from 'webpack-userscript';
 import { Headers, IsMultiValue, IsOptional, Main } from 'webpack-userscript/dist/features/validate-headers';
-import { locales } from './i18n/catalog';
-import { publicationText } from './release/publication-text';
+import { publication } from './release/publication-text';
 import project from './package.json';
 import { falconIcon } from './release/brand';
 import { runtimeDependencies } from './release/runtime-dependencies';
@@ -43,14 +42,12 @@ const conf: Configuration = {
    plugins : [
       new UserscriptPlugin({
          headersClass: TwitterNinjaHeaders,
-         i18n: Object.fromEntries(locales.map(locale => [locale, {
-            name: publicationText(locale, 'name'), description: publicationText(locale, 'description'),
-         }])),
+         i18n: publication,
          headers : {
             name : 'Twitter Ninja' ,
             version : process.env.SCRIPT_VERSION || project.version ,
             author : 'Kane' ,
-            description : publicationText('en', 'description'),
+            description : publication.en.description,
             supportURL: 'https://github.com/Kane-Kuroneko/userscripts/issues',
             ...(sponsor ? { contributionURL: sponsor } : {}),
             namespace : 'http://tampermonkey.net/' ,

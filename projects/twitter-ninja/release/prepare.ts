@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { locales, messages, resolveLocale } from '../i18n/catalog';
-import { publication, publicationText } from './publication-text';
+import { publication } from './publication-text';
 import { readme, renderReadme } from './readme-content';
 import project from '../package.json';
 import { falconIcon } from './brand';
@@ -20,6 +20,14 @@ const fields = [...header.matchAll(/^\/\/\s+@(\S+)\s+([^\r\n]+)\r?$/gm)].map(([,
 const check = (field: string, expected: string[]) => assert.deepEqual(fields.filter(([key]) => key === field).map(([, value]) => value), expected, field);
 check('version', [version]);
 check('name', ['Twitter Ninja']);
+check('description', [publication.en.description]);
+check('match', ['*://x.com/*', '*://twitter.com/*']);
+for (const [locale, { name, description }] of Object.entries(publication)) {
+   assert.ok(name.trim() && name.length <= 100, `Invalid name for ${locale}`);
+   assert.ok(description.trim() && description.length <= 500, `Invalid description for ${locale}`);
+   check(`name:${locale}`, [name]);
+   check(`description:${locale}`, [description]);
+}
 check('icon', [falconIcon]);
 check('icon64', [falconIcon]);
 check('tag', ['twitter', 'media', 'reading']);
@@ -41,7 +49,7 @@ check('require', runtimeDependencies.map(({ name, url, version }) => {
 assert.doesNotMatch(script, /node_modules[/\\](?:reaxes(?:-react|-utils)?|mobx)[/\\]/, 'Bundled external dependency');
 check('contributionURL', process.env.TWITTER_NINJA_CONTRIBUTION_URL ? [process.env.TWITTER_NINJA_CONTRIBUTION_URL] : []);
 assert.ok(!header.includes('127.0.0.1:12301') && !script.includes('webpack-dev-server-client-overlay'), 'Development artifact');
-for (const row of [...Object.values(messages), ...Object.values(publication), ...Object.values(readme)]) {
+for (const row of [...Object.values(messages), ...Object.values(readme)]) {
    assert.equal(row.length, locales.length);
    for (const text of row) {
       assert.ok(text.trim());
@@ -63,6 +71,7 @@ for (const locale of locales) {
    if (existsSync(legacyMarkdown)) unlinkSync(legacyMarkdown);
    const listing = readListing(locale);
    assert.equal(listing, renderReadme(locale), `README source is stale for ${locale}`);
+   assert.equal(listing.split(falconIcon).length, 2, `Expected one falcon in ${locale}`);
    writeFileSync(join(out, `info.${locale}.html`), listing);
    assert.ok(Buffer.byteLength(listing) > 4500, `Expected full README content for ${locale}`);
    assert.equal(listing.match(/<h3>/g)?.length, 5, `Expected matching sections for ${locale}`);
@@ -84,12 +93,6 @@ for (const locale of locales) {
       }
    }
 }
-for (const locale of locales) {
-   check(`name:${locale}`, [publicationText(locale, 'name')]);
-   check(`description:${locale}`, [publicationText(locale, 'description')]);
-   const body = readListing(locale);
-   assert.equal(body.split(falconIcon).length, 2, `Expected one falcon in ${locale}`);
-}
 writeFileSync(join(out, 'twitter-ninja.user.js'), script);
 const assets = join(out, 'showcase');
 for (const set of ['zh-CN', 'en']) {
@@ -101,4 +104,4 @@ for (const set of ['zh-CN', 'en']) {
       copyFileSync(join(source, 'preview-' + image), join(destination, 'preview-' + image));
    }
 }
-console.log(`Verified ${project.name} ${version}: ${locales.length} locales, ${Buffer.byteLength(script)} bytes`);
+console.log(`Verified ${project.name} ${version}: ${Object.keys(publication).length} listings, ${locales.length} READMEs, ${Buffer.byteLength(script)} bytes`);
